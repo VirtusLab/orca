@@ -1,7 +1,7 @@
 package orca
 
 // Re-exporting `@assumeSafe` definitions (`JsonData`) needs an experimental
-// scope; without one, 3.10.0 reports "class assumeSafe is marked @experimental"
+// scope; without one, 3.10.1 reports "class assumeSafe is marked @experimental"
 // with no position.
 import language.experimental.captureChecking
 
@@ -48,6 +48,7 @@ export orca.agents.{
   Effort
 }
 export orca.json.{JsonData, schemaFromJsonData, codecFromJsonData}
+export orca.effect.Host
 export orca.plan.{
   BugReportMatch,
   Epic,

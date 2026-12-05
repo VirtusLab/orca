@@ -1,6 +1,6 @@
 package orca.backend.claude
 
-import orca.effect.Network
+import orca.testkit.Effects.given
 import orca.testkit.OpenTurn
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import com.github.plokhotnyuk.jsoniter_scala.macros.ConfiguredJsonValueCodec
@@ -35,15 +35,11 @@ class ClaudeIntegrationTest extends munit.FunSuite:
 
   /** Over the real CLI and its real transcript directory. */
   private def realBackend(workDir: os.Path): ClaudeBackend =
-    val fs = Effects.fs
-    val procs = Effects.procs
     new ClaudeBackend(
-      Network.ambient,
-      fs,
-      OsProcCliRunner(procs),
-      new OsGitTool(_, procs, fs),
+      OsProcCliRunner,
+      new OsGitTool(_),
       // Same path as ClaudeAgents.default.
-      ClaudeBackend.transcriptProbe(fs, os.home / ".claude" / "projects"),
+      ClaudeBackend.transcriptProbe(os.home / ".claude" / "projects"),
       workDir
     )
 

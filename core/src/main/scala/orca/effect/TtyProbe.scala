@@ -1,4 +1,4 @@
-package orca.runner.terminal
+package orca.effect
 
 import scala.util.control.NonFatal
 
@@ -8,8 +8,8 @@ import scala.util.control.NonFatal
   * stdin or stdout is redirected, so it cannot tell "stdin is a terminal but
   * stdout is piped to a file" from "neither is" — wrong for a caller that only
   * cares about one side (`orca run`'s prompt-reading only cares about stdin;
-  * `orca view`'s highlighting only cares about stdout; the runner's dirty-tree
-  * prompt asks on stderr and reads stdin, so it cares about both of those).
+  * `orca view`'s highlighting only cares about stdout; the dirty-tree prompt
+  * asks on stderr and reads stdin, so it cares about both of those).
   *
   * Spawns POSIX `test -t <fd>`, inheriting only the probed stream from this
   * process (the others are piped and discarded) — its exit code (0 ⇒ a tty)

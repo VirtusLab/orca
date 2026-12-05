@@ -9,11 +9,16 @@ import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
 import java.time.Instant
+import java.util.UUID
 import scala.util.Using
 import scala.util.control.NonFatal
+import scala.annotation.implicitNotFound
 
 /** Authority to read and write the local filesystem. */
 @assumeSafe
+@implicitNotFound(
+  "No FileSystem in scope: declare `(using FileSystem)`, or `(using Host)` in flow code"
+)
 final class FileSystem private () extends caps.SharedCapability:
   def exists(p: os.Path): Boolean = os.exists(p)
 
@@ -26,14 +31,11 @@ final class FileSystem private () extends caps.SharedCapability:
 
   /** Throws `java.nio.file.NoSuchFileException` when `p` is absent. */
   def readBytes(p: os.Path): IArray[Byte] =
-    // Nothing else holds the array, so the immutable view captures nothing.
-    caps.unsafe.unsafeAssumePure(IArray.unsafeFromArray(os.read.bytes(p)))
+    IArray.unsafeFromArray(os.read.bytes(p))
 
   /** At most the first `maxBytes` bytes of `p`. */
   def readPrefix(p: os.Path, maxBytes: Int): IArray[Byte] =
-    caps.unsafe.unsafeAssumePure(
-      IArray.unsafeFromArray(os.read.bytes(p, offset = 0, count = maxBytes))
-    )
+    IArray.unsafeFromArray(os.read.bytes(p, offset = 0, count = maxBytes))
 
   def modifiedAt(p: os.Path): Instant = Instant.ofEpochMilli(os.mtime(p))
 
@@ -46,20 +48,31 @@ final class FileSystem private () extends caps.SharedCapability:
     */
   def writeNew(p: os.Path, content: String): Unit = os.write(p, content)
 
-  /** [[writeNew]] for bytes, flushed to disk before returning. The file gets
-    * the umask's permissions.
+  /** A new file in `dir` holding `bytes`, flushed to disk before returning,
+    * named `prefix`, a unique part and `.tmp`. The file gets the umask's
+    * permissions; none is left behind when this throws.
     */
-  def writeNewDurably(p: os.Path, bytes: IArray[Byte]): Unit =
-    Using.resource(
-      FileChannel.open(
-        p.toNIO,
-        StandardOpenOption.CREATE_NEW,
-        StandardOpenOption.WRITE
-      )
-    ): channel =>
-      val buffer = ByteBuffer.wrap(IArray.genericWrapArray(bytes).toArray)
-      while buffer.hasRemaining do channel.write(buffer): Unit
-      channel.force(true)
+  def writeTempDurably(
+      dir: os.Path,
+      prefix: String,
+      bytes: IArray[Byte]
+  ): os.Path =
+    val p = dir / s"$prefix${UUID.randomUUID()}.tmp"
+    val channel = FileChannel.open(
+      p.toNIO,
+      StandardOpenOption.CREATE_NEW,
+      StandardOpenOption.WRITE
+    )
+    try
+      Using.resource(channel): channel =>
+        val buffer = ByteBuffer.wrap(IArray.genericWrapArray(bytes).toArray)
+        while buffer.hasRemaining do channel.write(buffer): Unit
+        channel.force(true)
+      p
+    catch
+      case NonFatal(e) =>
+        os.remove(p, checkExists = false): Unit
+        throw e
 
   /** Renames `from` over `to` atomically, replacing a symlink at `to` rather
     * than writing through it. Throws
@@ -80,9 +93,7 @@ final class FileSystem private () extends caps.SharedCapability:
   def readSuffix(p: os.Path, maxBytes: Int): IArray[Byte] =
     val size = os.size(p)
     val count = math.min(size, maxBytes.toLong).toInt
-    caps.unsafe.unsafeAssumePure(
-      IArray.unsafeFromArray(os.read.bytes(p, offset = size - count, count))
-    )
+    IArray.unsafeFromArray(os.read.bytes(p, offset = size - count, count))
 
   /** `f`'s defined results over the lines of `p`, read without holding the
     * whole file.
@@ -149,6 +160,9 @@ final class FileSystem private () extends caps.SharedCapability:
       catch case NonFatal(e) => FileSystem.log.warn(s"removing $p failed", e)
 
 object FileSystem:
+  @assumeSafe
+  given fromHost(using h: Host): (FileSystem^{h}) = h.fs
+
   private val log = org.slf4j.LoggerFactory.getLogger("orca.effect")
 
   /** For wiring and tests only: safe code cannot call this. */

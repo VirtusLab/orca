@@ -20,13 +20,15 @@ case class ScannedProgressLog(path: os.Path, header: ProgressHeader)
   * committed symlink could otherwise redirect the read outside the working
   * tree.
   */
-private[orca] final class ProgressScan(fs: FileSystem):
+private[orca] object ProgressScan:
 
   /** Every `<key>.progress.json` file under `<workDir>/.orca/runs/`, in
     * `os.list` order — callers impose their own ordering (e.g. newest by
     * `os.mtime`).
     */
-  def progressLogPaths(workDir: os.Path): List[os.Path] =
+  def progressLogPaths(workDir: os.Path)(using
+      fs: FileSystem
+  ): List[os.Path] =
     val root = OrcaDir.rootPath(workDir)
     val runs = OrcaDir.runsPath(workDir)
     if fs.isLink(root) || !fs.isDir(root) || fs.isLink(runs) || !fs.isDir(runs)
@@ -43,9 +45,11 @@ private[orca] final class ProgressScan(fs: FileSystem):
     * about the logs they got back, so dropping the whole list would read as "no
     * runs in flight".
     */
-  def progressLogs(workDir: os.Path): List[ScannedProgressLog] =
+  def progressLogs(workDir: os.Path)(using
+      FileSystem
+  ): List[ScannedProgressLog] =
     progressLogPaths(workDir).flatMap: path =>
-      JsonFile(fs).read[ProgressLog](path) match
+      JsonFile.read[ProgressLog](path) match
         case JsonFile.Read.Loaded(log) =>
           Some(ScannedProgressLog(path, log.header))
         case _ => None

@@ -1,5 +1,6 @@
 package orca
 
+import orca.effect.{FileSystem, Host, Processes, Random}
 import orca.agents.{
   BackendTag,
   Chat,
@@ -71,7 +72,8 @@ final class FlowSession private[orca] (
       ctx: FlowContext,
       fc: FlowControl,
       ev: InStage,
-      @unused ws: WorkspaceWrite
+      @unused ws: WorkspaceWrite,
+      host: Host
   ): String =
     val output = chat.agent.runText(
       effectivePrompt(chat, prompt),
@@ -121,7 +123,8 @@ final class FlowSessionCall[O] private[orca] (chat: Chat[?], key: SessionKey)(
       fc: FlowControl,
       ai: AgentInput[I],
       ev: InStage,
-      @unused ws: WorkspaceWrite
+      @unused ws: WorkspaceWrite,
+      host: Host
   ): O =
     val serialized = ai.serialize(input)
     val output = call.autonomous
@@ -184,7 +187,8 @@ extension [B <: BackendTag](agent: Agent[B])
     */
   def session(name: String, seed: String)(using
       ctx: FlowContext,
-      fc: FlowControl
+      fc: FlowControl,
+      random: Random
   ): FlowSession =
     // An empty name decodes ambiguously; treat it as an authoring defect.
     require(name.nonEmpty, "session name must be non-empty")
@@ -198,7 +202,7 @@ private def resolveSessionId[B <: BackendTag](
     agent: Agent[B],
     key: SessionKey,
     seed: String
-)(using ctx: FlowContext, fc: FlowControl): SessionId[B] =
+)(using ctx: FlowContext, fc: FlowControl, random: Random): SessionId[B] =
   fc.sessionStore.records().find(_.key == key) match
     case Some(recorded) => reuseOrMint(agent, key, seed, recorded)
     case None           => mintSession(agent, key, seed)
@@ -212,7 +216,7 @@ private def reuseOrMint[B <: BackendTag](
     key: SessionKey,
     seed: String,
     recorded: SessionRecord
-)(using ctx: FlowContext, fc: FlowControl): SessionId[B] =
+)(using ctx: FlowContext, fc: FlowControl, random: Random): SessionId[B] =
   if recorded.backend != agent.backendTag then
     // Backend swapped between attempts: `recorded.id` is meaningful only in the
     // old backend's registry, so mint fresh rather than reuse it.
@@ -293,7 +297,7 @@ private def mintSession[B <: BackendTag](
     agent: Agent[B],
     key: SessionKey,
     seed: String
-)(using fc: FlowControl): SessionId[B] =
+)(using fc: FlowControl, random: Random): SessionId[B] =
   val freshId = SessionId.fresh[B]
   fc.sessionStore.upsert(
     SessionRecord(
@@ -317,7 +321,8 @@ private def mintSession[B <: BackendTag](
   */
 private def effectivePrompt(chat: Chat[?], text: String)(using
     ctx: FlowContext,
-    fc: FlowControl
+    fc: FlowControl,
+    host: Host
 ): String =
   val turn = fc.claimTurn(chat.id.value)
   chat.agent.dispatchFor(chat.id) match
@@ -349,7 +354,9 @@ private def continuedPrompt(
   */
 private def rebuiltPrompt(record: Option[SessionRecord], text: String)(using
     ctx: FlowContext,
-    fc: FlowControl
+    fc: FlowControl,
+    fs: FileSystem,
+    procs: Processes
 ): String =
   // A recorded wire id proves a conversation once existed, so a failed probe
   // means it was lost (pruned store, another machine) and the rebuild drops

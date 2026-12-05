@@ -2,6 +2,7 @@ package orca.backend
 
 import orca.agents.BackendTag
 import orca.backend.mcp.AskUserBridge
+import orca.effect.Host
 import orca.util.{OrcaDebug, TerminalControl}
 import orca.{AgentTurnFailed, OrcaInteractiveCancelled}
 
@@ -37,7 +38,7 @@ private[backend] object DecodedTurn:
       source: StreamSource,
       spec: DecodedTurnSpec,
       decoder: LineDecoder[B, S]
-  )(using Ox): LiveTurn[B] =
+  )(using Ox, Host): LiveTurn[B] =
     val channel = concurrency.bufferedChannel[TurnEvent](ChannelCapacity)
     def neutral(event: NeutralEvent): Unit =
       channel.sendOrClosed(event).discard
@@ -90,7 +91,7 @@ private[backend] object DecodedTurn:
       * turn, where the process has already exited. Never called from the
       * reader, which would then wait for itself.
       */
-    def cancel(): Unit =
+    def cancel()(using Host): Unit =
       channel.doneOrClosed().discard
       source.interrupt()
       source.destroyForcibly()
@@ -120,7 +121,7 @@ private[backend] object DecodedTurn:
     private def cancelled: Boolean = channel.isClosedForSend
 
     /** Returns the outcome and never throws, so `join` always yields one. */
-    def run(): Outcome[B] =
+    def run()(using Host): Outcome[B] =
       var progress = Progress[B, S](decoder.init, Phase.BetweenMessages())
       try
         val readError: Option[Throwable] =
@@ -155,7 +156,9 @@ private[backend] object DecodedTurn:
           )
       finally channel.doneOrClosed().discard
 
-    private def step(progress: Progress[B, S], line: String): Progress[B, S] =
+    private def step(progress: Progress[B, S], line: String)(using
+        Host
+    ): Progress[B, S] =
       val decoded =
         try Right(decoder.line(progress.state, line))
         catch case NonFatal(e) => Left(e)
@@ -205,7 +208,7 @@ private[backend] object DecodedTurn:
       * files) completes first. The turn has its outcome, so a failing kill is
       * only traced.
       */
-    private def stopSource(): Unit =
+    private def stopSource()(using Host): Unit =
       source.interrupt()
       forkDiscard:
         try
@@ -219,7 +222,7 @@ private[backend] object DecodedTurn:
         progress: Progress[B, S],
         readError: Option[Throwable],
         stderrLog: StderrLog
-    ): Outcome[B] =
+    )(using Host): Outcome[B] =
       def withContext(message: String): String =
         List(decoder.protocolContext(progress.state), stderrLog.context).flatten
           .pipe(ctx =>
@@ -268,7 +271,7 @@ private[backend] object DecodedTurn:
       source: StreamSource,
       decoder: LineDecoder[?, ?],
       neutral: NeutralEvent => Unit
-  ): StderrLog =
+  )(using Host): StderrLog =
     var log = StderrLog.empty
     try
       for raw <- source.errorLines do
@@ -298,5 +301,7 @@ private[backend] object DecodedTurn:
     while true do
       val q = bridge.nextQuestion()
       neutral(
-        TurnEvent.Question(ChannelEvent.UserQuestion(q.question, q.respond))
+        TurnEvent.Question(
+          ChannelEvent.UserQuestion(q.question, answer => q.respond(answer))
+        )
       )

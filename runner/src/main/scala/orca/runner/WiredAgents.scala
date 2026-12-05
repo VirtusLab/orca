@@ -16,6 +16,7 @@ import orca.backend.codex.CodexAgents
 import orca.backend.gemini.GeminiAgents
 import orca.backend.opencode.OpencodeAgents
 import orca.backend.pi.PiAgents
+import orca.effect.Host
 import ox.{ResourceScope, releaseAfterScope}
 
 /** The five agents wired for one attempt — the [[orca.AgentSet]] the
@@ -49,10 +50,11 @@ private[orca] object WiredAgents:
     * attempt's single bundle of event sink, interaction, workDir and prompts —
     * so a user agent is wired in exactly like a default one. Default configs
     * live in the per-backend `*Agents.default` factories. See [[FlowWiring]]
-    * for why every field shares the `Ox ?=>` shape.
+    * for why every field shares the `(Ox, Host) ?=>` shape.
     */
   def build(wiring: FlowWiring, agentWiring: AgentWiring)(using
-      ox.Ox
+      ox.Ox,
+      Host
   ): WiredAgents =
     new WiredAgents(
       claude = wiring.claude

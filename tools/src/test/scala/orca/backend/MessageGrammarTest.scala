@@ -1,5 +1,7 @@
 package orca.backend
 
+import orca.effect.Host
+import orca.testkit.Effects.given
 import orca.agents.{BackendTag, WireSessionId}
 import orca.events.{TurnDebit, Usage}
 import orca.subprocess.FakePipedCliProcess
@@ -24,12 +26,12 @@ class MessageGrammarTest extends munit.FunSuite:
     */
   private class GrammarDecoder(unsettledEnd: () => Unit)
       extends LineDecoder[Tag, Unit]:
-    override def onUnsettledEnd(): Unit = unsettledEnd()
+    override def onUnsettledEnd()(using Host): Unit = unsettledEnd()
     def backendName: String = "fake"
     def terminalMessageNoun: String = "a settle"
     def init: Unit = ()
     def failedTurnDebit(state: Unit): TurnDebit = TurnDebit.Unobserved
-    def line(state: Unit, line: String): Step[Tag, Unit] =
+    def line(state: Unit, line: String)(using Host): Step[Tag, Unit] =
       line match
         case "delta" =>
           Step.continue((), TurnEvent.AssistantTextDelta("t"))
@@ -208,16 +210,16 @@ class MessageGrammarTest extends munit.FunSuite:
     val channelFull = new CountDownLatch(1)
     val stopped = new AtomicBoolean(false)
     val endless = new StreamSource:
-      def lines: Iterator[String] =
+      def lines(using Host): Iterator[String] =
         Iterator
           .from(1)
           .takeWhile(_ => !stopped.get())
           .map: n =>
             if n == 1025 then channelFull.countDown()
             "delta"
-      def errorLines: Iterator[String] = Iterator.empty
-      def interrupt(): Unit = stopped.set(true)
-      def tryExitCode: Option[Int] = Some(0)
+      def errorLines(using Host): Iterator[String] = Iterator.empty
+      def interrupt()(using Host): Unit = stopped.set(true)
+      def tryExitCode(using Host): Option[Int] = Some(0)
     supervised:
       val live = DecodedTurn.start(
         endless,

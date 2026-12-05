@@ -21,7 +21,7 @@ private[pi] object PiAskUserExtension:
       "do not ask if you can make a reasonable assumption."
 
   /** Write the extension to a temp file removed when the turn ends. */
-  def write(fs: FileSystem)(using ResourceScope): os.Path =
+  def write()(using scope: ResourceScope, fs: FileSystem): os.Path =
     val file = fs.tempDir("orca-pi-ask-user-") / "ask-user.ts"
     fs.writeNew(file, source.replace("__TOOL_NAME__", ToolName))
     file

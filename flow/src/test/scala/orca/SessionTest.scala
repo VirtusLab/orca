@@ -1,5 +1,6 @@
 package orca
 
+import orca.testkit.Effects.given
 import munit.FunSuite
 import orca.events.{EventDispatcher, OrcaEvent, OrcaListener}
 import orca.agents.{Agent, BackendTag, SessionId, WireSessionId}
@@ -65,7 +66,7 @@ class SessionTest extends FunSuite:
         ),
         new TestFlowControl(
           orca.progress.ProgressStore
-            .default(Effects.fs, dir, RunKey.of("p")),
+            .default(dir, RunKey.of("p")),
           log
         )
       )

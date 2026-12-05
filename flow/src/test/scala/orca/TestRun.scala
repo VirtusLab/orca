@@ -8,6 +8,7 @@ import orca.progress.{BranchMode, ProgressHeader, ProgressStore}
 import orca.review.ReviewerCatalog
 import orca.sessions.TestSessionStore
 import orca.testkit.{Effects, GitRepo}
+import orca.testkit.Effects.given
 
 /** A test run's control and context, provided as givens by `import run.given`,
   * over the repo at `dir`.
@@ -37,7 +38,7 @@ object TestRun:
     val dir = GitRepo.seeded()
     val git = Effects.gitTool(dir)
     val runKey = RunKey.of(userPrompt)
-    val store = ProgressStore.default(Effects.fs, dir, runKey)
+    val store = ProgressStore.default(dir, runKey)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     // The seed commit stands in for the commit a real run binds at.
     val headCommit = git.headCommit().get

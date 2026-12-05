@@ -21,6 +21,7 @@ private[shell] enum StackStatus:
   * `SettingsMenu.rediscoverStack`.
   */
 private[shell] object StackAction:
+  private given FileSystem = FileSystem.ambient
 
   /** Reads and guards the project settings file: a symlink guard
     * ([[OrcaDir.assertNoOrcaSymlinks]]) so this never creates `.orca`, then an
@@ -30,7 +31,7 @@ private[shell] object StackAction:
   def status(workDir: os.Path): Either[String, StackStatus] =
     val path = OrcaDir.settingsPath(workDir)
     try
-      OrcaDir(FileSystem.ambient).assertNoOrcaSymlinks(workDir, path)
+      OrcaDir.assertNoOrcaSymlinks(workDir, path)
       if !os.exists(path) then Right(StackStatus.NoSettings)
       else
         val content = os.read(path)
@@ -52,7 +53,7 @@ private[shell] object StackAction:
     * run re-triggers discovery.
     */
   def clear(workDir: os.Path, content: String): Unit =
-    OrcaDir(FileSystem.ambient)
+    OrcaDir
       .settingsFile(workDir)
       .replace(SettingsFile.stripStackLines(content))
 

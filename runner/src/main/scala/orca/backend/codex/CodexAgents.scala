@@ -2,7 +2,6 @@ package orca.backend.codex
 
 import orca.agents.{Agent, AgentConfig, CodexAgent}
 import orca.backend.AgentWiring
-import orca.effect.{FileSystem, Network, Processes}
 import orca.subprocess.OsProcCliRunner
 
 /** The default codex agent and the codex model tiers. Bare `codex` pins the
@@ -15,13 +14,10 @@ object CodexAgents:
     * `.mini` opts down for cheap one-shots.
     */
   def default(wiring: AgentWiring): CodexAgent =
-    val fs = FileSystem.ambient
     Agent(
       backend = new CodexBackend(
-        Network.ambient,
-        fs,
-        OsProcCliRunner(Processes.ambient),
-        CodexBackend.rolloutProbe(fs, os.home / ".codex" / "sessions"),
+        OsProcCliRunner,
+        CodexBackend.rolloutProbe(os.home / ".codex" / "sessions"),
         workDir = wiring.workDir
       ),
       config = AgentConfig(model = Some(CodexModels.Sol)),

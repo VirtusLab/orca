@@ -28,7 +28,7 @@ import orca.backend.mcp.{
   McpHost,
   RepoMcpServer
 }
-import orca.effect.{FileSystem, Network}
+import orca.effect.{Clock, FileSystem, Host, Network, Processes}
 import orca.tools.{GitTool, OsGitHubTool}
 import orca.backend.claude.streamjson.OutboundMessage
 import orca.concurrency.defaultBufferCapacity
@@ -56,15 +56,13 @@ private[claude] final case class TurnMcp(
   * the backend, so a long flow doesn't accumulate them.
   */
 private[orca] class ClaudeBackend(
-    net: Network,
-    fs: FileSystem,
     cli: CliRunner,
     /** Builds the `GitTool` behind the repo-read MCP tools, given [[workDir]]:
       * they read the repository the agent is looking at.
       */
     gitAt: os.Path -> GitTool,
     /** [[ClaudeBackend.transcriptProbe]] in production. */
-    transcriptExists: (os.Path, String) -> Boolean,
+    transcriptExists: (os.Path, String) -> FileSystem ?-> Boolean,
     /** Shared between the spawn path ([[open]]) and the existence probe (see
       * [[sessions]]): claude writes a session's transcript under a directory
       * derived from its cwd, so both sides reading the SAME field keeps the
@@ -120,10 +118,10 @@ private[orca] class ClaudeBackend(
     */
   override protected[orca] def open(
       turn: TurnRequest[BackendTag.ClaudeCode.type]
-  )(using Ox): LiveTurn[BackendTag.ClaudeCode.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.ClaudeCode.type] =
     import turn.*
     val askUser: Option[AskUserSession] =
-      Option.when(mode.isInteractive)(AskUserSession.allocate(net))
+      Option.when(mode.isInteractive)(AskUserSession.allocate())
     val servers = turnServers(config.tools)
     val mcpConfig = Option.when(askUser.isDefined || servers.nonEmpty):
       writeMcpConfig(askUser.map(_.server), servers)
@@ -169,7 +167,9 @@ private[orca] class ClaudeBackend(
     * only place a tier is mapped to a server. Everything else the turn derives
     * from a server maps over the returned list.
     */
-  private def turnServers(tools: ToolSet)(using Ox): List[TurnMcp] =
+  private def turnServers(
+      tools: ToolSet
+  )(using Ox, Clock, Network, Processes): List[TurnMcp] =
     // The read-only tiers drop `Bash` along with the write tools, so the host
     // serves the git reads back. `NoTools` gets no repo access at all.
     val readOnlyTier = tools match
@@ -181,7 +181,7 @@ private[orca] class ClaudeBackend(
         slugs = RepoMcpServer.ToolSlugs,
         timeout = RepoMcpServer.ToolTimeout,
         hint = RepoMcpServer.Hint,
-        host = RepoMcpServer.start(net, git)
+        host = RepoMcpServer.start(git)
       )
     // `NetworkOnly` only, so reviewers stay network-free.
     val githubReads = Option.when(tools.hasScopedNetwork):
@@ -190,7 +190,7 @@ private[orca] class ClaudeBackend(
         slugs = GitHubMcpServer.ToolSlugs,
         timeout = GitHubMcpServer.ToolTimeout,
         hint = GitHubMcpServer.Hint,
-        host = GitHubMcpServer.start(net, new OsGitHubTool(cli, workDir))
+        host = GitHubMcpServer.start(new OsGitHubTool(cli, workDir))
       )
     List(repoReads, githubReads).flatten
 
@@ -213,7 +213,7 @@ private[orca] class ClaudeBackend(
   private def writeMcpConfig(
       askUser: Option[McpHost],
       servers: List[TurnMcp]
-  )(using ResourceScope): os.Path =
+  )(using scope: ResourceScope, fs: FileSystem): os.Path =
     val entries =
       askUser.map(host =>
         AskUserMcpServer.ServerName ->
@@ -234,7 +234,7 @@ private[orca] class ClaudeBackend(
   private def writeSystemPrompt(
       config: AgentConfig,
       hints: List[String]
-  )(using ResourceScope): os.Path =
+  )(using scope: ResourceScope, fs: FileSystem): os.Path =
     fs.tempFile(
       SystemPromptComposer.combine(config, hints.reduceOption(_ + "\n\n" + _)),
       prefix = "orca-system-prompt-",
@@ -247,10 +247,10 @@ object ClaudeBackend:
     * `projectsDir` is claude's `~/.claude/projects`.
     */
   def transcriptProbe(
-      fs: FileSystem,
       projectsDir: os.Path
-  ): (os.Path, String) ->{fs} Boolean =
-    (workDir, id) => fs.exists(projectsDir / cwdSlug(workDir) / s"$id.jsonl")
+  ): (os.Path, String) -> FileSystem ?-> Boolean =
+    (workDir, id) =>
+      summon[FileSystem].exists(projectsDir / cwdSlug(workDir) / s"$id.jsonl")
 
   /** Derives the project-directory slug that claude uses under
     * `~/.claude/projects/`. E.g. `/home/foo/.bar` → `-home-foo--bar`.

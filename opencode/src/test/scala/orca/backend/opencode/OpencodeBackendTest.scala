@@ -1,5 +1,7 @@
 package orca.backend.opencode
 
+import orca.effect.{Host, Network}
+import orca.testkit.Effects.given
 import orca.testkit.OpenTurn
 import orca.OrcaFlowException
 import orca.backend.StreamSource
@@ -25,15 +27,15 @@ class OpencodeBackendTest extends munit.FunSuite:
       statusFor: String => Int = _ => 404
   ) extends OpencodeHttp:
     var posts: List[(String, String)] = Nil
-    def postJson(path: String, body: String): String =
+    def postJson(path: String, body: String)(using Network): String =
       posts = posts :+ (path -> body)
       if path == "/session" then """{"id":"ses_server1"}""" else ""
-    def events(): StreamSource = new StreamSource:
-      def lines: Iterator[String] = sse.iterator
-      def errorLines: Iterator[String] = Iterator.empty
-      def interrupt(): Unit = ()
-      def tryExitCode: Option[Int] = Some(0)
-    override def getStatus(path: String): Int = statusFor(path)
+    def events()(using Network): StreamSource = new StreamSource:
+      def lines(using Host): Iterator[String] = sse.iterator
+      def errorLines(using Host): Iterator[String] = Iterator.empty
+      def interrupt()(using Host): Unit = ()
+      def tryExitCode(using Host): Option[Int] = Some(0)
+    override def getStatus(path: String)(using Network): Int = statusFor(path)
 
   /** Fake [[OpencodeServerHandle]] standing in for the server. `http` forces
     * `httpThunk` on every access — a test wanting to assert a spawn never
@@ -287,7 +289,7 @@ class OpencodeBackendTest extends munit.FunSuite:
   ):
     supervised:
       val http = new FakeHttp(Nil):
-        override def getStatus(path: String): Int =
+        override def getStatus(path: String)(using Network): Int =
           throw new java.io.IOException("connection refused")
       val backend = backendOn(new FakeHandle(http))
       assert(!backend.probeSession("ses_abc", http))
@@ -298,10 +300,12 @@ class OpencodeBackendTest extends munit.FunSuite:
     supervised:
       var eventsOpened = false
       val http = new FakeHttp(Nil):
-        override def events(): StreamSource =
+        override def events()(using Network): StreamSource =
           eventsOpened = true
           super.events()
-        override def postJson(path: String, body: String): String =
+        override def postJson(path: String, body: String)(using
+            Network
+        ): String =
           if path == "/session" then
             throw new OrcaFlowException("boom: session create failed")
           else super.postJson(path, body)

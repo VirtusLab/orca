@@ -1,5 +1,6 @@
 package orca.pr
 
+import orca.effect.Host
 import orca.{FlowContext, FlowControl, OutsideStage, fail, gh, git, tracedStage}
 import orca.agents.Agent
 import orca.review.OpenFindings
@@ -57,7 +58,7 @@ def openPrFromBranch(
     context: Option[String] = None,
     instructions: String = PrPrompts.Summarise,
     readiness: Option[PrReadiness] = None
-)(using FlowContext, FlowControl, OutsideStage): PrHandle =
+)(using FlowContext, FlowControl, OutsideStage, Host): PrHandle =
   summon[FlowControl].assertAtFlowBody("openPrFromBranch(...)")
   reportOpenFindings(openFindings)
   // A refusal throws inside its stage, so it is never recorded and a resume

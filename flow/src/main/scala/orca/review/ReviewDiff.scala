@@ -1,6 +1,7 @@
 package orca.review
 
 import orca.{FlowContext, FlowControl}
+import orca.effect.Processes
 import orca.events.OrcaEvent
 import orca.review.diff.ReviewDiffSource
 
@@ -41,7 +42,8 @@ object ReviewDiff:
     */
   private[review] def resolve(diff: ReviewDiff)(using
       ctx: FlowContext,
-      fc: FlowControl
+      fc: FlowControl,
+      procs: Processes
   ): Either[SkippedReview, ReviewDiffSource] =
     diff match
       case ReviewDiff.SampleFromStage =>

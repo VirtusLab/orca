@@ -1,6 +1,7 @@
 package orca.agents
 
 import orca.InStage
+import orca.effect.{Host, Random}
 import orca.backend.{AgentBackend, AgentResult, Interaction}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.json.JsonData
@@ -71,15 +72,18 @@ final class Agent[B <: BackendTag] private (
     * `agent.session(name, seed)` (a durable `orca.FlowSession`).
     */
   def run(prompt: String, promptEvent: PromptEvent = PromptEvent.Emit)(using
-      InStage
+      InStage,
+      Host
   ): String =
     runText(prompt, SessionId.fresh[B], sessionKey = None, promptEvent)
 
   /** Start a fresh EPHEMERAL multi-turn conversation — see [[Chat]]. In-run
-    * only: nothing is persisted, so a crash/resume starts over. Needs only
-    * `InStage`, so a chat can be minted and driven inside an `ox` fork.
+    * only: nothing is persisted, so a crash/resume starts over. Takes only
+    * shared capabilities, so a chat can be minted and driven inside an `ox`
+    * fork.
     */
-  def chat(): Chat[B] = new Chat(this, SessionId.fresh[B], ChatOrigin.Minted)
+  def chat()(using Random): Chat[B] =
+    new Chat(this, SessionId.fresh[B], ChatOrigin.Minted)
 
   /** Adopt an existing conversation id as an EPHEMERAL chat — how the library
     * continues a conversation it holds the id of (a durable session's
@@ -211,7 +215,7 @@ final class Agent[B <: BackendTag] private (
       session: SessionId[B],
       sessionKey: Option[SessionKey],
       promptEvent: PromptEvent
-  )(using InStage): String =
+  )(using InStage, Host): String =
     backend.checkNotClosed()
     promptEvent.fire(events, prompt)
     val accounting = turnAccounting(session, sessionKey)
@@ -241,7 +245,7 @@ final class Agent[B <: BackendTag] private (
       purpose: String,
       prompt: String,
       fallback: => String
-  )(using InStage): String =
+  )(using InStage, Host): String =
     try
       val line = Agent.payloadLine(
         cheap.withTools(ToolSet.NoTools).quietTextTurn(prompt)
@@ -287,7 +291,10 @@ final class Agent[B <: BackendTag] private (
     * whose display channel is the caller's own event, so streaming would show
     * the text twice.
     */
-  private[orca] def quietTextTurn(prompt: String)(using InStage): String =
+  private[orca] def quietTextTurn(prompt: String)(using
+      InStage,
+      Host
+  ): String =
     val attributed = OrcaListener.attributedTo(events, name)
     val quietEvents: OrcaListener = (e: OrcaEvent) =>
       e match
@@ -309,7 +316,7 @@ final class Agent[B <: BackendTag] private (
       session: SessionId[B],
       accounting: TurnAccounting[B],
       listener: OrcaListener
-  ): AgentResult[B] =
+  )(using Host): AgentResult[B] =
     accounting
       .recording(backend.runAutonomous(prompt, session, config, listener))
       .tap(accounting.succeeded(_, TurnAccounting.OnlyTurn))
@@ -352,8 +359,8 @@ final class Agent[B <: BackendTag] private (
     * continue one it already holds, or open a fresh one that needs re-seeding —
     * see [[orca.backend.SessionSupport.dispatchFor]].
     */
-  private[orca] def dispatchFor(
-      session: SessionId[B]
+  private[orca] def dispatchFor(session: SessionId[B])(using
+      Host
   ): orca.backend.Dispatch[B] =
     backend.sessions.dispatchFor(session)
 

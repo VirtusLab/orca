@@ -4,6 +4,7 @@ import orca.{OrcaFlowException, RunKey}
 import ox.tap
 
 import scala.io.StdIn
+import orca.testkit.Effects.given
 
 /** A separate process taking one of [[FlowLock]]'s locks, since one JVM must
   * not contend with itself for a lock. Once started it prints [[Ready]] and

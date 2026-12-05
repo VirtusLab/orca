@@ -89,18 +89,12 @@ object ReviewerCatalog:
     * calling, as every other `.orca` read path does. The per-file check below
     * does not cover a symlinked tier directory.
     */
-  private[orca] def discover(
-      fs: FileSystem,
-      projectDir: os.Path,
-      globalDir: os.Path
+  private[orca] def discover(projectDir: os.Path, globalDir: os.Path)(using
+      FileSystem
   ): ReviewerCatalog =
     val scans = List(
-      ReviewerFileTier.Project -> scan(
-        fs,
-        projectDir,
-        ReviewerFileTier.Project
-      ),
-      ReviewerFileTier.Global -> scan(fs, globalDir, ReviewerFileTier.Global)
+      ReviewerFileTier.Project -> scan(projectDir, ReviewerFileTier.Project),
+      ReviewerFileTier.Global -> scan(globalDir, ReviewerFileTier.Global)
     )
     val (parseFailures, discovered) = TierPrecedence
       .resolve(scans.map((tier, s) => tier -> s.files))
@@ -177,10 +171,8 @@ object ReviewerCatalog:
     * legitimate is a directory named `*.md`, and skipping one would leave the
     * slug missing from the roster with nothing said.
     */
-  private def scan(
-      fs: FileSystem,
-      dir: os.Path,
-      tier: ReviewerFileTier
+  private def scan(dir: os.Path, tier: ReviewerFileTier)(using
+      fs: FileSystem
   ): ReviewerScan =
     if !fs.isDir(dir) then ReviewerScan(Nil, Map.empty)
     else
@@ -196,7 +188,7 @@ object ReviewerCatalog:
       // dangling link, so that one still surfaces as unreadable.
       val (directories, files) = plain.partition(fs.isDir)
       val (readFailures, parsed) =
-        files.map(read(fs, _)).toList.partitionMap(identity)
+        files.map(read(_)).toList.partitionMap(identity)
       val (collisions, unique) = parsed
         .groupBy(f => stemOf(f.path))
         .partitionMap:
@@ -223,9 +215,8 @@ object ReviewerCatalog:
   /** Read and parse one candidate. A file that cannot be read at all — a link
     * with no target, a permission error — is a failure, not an absence.
     */
-  private def read(
-      fs: FileSystem,
-      path: os.Path
+  private def read(path: os.Path)(using
+      fs: FileSystem
   ): Either[ReviewerPromptFailure, ReviewerFile] =
     try Right(ReviewerFile(path, ParsedPrompt.parse(fs.read(path))))
     catch

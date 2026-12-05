@@ -1,6 +1,6 @@
 package orca.shell.actions
 
-import orca.effect.{FileSystem, Processes}
+import orca.effect.Processes
 import orca.gitref.Head
 import orca.lifecycle.RoleAgents
 import orca.settings.{AgentSpec, StackKey}
@@ -58,7 +58,7 @@ private[shell] object ConfigSummary:
   def branchLine(workDir: os.Path): Option[String] =
     scala.util
       .Try(
-        new OsGitTool(workDir, Processes.ambient, FileSystem.ambient).head()
+        new OsGitTool(workDir).head()(using Processes.ambient)
       )
       .toOption
       .map:

@@ -1,7 +1,7 @@
 package orca.runlog
 
 import orca.{AttemptId, OrcaDir, RunKey, StagePath}
-import orca.effect.FileSystem
+import orca.effect.{Clock, FileSystem}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.gitref.BranchName
 import orca.sessions.{SessionRecord, SessionStore}
@@ -45,32 +45,35 @@ private[orca] object RunEventLog:
     * trace log, if it has one.
     */
   def start(
-      fs: FileSystem,
       workDir: os.Path,
       runKey: RunKey,
       attemptId: AttemptId,
       orcaVersion: String,
       flowName: Option[String],
-      tracePath: Option[os.Path],
-      clock: () -> Instant
-  )(using Ox, BufferCapacity): RunEventLog =
-    val eventLog = OrcaDir(fs).ensureEventLog(workDir, runKey)
-    prune(fs, workDir, runKey)
-    val loaded = SessionProjection.records(RunEventReader(fs).read(eventLog))
-    endTornLine(fs, eventLog)
+      tracePath: Option[os.Path]
+  )(using
+      ox: Ox,
+      capacity: BufferCapacity,
+      clock: Clock,
+      fs: FileSystem
+  ): RunEventLog =
+    val eventLog = OrcaDir.ensureEventLog(workDir, runKey)
+    prune(workDir, runKey)
+    val loaded = SessionProjection.records(RunEventReader.read(eventLog))
+    endTornLine(eventLog)
     val queue = concurrency.bufferedDefaultChannel[RunEvent]
     val writer = concurrency.fork(
       concurrency
         .receiveUntilClosed(queue)
-        .foreach(appendEvent(fs, eventLog, _))
+        .foreach(appendEvent(eventLog, _))
     )
-    val owner = concurrency.actor(
+    val owner: ActorRef[ProjectionOwner] = concurrency.actor(
       ProjectionOwner(Projection(loaded, Nil), attemptId, clock, queue)
     )
     owner.ask(
       _.started(
         RunEvent.AttemptStarted(
-          clock(),
+          clock.now(),
           attemptId,
           schema = RunEvent.Schema,
           orcaVersion = orcaVersion,
@@ -85,7 +88,7 @@ private[orca] object RunEventLog:
 
   // A crash mid-append leaves a last line without its newline; the next
   // append would join it, and neither line would decode.
-  private def endTornLine(fs: FileSystem, eventLog: os.Path): Unit =
+  private def endTornLine(eventLog: os.Path)(using fs: FileSystem): Unit =
     try
       if fs.isFile(eventLog) then
         if fs.readSuffix(eventLog, 1).headOption.exists(_ != '\n') then
@@ -96,12 +99,11 @@ private[orca] object RunEventLog:
 
   private[runlog] val log = Logger("orca.flow")
 
-  private def prune(fs: FileSystem, workDir: os.Path, runKey: RunKey): Unit =
+  private def prune(workDir: os.Path, runKey: RunKey)(using FileSystem): Unit =
     val cacheRuns = OrcaDir.cacheRunsPath(workDir)
-    val pruning = RunPruning(fs)
-    pruning.removeLegacy(OrcaDir.cachePath(workDir))
-    pruning.pruneRuns(cacheRuns, runKey)
-    pruning.pruneTraces(cacheRuns)
+    RunPruning.removeLegacy(OrcaDir.cachePath(workDir))
+    RunPruning.pruneRuns(cacheRuns, runKey)
+    RunPruning.pruneTraces(cacheRuns)
 
 private class ActorRunEventLog(
     owner: ActorRef[ProjectionOwner],
@@ -252,7 +254,7 @@ private case class Projection(
 private class ProjectionOwner(
     initial: Projection,
     attempt: AttemptId,
-    clock: () -> Instant,
+    clock: Clock,
     queue: Channel[RunEvent]
 ):
   import RunEventLog.log
@@ -269,17 +271,17 @@ private class ProjectionOwner(
 
   def observed(event: OrcaEvent): Unit =
     guarded(s"recording ${event.getClass.getSimpleName}"):
-      advance(state.get.observe(event, clock(), attempt))
+      advance(state.get.observe(event, clock.now(), attempt))
 
   def upserted(record: SessionRecord): Unit =
     guarded("recording a session"):
-      advance(state.get.upsert(record, clock(), attempt))
+      advance(state.get.upsert(record, clock.now(), attempt))
 
   def succeeded(branch: BranchName, published: Option[String]): Unit =
     guarded("recording the run's success"):
       advance(
         state.get.recording(
-          List(RunEvent.RunSucceeded(clock(), attempt, branch, published))
+          List(RunEvent.RunSucceeded(clock.now(), attempt, branch, published))
         )
       )
 
@@ -287,7 +289,7 @@ private class ProjectionOwner(
     guarded("recording the attempt's end"):
       advance(
         state.get.recording(
-          List(RunEvent.AttemptFinished(clock(), attempt, outcome))
+          List(RunEvent.AttemptFinished(clock.now(), attempt, outcome))
         )
       )
     val _ = queue.doneOrClosed()
@@ -311,7 +313,9 @@ private class ProjectionOwner(
   * attempt does not wait on disk; a failed append is logged and the event
   * dropped, since a throw would end the writer's scope.
   */
-private def appendEvent(fs: FileSystem, path: os.Path, event: RunEvent): Unit =
+private def appendEvent(path: os.Path, event: RunEvent)(using
+    fs: FileSystem
+): Unit =
   try fs.append(path, RunEvent.encodeLine(event) + "\n")
   catch
     case NonFatal(e) =>

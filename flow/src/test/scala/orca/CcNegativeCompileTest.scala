@@ -104,7 +104,7 @@ class CcNegativeCompileTest extends munit.FunSuite:
        |        all: List[RosterEntry],
        |        taskTitle: Title,
        |        changedFiles: List[String]
-       |    )(using ctx: FlowContext, ev: InStage): List[ReviewBatch] -> List[RosterEntry] =
+       |    )(using ctx: FlowContext, ev: InStage, host: orca.effect.Host): List[ReviewBatch] -> List[RosterEntry] =
        |      $body
        |""".stripMargin
 

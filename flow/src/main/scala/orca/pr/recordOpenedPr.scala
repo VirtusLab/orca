@@ -1,6 +1,7 @@
 package orca.pr
 
 import orca.{FlowControl, WorkspaceWrite}
+import orca.effect.FileSystem
 import orca.progress.PublishedWork
 import orca.tools.PrHandle
 
@@ -17,6 +18,7 @@ import orca.tools.PrHandle
   */
 def recordOpenedPr(pr: PrHandle)(using
     control: FlowControl,
-    w: WorkspaceWrite
+    w: WorkspaceWrite,
+    fs: FileSystem
 ): Unit =
   control.progressStore.recordPublished(PublishedWork(pr.url))

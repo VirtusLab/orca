@@ -5,6 +5,7 @@ import orca.agents.BackendTag
 import orca.events.StageOutcome
 import orca.gitref.BranchName
 import orca.testkit.{Effects, TempDirs}
+import orca.testkit.Effects.given
 import ox.tap
 
 import java.time.Instant
@@ -30,7 +31,7 @@ class RunEventReaderTest extends munit.FunSuite:
       RunEvent.encodeLine(bound).take(20)
     )
     assertEquals(
-      new RunEventReader(Effects.fs).read(log),
+      RunEventReader.read(log),
       List(bound, finished)
     )
 
@@ -39,13 +40,13 @@ class RunEventReaderTest extends munit.FunSuite:
       """{"type":"BranchBound","at":"2026-10-08T10:00:00Z","attempt":"1000-42","branch":"b","extra":{"x":1}}"""
     )
     assertEquals(
-      new RunEventReader(Effects.fs).read(log),
+      RunEventReader.read(log),
       List(bound)
     )
 
   test("an absent file has no events"):
     assertEquals(
-      new RunEventReader(Effects.fs)
+      RunEventReader
         .read(TempDirs.dir() / "events.jsonl"),
       Nil
     )
@@ -54,7 +55,7 @@ class RunEventReaderTest extends munit.FunSuite:
     val dir = TempDirs.dir() / "events.jsonl"
     os.makeDir(dir)
     assertEquals(
-      new RunEventReader(Effects.fs).read(dir),
+      RunEventReader.read(dir),
       Nil
     )
 
@@ -65,7 +66,7 @@ class RunEventReaderTest extends munit.FunSuite:
       RunEvent.encodeLine(bound)
     )
     assertEquals(
-      new RunEventReader(Effects.fs)
+      RunEventReader
         .readOnly(log, Set(classOf[RunEvent.AttemptFinished])),
       List(finished)
     )
@@ -119,7 +120,7 @@ class RunEventReaderTest extends munit.FunSuite:
     val log = logOf(events.map(RunEvent.encodeLine)*)
     events.foreach(e =>
       assertEquals(
-        new RunEventReader(Effects.fs)
+        RunEventReader
           .readOnly(log, Set(e.getClass)),
         List(e)
       )

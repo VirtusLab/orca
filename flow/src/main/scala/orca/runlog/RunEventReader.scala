@@ -14,16 +14,17 @@ import java.nio.file.NoSuchFileException
   * crash, an unknown `type` — are skipped. An absent or unreadable file reads
   * as no events.
   */
-private[orca] final class RunEventReader(fs: FileSystem):
+private[orca] object RunEventReader:
 
   /** Every event in `path`, in file order. */
-  def read(path: os.Path): List[RunEvent] = readOrError(path).getOrElse(Nil)
+  def read(path: os.Path)(using FileSystem): List[RunEvent] =
+    readOrError(path).getOrElse(Nil)
 
   /** [[read]], but an unreadable file is the error that stopped the read; an
     * absent file still reads as no events.
     */
-  def readOrError(
-      path: os.Path
+  def readOrError(path: os.Path)(using
+      FileSystem
   ): Either[IOException | UncheckedIOException, List[RunEvent]] =
     decodedLines(path)(RunEvent.decodeLine)
 
@@ -34,7 +35,7 @@ private[orca] final class RunEventReader(fs: FileSystem):
   def readOnly(
       path: os.Path,
       types: Set[Class[? <: RunEvent]]
-  ): List[RunEvent] =
+  )(using FileSystem): List[RunEvent] =
     val names = types.map(_.getSimpleName)
     decodedLines(path)(line =>
       typeOf(line)
@@ -44,6 +45,8 @@ private[orca] final class RunEventReader(fs: FileSystem):
 
   private def decodedLines(path: os.Path)(
       decode: String => Option[RunEvent]
+  )(using
+      fs: FileSystem
   ): Either[IOException | UncheckedIOException, List[RunEvent]] =
     try Right(fs.collectLines(path)(decode))
     catch
@@ -53,11 +56,10 @@ private[orca] final class RunEventReader(fs: FileSystem):
   private def typeOf(line: String): Option[String] =
     try
       Some(
-        JsonCodec.readString(line)(using RunEventReader.typeOnlyCodec).`type`
+        JsonCodec.readString(line)(using typeOnlyCodec).`type`
       )
     catch case _: JsonReaderException => None
 
-private object RunEventReader:
-  case class TypeOnly(`type`: String)
+  private case class TypeOnly(`type`: String)
 
-  val typeOnlyCodec: JsonValueCodec[TypeOnly] = JsonCodec.make
+  private val typeOnlyCodec: JsonValueCodec[TypeOnly] = JsonCodec.make

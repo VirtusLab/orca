@@ -4,7 +4,7 @@ import chimp.protocol.ToolContent
 import chimp.server.{NoStructuredOutput, ServerContext, ToolResult, tool}
 import io.circe.Codec
 import io.circe.parser.parse
-import orca.effect.Network
+import orca.testkit.Effects.given
 import orca.json.{JsonData, SchemaDerivation}
 import orca.mcp
 import ox.supervised
@@ -76,7 +76,7 @@ class McpHostTest extends munit.FunSuite:
         tool("probe")
           .input[Probe]
           .handle(_ => throw new RuntimeException(message))
-      val host = McpHost.start(Network.ambient, List(throwing), 10.seconds)
+      val host = McpHost.start(List(throwing), 10.seconds)
       val response = call(
         host.url,
         """{"jsonrpc":"2.0","id":1,"method":"tools/call",""" +
@@ -97,7 +97,7 @@ class McpHostTest extends munit.FunSuite:
     // jsoniter's multi-line buffer dump.
     supervised:
       val counting = mcp.tool[Count]("count", "")(c => mcp.text(c.n.toString))
-      val host = McpHost.start(Network.ambient, List(counting), 10.seconds)
+      val host = McpHost.start(List(counting), 10.seconds)
       val response = call(
         host.url,
         """{"jsonrpc":"2.0","id":1,"method":"tools/call",""" +

@@ -1,5 +1,7 @@
 package orca.lifecycle
 
+import orca.effect.Terminal
+
 /** What setup does with a working tree holding uncommitted or untracked files
   * (ADR 0018 §2.5) — the outcome of [[DirtyTreePolicy.decide]].
   */
@@ -40,29 +42,54 @@ private[orca] object DirtyTreePolicy:
     * already say "keep"). Everything else is settled by the facts alone — which
     * is what keeps an unattended run unattended.
     *
-    * `tty` and `ask` (handed `facts.dirtyCount`, all the menu shows) are called
-    * only in that one case: the probe spawns a subprocess, and it is worth
-    * nothing in the settled cases, where an off-tty run must also reach the
-    * stash default without reading stdin. Both are injected (as in
-    * `RunCli.readPrompt`) so tests decide without a terminal.
+    * The terminal is consulted only in that one case, so a settled run never
+    * probes for one or reads stdin.
     */
-  def decide(
-      facts: DirtyTreeFacts,
-      tty: () => Boolean,
-      ask: Int => DirtyTreeChoice
+  def decide(facts: DirtyTreeFacts)(using
+      terminal: Terminal
   ): DirtyTreeChoice =
     if facts.ownLogPresent then DirtyTreeChoice.Stash
     else if facts.skipBranch || facts.keepChanges then DirtyTreeChoice.Keep
     else if facts.dirtyCount == 0 then DirtyTreeChoice.Stash
-    else if tty() then ask(facts.dirtyCount)
+    else if terminal.isInteractive() then ask(facts.dirtyCount)
     else DirtyTreeChoice.Stash
 
-  /** One menu answer: "1"/"2"/"3" name their entries; an empty line and EOF
-    * (`readLine` yields `null` when stdin closes mid-prompt) mean the stash
-    * default, matching what a headless run does. Any other answer is `None` —
-    * unrecognized, for `DirtyTreePrompt` to re-ask.
+  /** A numbered menu naming `dirtyCount`, asked until [[parse]] accepts the
+    * answer: an unrecognized one must not silently pick the stash default
+    * against the user's intent.
+    *
+    * It writes to the terminal outside the event renderer, which otherwise owns
+    * the cursor. That is safe because it runs before any stage or setup
+    * activity raises the status row. The read blocks uninterruptibly, so a fork
+    * failing elsewhere in the run's scope waits for the answer.
     */
-  private[orca] def parse(
+  private def ask(dirtyCount: Int)(using Terminal): DirtyTreeChoice =
+    val menu =
+      s"$dirtyCount uncommitted/untracked file(s) in the working tree:\n" +
+        "  1) stash them and start from a clean tree (default)\n" +
+        "  2) keep them in place for the flow to work on (if the flow fails " +
+        "before its first commit, kept changes to tracked files are lost)\n" +
+        "  3) abort\n"
+    askUntilParsed(menu + ChoicePrompt)
+
+  private val ChoicePrompt = "choice [1]: "
+
+  @scala.annotation.tailrec
+  private def askUntilParsed(question: String)(using
+      terminal: Terminal
+  ): DirtyTreeChoice =
+    parse(terminal.ask(question)) match
+      case Some(choice) => choice
+      case None         =>
+        askUntilParsed(
+          "unrecognized answer — enter 1, 2, or 3\n" + ChoicePrompt
+        )
+
+  /** One menu answer: "1"/"2"/"3" name their entries; an empty line and the end
+    * of input mean the stash default, matching what a headless run does. Any
+    * other answer is `None` — unrecognized, to re-ask.
+    */
+  private[lifecycle] def parse(
       answer: Option[String]
   ): Option[DirtyTreeChoice] =
     answer.map(_.trim) match

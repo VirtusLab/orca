@@ -2,7 +2,6 @@ package orca.backend.claude
 
 import orca.agents.{Agent, AgentConfig, ClaudeAgent}
 import orca.backend.AgentWiring
-import orca.effect.{FileSystem, Network, Processes}
 import orca.subprocess.OsProcCliRunner
 import orca.tools.OsGitTool
 
@@ -19,15 +18,11 @@ object ClaudeAgents:
     * [[ClaudeBackend.workDir]]).
     */
   def default(wiring: AgentWiring): ClaudeAgent =
-    val fs = FileSystem.ambient
-    val procs = Processes.ambient
     Agent(
       backend = new ClaudeBackend(
-        Network.ambient,
-        fs,
-        OsProcCliRunner(procs),
-        new OsGitTool(_, procs, fs),
-        ClaudeBackend.transcriptProbe(fs, os.home / ".claude" / "projects"),
+        OsProcCliRunner,
+        new OsGitTool(_),
+        ClaudeBackend.transcriptProbe(os.home / ".claude" / "projects"),
         workDir = wiring.workDir
       ),
       config = AgentConfig(model = Some(ClaudeModels.Opus1M)),

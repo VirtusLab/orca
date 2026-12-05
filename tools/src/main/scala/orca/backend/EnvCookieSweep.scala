@@ -2,7 +2,7 @@ package orca.backend
 
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.safe.Logger
-import orca.concurrency.sleep
+import orca.effect.{Clock, Processes}
 import orca.safe.prelude.*
 import orca.subprocess.PipedCliProcess
 
@@ -43,10 +43,13 @@ private[backend] object EnvCookieSweep:
     * finalizer, so it is total: a failure is logged and swallowed rather than
     * left to mask the scope's own outcome.
     */
-  def afterScope(process: PipedCliProcess, events: OrcaListener): Unit =
+  def afterScope(process: PipedCliProcess, events: OrcaListener)(using
+      clock: Clock,
+      procs: Processes
+  ): Unit =
     try
       if process.survivors().nonEmpty then
-        sleep(SettleDelay)
+        clock.sleep(SettleDelay)
         val settled = process.survivors()
         if settled.nonEmpty then announce(settled, events)
     catch case NonFatal(e) => log.debug("environment-cookie sweep failed", e)

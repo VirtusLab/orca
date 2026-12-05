@@ -16,6 +16,6 @@ private[backend] case class AskUserSession(
 
 private[backend] object AskUserSession:
 
-  def allocate(net: Network)(using Ox, BufferCapacity): AskUserSession =
+  def allocate()(using Ox, BufferCapacity, Network): AskUserSession =
     val bridge = new AskUserBridge
-    AskUserSession(bridge, AskUserMcpServer.start(net, bridge))
+    AskUserSession(bridge, AskUserMcpServer.start(bridge))

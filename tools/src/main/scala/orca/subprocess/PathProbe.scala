@@ -14,7 +14,7 @@ private[orca] object PathProbe:
     * Exit 0 ⇒ resolvable (builtins included, same environment stage-time `bash
     * -c` inherits).
     */
-  def resolves(procs: Processes, word: String, cwd: os.Path): Boolean =
+  def resolves(word: String, cwd: os.Path)(using procs: Processes): Boolean =
     procs
       .call(Seq("bash", "-c", """command -v -- "$1"""", "bash", word), cwd)
       .exitCode == 0

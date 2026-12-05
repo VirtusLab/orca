@@ -1,6 +1,7 @@
 package orca.backend.claude
 
-import orca.effect.Network
+import orca.testkit.Effects.given
+import orca.effect.Processes
 import orca.testkit.{Effects, OpenTurn}
 import orca.backend.{
   Dispatch,
@@ -66,13 +67,10 @@ class ClaudeBackendTest extends munit.FunSuite:
       projectsDir: os.Path = TempDirs.dir(),
       workDir: os.Path = os.pwd
   ): ClaudeBackend =
-    val fs = Effects.fs
     new ClaudeBackend(
-      Network.ambient,
-      fs,
       cli,
-      new OsGitTool(_, Effects.procs, fs),
-      ClaudeBackend.transcriptProbe(fs, projectsDir),
+      new OsGitTool(_),
+      ClaudeBackend.transcriptProbe(projectsDir),
       workDir
     )
 
@@ -355,7 +353,7 @@ class ClaudeBackendTest extends munit.FunSuite:
 
   test("runAutonomous throws when the subprocess exits non-zero"):
     val p = new FakePipedCliProcess(initiallyAlive = false):
-      override def tryExitCode: Option[Int] = Some(2)
+      override def tryExitCode(using Processes): Option[Int] = Some(2)
     p.closeStdout()
     p.closeStderr()
     withBackend(new SpawnStubCliRunner(List(p))): backend =>

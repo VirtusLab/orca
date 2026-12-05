@@ -47,15 +47,17 @@ private[orca] object FlowLock extends WorktreeLock:
     * repository whose main checkout is `mainCheckout`; throws when another
     * process holds it.
     */
-  def worktreeLocked[T](mainCheckout: os.Path, key: RunKey)(op: => T): T =
-    OrcaDir(FileSystem.ambient).ensureCache(mainCheckout).discard
+  def worktreeLocked[T](mainCheckout: os.Path, key: RunKey)(op: => T)(using
+      FileSystem
+  ): T =
+    OrcaDir.ensureCache(mainCheckout).discard
     locked(OrcaDir.worktreeLockPath(mainCheckout, key), "for this prompt")(op)
 
   /** Runs `op` holding the lock of the run in `workDir`; throws when another
     * process holds it.
     */
   def workdirLocked[T](workDir: os.Path)(op: => T): T =
-    OrcaDir(FileSystem.ambient).ensureCache(workDir).discard
+    OrcaDir.ensureCache(workDir)(using FileSystem.ambient).discard
     locked(OrcaDir.flowLockPath(workDir), "in this working tree")(op)
 
   /** Runs `op` holding the OS lock on `lockPath`; throws when another process

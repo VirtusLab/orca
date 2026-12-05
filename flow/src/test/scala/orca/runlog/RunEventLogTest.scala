@@ -1,11 +1,13 @@
 package orca.runlog
 
+import orca.effect.Clock
 import orca.{AttemptId, OrcaDir, OrcaFlowException, RunKey, StagePath}
 import orca.agents.{BackendTag, Model, SessionKey}
 import orca.events.{Cost, CostBasis, OrcaEvent, StageOutcome, Usage}
 import orca.gitref.BranchName
 import orca.sessions.SessionRecord
 import orca.testkit.{Effects, TempDirs}
+import orca.testkit.Effects.given
 import ox.supervised
 import ox.channels.BufferCapacity
 
@@ -75,15 +77,14 @@ class RunEventLogTest extends munit.FunSuite:
 
   private def started(dir: os.Path)(using ox.Ox): RunEventLog =
     given BufferCapacity = BufferCapacity(8)
+    given Clock = Clock.fixed(at)
     RunEventLog.start(
-      Effects.fs,
       dir,
       key,
       attempt,
       "1.2.3",
       Some("implement.sc"),
-      Some(dir / "t.log"),
-      () => at
+      Some(dir / "t.log")
     )
 
   /** [[withLog]], then the events `body` wrote: those between `AttemptStarted`
@@ -94,7 +95,7 @@ class RunEventLogTest extends munit.FunSuite:
     fileEvents(dir).drop(1).dropRight(1)
 
   private def fileEvents(dir: os.Path): List[RunEvent] =
-    RunEventReader(Effects.fs).read(OrcaDir.eventLogPath(dir, key))
+    RunEventReader.read(OrcaDir.eventLogPath(dir, key))
 
   /** What `orca.flow` logs at WARN while `body` runs, other suites included. */
   private def warnings(body: => Unit): List[String] =

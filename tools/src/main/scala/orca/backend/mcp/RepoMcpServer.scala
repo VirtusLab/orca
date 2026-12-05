@@ -1,6 +1,6 @@
 package orca.backend.mcp
 
-import orca.effect.Network
+import orca.effect.{Network, Processes}
 import orca.json.JsonData
 import orca.mcp
 import orca.tools.{GitReadFailed, GitTool, ShowDetail}
@@ -53,7 +53,7 @@ private[backend] object RepoMcpServer:
   private[orca] val ToolSlugs: Seq[String] = Seq(ShowSlug, FileAtSlug)
 
   /** Mount both tools on a fresh [[McpHost]], reading through `git`. */
-  def start(net: Network, git: GitTool)(using Ox): McpHost =
+  def start(git: GitTool)(using Ox, Network, Processes): McpHost =
     val showTool = mcp.tool[GitShowInput](
       ShowSlug,
       "Show a commit: its message and diff, or with stat=true just which " +
@@ -69,7 +69,7 @@ private[backend] object RepoMcpServer:
       "Read one file's full contents as of a commit, e.g. to see what it " +
         "looked like before the change under review."
     )(in => render(git.fileAt(in.rev, in.path)))
-    McpHost.start(net, List(showTool, fileAtTool), ToolTimeout)
+    McpHost.start(List(showTool, fileAtTool), ToolTimeout)
 
   /** Map a read outcome onto MCP's success/error channels. */
   private def render(

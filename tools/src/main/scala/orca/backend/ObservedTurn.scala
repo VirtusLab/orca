@@ -1,6 +1,7 @@
 package orca.backend
 
 import orca.agents.BackendTag
+import orca.effect.Host
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.safe.prelude.orThrow
 
@@ -66,13 +67,13 @@ final class ObservedTurn[B <: BackendTag] private[orca] (
           case TurnEvent.Question(request) => answer(request)
       emit(buffer.finishNormally)
     catch
-      case t: Throwable =>
+      case t =>
         emit(buffer.finishAbnormally)
         throw t
     live.awaitResult().orThrow
 
   /** End the turn. Safe to call from any thread. */
-  def cancel(): Unit = live.cancel()
+  def cancel()(using Host): Unit = live.cancel()
 
 private[orca] object ObservedTurn:
 

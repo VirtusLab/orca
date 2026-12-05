@@ -15,6 +15,7 @@ import orca.backend.Interaction
 import orca.events.{OrcaEvent, OrcaListener, Pricing}
 import orca.runlog.{RunEventLog, TestRunLog}
 import orca.testkit.TempDirs
+import orca.testkit.Effects.given
 import orca.runner.terminal.TerminalInteraction
 import ox.{Ox, supervised}
 
@@ -37,7 +38,7 @@ object FlowHarness:
       codingOverride: Option[AgentSet => Agent[?]] = None,
       reviewOverride: Option[AgentSet => Agent[?]] = None,
       listeners: List[OrcaListener] = Nil
-  )(body: (orca.FlowContext, orca.FlowControl) ?=> Unit): Unit =
+  )(body: orca.FlowBody): Unit =
     supervised:
       val interaction = TerminalInteraction.start(
         out = new PrintStream(new ByteArrayOutputStream()),

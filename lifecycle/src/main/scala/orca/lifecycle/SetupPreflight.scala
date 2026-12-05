@@ -1,7 +1,7 @@
 package orca.lifecycle
 
 import orca.{OrcaDir, OrcaFlowException}
-import orca.effect.FileSystem
+import orca.effect.{FileSystem, Processes, Terminal}
 import orca.events.OrcaEvent
 import orca.gitref.{BranchName, Head}
 import orca.progress.{
@@ -50,11 +50,8 @@ private[lifecycle] object SetupPreflight:
       workDir: os.Path,
       stack: SettingsResolution,
       store: ProgressStore,
-      emit: OrcaEvent => Unit,
-      fs: FileSystem,
-      tty: () => Boolean,
-      ask: Int => DirtyTreeChoice
-  ): Preflight =
+      emit: OrcaEvent => Unit
+  )(using FileSystem, Processes, Terminal): Preflight =
     warnIfSettingsIgnored(git, stack, emit)
     abortIfNoCommits(git)
     val startingHead = git.head()
@@ -65,7 +62,7 @@ private[lifecycle] object SetupPreflight:
       .fold(reason => throw unreadableLog(store.path, reason), identity)
     startingHead match
       case Head.OnBranch(branch) =>
-        abortIfBranchBusy(fs, peeked, store.path, workDir, branch)
+        abortIfBranchBusy(peeked, store.path, workDir, branch)
       // No branch for another run to have claimed.
       case Head.Detached(_) => ()
     // No recorded default branch leaves just the floor.
@@ -79,7 +76,7 @@ private[lifecycle] object SetupPreflight:
       startingHead,
       protectedBranches,
       peeked,
-      decideTree(args, peeked, dirtyCount, tty, ask),
+      decideTree(args, peeked, dirtyCount),
       dirtyCount
     )
 
@@ -92,10 +89,8 @@ private[lifecycle] object SetupPreflight:
   private def decideTree(
       args: SetupRequest,
       peeked: PeekedLog,
-      dirtyCount: Int,
-      tty: () => Boolean,
-      ask: Int => DirtyTreeChoice
-  ): TreePlan =
+      dirtyCount: Int
+  )(using Terminal): TreePlan =
     val ownLogPresent = peeked match
       case PeekedLog.Absent                                  => false
       case PeekedLog.Parseable(_) | PeekedLog.Unparseable(_) => true
@@ -105,7 +100,7 @@ private[lifecycle] object SetupPreflight:
       keepChanges = args.target.keepChanges,
       dirtyCount = dirtyCount
     )
-    DirtyTreePolicy.decide(facts, tty, ask) match
+    DirtyTreePolicy.decide(facts) match
       case DirtyTreeChoice.Stash => TreePlan.Stash
       case DirtyTreeChoice.Keep  => TreePlan.Keep
       case DirtyTreeChoice.Abort =>
@@ -130,7 +125,7 @@ private[lifecycle] object SetupPreflight:
     * here with our own message. `headCommit()` is also `None` outside a git
     * repository, hence the message names both cases.
     */
-  private def abortIfNoCommits(git: RuntimeGit): Unit =
+  private def abortIfNoCommits(git: RuntimeGit)(using Processes): Unit =
     if git.headCommit().isEmpty then
       throw new OrcaFlowException(GitPreconditions.needsRepoWithCommit)
 
@@ -143,7 +138,7 @@ private[lifecycle] object SetupPreflight:
       peeked: PeekedLog,
       git: RuntimeGit,
       protectedBranches: Set[String]
-  ): Unit =
+  )(using Processes): Unit =
     peeked match
       case PeekedLog.Absent | PeekedLog.Unparseable(_) =>
         args.branch.foreach: name =>
@@ -171,16 +166,15 @@ private[lifecycle] object SetupPreflight:
     * which is fine here: this check only ever refuses.
     */
   private def abortIfBranchBusy(
-      fs: FileSystem,
       peeked: PeekedLog,
       ownPath: os.Path,
       workDir: os.Path,
       startingBranch: BranchName
-  ): Unit =
+  )(using FileSystem): Unit =
     peeked match
       case PeekedLog.Parseable(_) => ()
       case _                      =>
-        busyBranchLog(fs, ownPath, workDir, startingBranch).foreach: log =>
+        busyBranchLog(ownPath, workDir, startingBranch).foreach: log =>
           throw new OrcaFlowException(
             branchBusyMessage(log, workDir, startingBranch)
           )
@@ -193,13 +187,12 @@ private[lifecycle] object SetupPreflight:
     * that is otherwise fine.
     */
   private def busyBranchLog(
-      fs: FileSystem,
       ownPath: os.Path,
       workDir: os.Path,
       startingBranch: BranchName
-  ): Option[ScannedProgressLog] =
+  )(using fs: FileSystem): Option[ScannedProgressLog] =
     try
-      ProgressScan(fs)
+      ProgressScan
         .progressLogs(workDir)
         .filter(l => l.path != ownPath && l.header.branch == startingBranch)
         // Read before `maxByOption`, whose function argument must be pure.
@@ -254,7 +247,7 @@ private[lifecycle] object SetupPreflight:
       git: RuntimeGit,
       stack: SettingsResolution,
       emit: OrcaEvent => Unit
-  ): Unit =
+  )(using Processes): Unit =
     val fileGoverns = stack match
       case SettingsResolution.Overridden(_) => false
       case SettingsResolution.Resolved(_) |

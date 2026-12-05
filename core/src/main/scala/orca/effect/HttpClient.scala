@@ -15,21 +15,23 @@ trait HttpLines:
   /** Ends at the body's end; throws `java.io.IOException` once [[close]]d or
     * once the reading thread is interrupted.
     */
-  def lines: Iterator[String]
+  def lines(using Network): Iterator[String]
 
   /** Unblocks a thread reading [[lines]]. Callable from any thread, more than
     * once.
     */
-  def close(): Unit
+  def close()(using Network): Unit
 
 /** Requests to one server, from [[Network.httpClient]]. `path` is appended to
   * the base URL. Transport failures and timeouts throw `java.io.IOException`.
   */
 trait HttpClient:
-  def get(path: String, timeout: FiniteDuration): HttpReply
-  def postJson(path: String, json: String, timeout: FiniteDuration): HttpReply
+  def get(path: String, timeout: FiniteDuration)(using Network): HttpReply
+  def postJson(path: String, json: String, timeout: FiniteDuration)(using
+      Network
+  ): HttpReply
 
   /** Returns once headers arrive, whatever the status; no timeout bounds the
     * body.
     */
-  def openLines(path: String): HttpLines
+  def openLines(path: String)(using Network): HttpLines

@@ -8,9 +8,13 @@ import sttp.shared.Identity
 import sttp.tapir.server.ServerEndpoint
 
 import scala.concurrent.duration.FiniteDuration
+import scala.annotation.implicitNotFound
 
 /** Authority to open network connections and bind local servers. */
 @assumeSafe
+@implicitNotFound(
+  "No Network in scope: declare `(using Network)`, or `(using Host)` in flow code"
+)
 final class Network private () extends caps.SharedCapability:
 
   /** Serves `endpoints` on `127.0.0.1` at an ephemeral port until the enclosing
@@ -33,5 +37,8 @@ final class Network private () extends caps.SharedCapability:
     ox.useInScope(JdkHttpClient(baseUrl, user, password))(_.shutdown())
 
 object Network:
+  @assumeSafe
+  given fromHost(using h: Host): (Network^{h}) = h.net
+
   /** For wiring and tests only: safe code cannot call this. */
   private[orca] def ambient: Network = new Network()

@@ -3,6 +3,7 @@ package orca.review
 import orca.{OrcaDir, OrcaFlowException}
 import orca.discovery.Origin
 import orca.testkit.{Effects, RepoRoot, TempDirs}
+import orca.testkit.Effects.given
 
 class ReviewerCatalogTest extends munit.FunSuite:
 
@@ -35,7 +36,7 @@ class ReviewerCatalogTest extends munit.FunSuite:
     val _ = os.remove(dir / "probe")
 
   private def discover(project: os.Path, global: os.Path): ReviewerCatalog =
-    ReviewerCatalog.discover(Effects.fs, project, global)
+    ReviewerCatalog.discover(project, global)
 
   private def named(reviewers: List[Reviewer]): List[String] =
     reviewers.map(_.name.value)

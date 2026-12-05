@@ -1,5 +1,7 @@
 package orca.tools
 
+import orca.effect.Processes
+import orca.testkit.Effects.given
 import orca.{OrcaFlowException, WorkspaceWrite}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.testkit.prHandle
@@ -51,7 +53,7 @@ class OsGitHubToolTest extends munit.FunSuite:
         stdin: String,
         env: Map[String, String],
         cwd: os.Path
-    ): CliResult =
+    )(using Processes): CliResult =
       val _ = callsCount.incrementAndGet()
       val _ =
         recordedCalls.updateAndGet(cs =>
@@ -62,7 +64,7 @@ class OsGitHubToolTest extends munit.FunSuite:
         args: Seq[String],
         env: Map[String, String],
         cwd: os.Path
-    ): PipedCliProcess =
+    )(using Processes): PipedCliProcess =
       throw new UnsupportedOperationException("not supported in this stub")
 
   private val samplePr =
@@ -340,13 +342,13 @@ class OsGitHubToolTest extends munit.FunSuite:
           stdin: String,
           env: Map[String, String],
           cwd: os.Path
-      ): CliResult =
+      )(using Processes): CliResult =
         throw new java.io.IOException("Cannot run program \"git\"")
       def spawnPiped(
           args: Seq[String],
           env: Map[String, String],
           cwd: os.Path
-      ): PipedCliProcess =
+      )(using Processes): PipedCliProcess =
         throw new UnsupportedOperationException("not supported in this stub")
     val reason = probeGh(cli).availability() match
       case GitHubAvailability.Unavailable(
@@ -366,7 +368,7 @@ class OsGitHubToolTest extends munit.FunSuite:
           stdin: String,
           env: Map[String, String],
           cwd: os.Path
-      ): CliResult =
+      )(using Processes): CliResult =
         // What `os.proc` throws for a binary that is not on the PATH.
         if args.headOption.contains("gh") then
           throw new java.io.IOException("Cannot run program \"gh\"")
@@ -375,7 +377,7 @@ class OsGitHubToolTest extends munit.FunSuite:
           args: Seq[String],
           env: Map[String, String],
           cwd: os.Path
-      ): PipedCliProcess =
+      )(using Processes): PipedCliProcess =
         throw new UnsupportedOperationException("not supported in this stub")
     val reason = probeGh(cli).availability() match
       case GitHubAvailability.Unavailable(

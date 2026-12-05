@@ -16,7 +16,7 @@ import orca.shell.{ShellEnv, Tier, WorktreeScan}
 import orca.shell.run.LaunchResult
 import orca.shell.sessions.ObservedStatus
 import orca.shell.ui.ShellUi
-import orca.runner.terminal.TtyProbe
+import orca.effect.TtyProbe
 
 /** Exit codes shared by every subcommand (ADR 0021 §10/§4). */
 private[shell] object ExitCodes:

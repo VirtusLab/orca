@@ -21,7 +21,7 @@ import orca.backend.{
   SystemPromptComposer
 }
 import orca.backend.mcp.{AskUserMcpServer, AskUserSession}
-import orca.effect.{FileSystem, Network}
+import orca.effect.{FileSystem, Host}
 import orca.subprocess.CliRunner
 import orca.concurrency.defaultBufferCapacity
 import ox.{Ox, ResourceScope}
@@ -45,11 +45,9 @@ import ox.{Ox, ResourceScope}
   * calls skip the bridge entirely.
   */
 private[orca] class CodexBackend(
-    net: Network,
-    fs: FileSystem,
     cli: CliRunner,
     /** [[CodexBackend.rolloutProbe]] in production. */
-    sessionProbe: String -> Boolean,
+    sessionProbe: String -> FileSystem ?-> Boolean,
     /** Fixed at construction; every spawn (`open`) runs in this directory. */
     override val workDir: os.Path
 ) extends AgentBackend[BackendTag.Codex.type]:
@@ -78,7 +76,7 @@ private[orca] class CodexBackend(
     * through `codex exec resume <server-id>`.
     */
   val sessions: SessionSupport[BackendTag.Codex.type] =
-    SessionSupport.durable(IdScheme.ServerMinted, sessionProbe)
+    SessionSupport.durable(IdScheme.ServerMinted, id => sessionProbe(id))
 
   /** Spawn `codex exec --json` (fresh) or `codex exec resume <server-id>`
     * (continuation), per `dispatch`, and wrap the process in a live
@@ -94,11 +92,11 @@ private[orca] class CodexBackend(
     */
   override protected[orca] def open(
       turn: TurnRequest[BackendTag.Codex.type]
-  )(using Ox): LiveTurn[BackendTag.Codex.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Codex.type] =
     import turn.*
     val schemaFile = writeSchemaIfPresent(outputSchema)
     val askUser: Option[AskUserSession] =
-      Option.when(mode.isInteractive)(AskUserSession.allocate(net))
+      Option.when(mode.isInteractive)(AskUserSession.allocate())
     SubprocessSpawn.open("codex", events) {
       // codex `exec` has no `--system-prompt` flag (it picks up `AGENTS.md`
       // files for static instructions), so fold the composed system prompt into
@@ -146,7 +144,8 @@ private[orca] class CodexBackend(
     * -A`. Removed when the turn scope ends.
     */
   private def writeSchemaIfPresent(schema: Option[String])(using
-      ResourceScope
+      scope: ResourceScope,
+      fs: FileSystem
   ): Option[os.Path] =
     schema.map: body =>
       fs.tempFile(
@@ -170,11 +169,9 @@ private[orca] object CodexBackend:
     * `rollout-*.jsonl`; with no matching files the probe returns `false` →
     * re-seed, always safe.
     */
-  def rolloutProbe(
-      fs: FileSystem,
-      sessionsDir: os.Path
-  ): String ->{fs} Boolean =
+  def rolloutProbe(sessionsDir: os.Path): String -> FileSystem ?-> Boolean =
     id =>
+      val fs = summon[FileSystem]
       fs.exists(sessionsDir) && fs
         .findFile(
           sessionsDir,

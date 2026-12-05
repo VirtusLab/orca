@@ -1,6 +1,7 @@
 package orca.lifecycle
 
 import orca.WorkspaceWrite
+import orca.effect.Processes
 import orca.events.OrcaEvent
 import orca.tools.{RuntimeGit, UncommittedSnapshot, UntrackedFiles}
 
@@ -30,7 +31,8 @@ private[orca] enum StartingTree:
     * recovery.
     */
   def restore(git: RuntimeGit, emit: OrcaEvent => Unit)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Processes
   ): Unit = this match
     case Kept(Some(kept)) =>
       val recoverCommand = s"`git stash apply ${kept.commit.value}`"
@@ -71,7 +73,7 @@ private[orca] object StartingTree:
       untracked: UntrackedFiles,
       git: RuntimeGit,
       emit: OrcaEvent => Unit
-  )(using WorkspaceWrite): StartingTree =
+  )(using WorkspaceWrite, Processes): StartingTree =
     untracked match
       case UntrackedFiles.Remove => Clean
       case UntrackedFiles.Keep   =>

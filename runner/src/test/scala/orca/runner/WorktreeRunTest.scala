@@ -3,11 +3,12 @@ package orca.runner
 import orca.lifecycle.WorktreeRun
 import orca.{OrcaDir, OrcaFlowException, RunKey}
 import orca.testkit.{Effects, GitRepo}
+import orca.testkit.Effects.given
 
 class WorktreeRunTest extends munit.FunSuite:
 
   private val worktreeRun =
-    WorktreeRun(Effects.procs, Effects.fs, FlowLock)
+    WorktreeRun(FlowLock)
 
   test("resolving is refused while a live process holds the worktree lock"):
     val repo = GitRepo.seeded()

@@ -13,6 +13,8 @@ import scala.concurrent.duration.DurationInt
 
 class HttpClientTest extends munit.FunSuite:
 
+  private given net: Network = Network.ambient
+
   private val whoami =
     endpoint.get
       .in("whoami")
@@ -58,7 +60,6 @@ class HttpClientTest extends munit.FunSuite:
       body: Ox ?=> HttpClient => T
   ): T =
     supervised:
-      val net = Network.ambient
       val port = net.serveLocal(endpoints, 5.seconds)
       body(net.httpClient(s"http://127.0.0.1:$port", "user", "secret"))
 

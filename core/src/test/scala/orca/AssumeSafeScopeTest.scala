@@ -16,9 +16,13 @@ class AssumeSafeScopeTest extends munit.FunSuite:
   private val allowed: Set[String] = Set(
     "core/src/main/scala/orca/concurrency/concurrency.scala",
     "core/src/main/scala/orca/concurrency/Ref.scala",
+    "core/src/main/scala/orca/effect/Clock.scala",
     "core/src/main/scala/orca/effect/FileSystem.scala",
+    "core/src/main/scala/orca/effect/Host.scala",
     "core/src/main/scala/orca/effect/Network.scala",
     "core/src/main/scala/orca/effect/Processes.scala",
+    "core/src/main/scala/orca/effect/Random.scala",
+    "core/src/main/scala/orca/effect/Terminal.scala",
     "core/src/main/scala/orca/json/JsonCodec.scala",
     "core/src/main/scala/orca/json/JsonData.scala",
     "core/src/main/scala/orca/json/JsonSchemas.scala",

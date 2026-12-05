@@ -2,10 +2,8 @@ package orca.backend.pi
 
 import orca.agents.{Agent, AgentConfig, PiAgent}
 import orca.backend.AgentWiring
-import orca.effect.{FileSystem, Processes}
+import orca.effect.{Clock, FileSystem}
 import orca.subprocess.OsProcCliRunner
-
-import java.time.Instant
 
 /** The default pi agent. Pi supports many providers and fuzzy model patterns
   * through its own CLI, so it has no named tiers: pin one with
@@ -14,15 +12,12 @@ import java.time.Instant
 object PiAgents:
 
   /** The default pi agent for a run: standard config. */
-  def default(wiring: AgentWiring): PiAgent =
-    val fs = FileSystem.ambient
+  def default(wiring: AgentWiring)(using Clock, FileSystem): PiAgent =
     Agent(
       backend = PiBackend.create(
-        fs,
-        OsProcCliRunner(Processes.ambient),
-        PiBackend.transcriptProbe(fs, () => Instant.now()),
-        wiring.workDir,
-        Instant.now()
+        OsProcCliRunner,
+        PiBackend.transcriptProbe,
+        wiring.workDir
       ),
       config = AgentConfig(),
       prompts = wiring.prompts,

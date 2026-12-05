@@ -1,5 +1,6 @@
 package orca
 
+import orca.testkit.Effects.given
 import orca.tools.PrReadiness
 
 import munit.FunSuite
@@ -225,7 +226,7 @@ class FlowSessionTest extends FunSuite:
       listeners: List[orca.events.OrcaListener] = Nil
   ): TestRun =
     val dir = TempDirs.dir()
-    val store = ProgressStore.default(Effects.fs, dir, RunKey.of("p"))
+    val store = ProgressStore.default(dir, RunKey.of("p"))
     val sessionStore = new TestSessionStore
     given WorkspaceWrite = WorkspaceWrite.unsafe
     store.writeHeader(
@@ -749,7 +750,7 @@ class FlowSessionTest extends FunSuite:
     // A real repo, unlike `makeRun`'s bare temp dir, so `headCommit()` has
     // something to report.
     val dir = GitRepo.seeded()
-    val store = ProgressStore.default(Effects.fs, dir, RunKey.of("p"))
+    val store = ProgressStore.default(dir, RunKey.of("p"))
     val sessionStore = new TestSessionStore
     store.writeHeader(
       ProgressHeader(

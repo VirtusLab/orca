@@ -3,6 +3,7 @@ package orca.backend
 import orca.AgentTurnFailed
 import orca.events.TurnDebit
 import orca.agents.{BackendTag, SessionId, TurnDispatch, WireSessionId, onWire}
+import orca.effect.Host
 import orca.safe.Logger
 import orca.concurrency.Ref
 import orca.safe.prelude.NonFatal
@@ -74,7 +75,7 @@ private[orca] enum IdScheme:
   */
 private[orca] final class SessionSupport[B <: BackendTag] private (
     scheme: IdScheme,
-    probe: Option[String -> Boolean]
+    probe: Option[String -> Host ?-> Boolean]
 ):
 
   // Shared across reviewer forks, so not `caps.Mutable` (fails separation
@@ -98,7 +99,7 @@ private[orca] final class SessionSupport[B <: BackendTag] private (
     * session. An ephemeral backend keeps no durable transcript to probe, so its
     * recorded mapping alone answers `Resume`.
     */
-  def dispatchFor(client: SessionId[B]): Dispatch[B] =
+  def dispatchFor(client: SessionId[B])(using Host): Dispatch[B] =
     val key = SessionId.value(client)
     entries.get.get(key) match
       case Some(SessionSupport.Entry.Confirmed(wire, origin)) =>
@@ -212,7 +213,9 @@ private[orca] final class SessionSupport[B <: BackendTag] private (
     * map's write doors: a client id read back from the session store reaches a
     * probe that builds a path, a regex or a URL from it.
     */
-  private def heldClaim(client: SessionId[B]): Option[WireSessionId[B]] =
+  private def heldClaim(client: SessionId[B])(using
+      Host
+  ): Option[WireSessionId[B]] =
     val id = SessionId.value(client)
     scheme match
       case IdScheme.ServerMinted  => None
@@ -224,7 +227,9 @@ private[orca] final class SessionSupport[B <: BackendTag] private (
   /** Runs `p` against `wireId`, reading a non-fatal failure as "gone": a probe
     * must not fail a turn, and opening a fresh conversation is always safe.
     */
-  private def holds(p: String => Boolean, wireId: String): Boolean =
+  private def holds(p: String -> Host ?-> Boolean, wireId: String)(using
+      Host
+  ): Boolean =
     try p(wireId)
     catch case NonFatal(_) => false
 
@@ -274,7 +279,7 @@ private[orca] object SessionSupport:
     */
   def durable[B <: BackendTag](
       scheme: IdScheme,
-      probe: String -> Boolean
+      probe: String -> Host ?-> Boolean
   ): SessionSupport[B] =
     new SessionSupport(scheme, Some(probe))
 

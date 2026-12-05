@@ -1,6 +1,7 @@
 package orca.tools
 
 import orca.{OrcaFlowException, WorkspaceWrite}
+import orca.effect.Processes
 import orca.gitref.{BranchName, CommitHash}
 
 /** What [[RuntimeGit.discardUncommitted]] does with untracked files, which `git
@@ -66,7 +67,8 @@ private[orca] trait RuntimeGit extends GitTool:
     * system-level failures (git binary, IO).
     */
   def createBranch(name: BranchName)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Processes
   ): Either[BranchAlreadyExists, Unit]
 
   /** Switch to an existing branch `name` (`git checkout`). Returns
@@ -74,20 +76,22 @@ private[orca] trait RuntimeGit extends GitTool:
     * unchanged. Throws `OrcaFlowException` for system-level failures.
     */
   def checkout(name: BranchName)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Processes
   ): Either[BranchNotFound, Unit]
 
   /** Detach HEAD at `at` (`git checkout --detach`). Throws `OrcaFlowException`
     * when `at` names no commit, or on system-level failures.
     */
-  def checkoutDetached(at: CommitHash)(using WorkspaceWrite): Unit
+  def checkoutDetached(at: CommitHash)(using WorkspaceWrite, Processes): Unit
 
   /** Stage all tracked + untracked changes, then commit them with `message`.
     * Staging is part of the commit contract. Returns `Left(NothingToCommit)`
     * when the tree is already clean.
     */
   def commit(message: String)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Processes
   ): Either[NothingToCommit, Unit]
 
   /** Commit exactly the given path: stage it, then `git commit -m <message> --
@@ -101,7 +105,10 @@ private[orca] trait RuntimeGit extends GitTool:
     * than as a [[orca.events.OrcaEvent.Step]]. Committing the flow's work is
     * [[commit]]'s job.
     */
-  def commitOnly(path: os.Path, message: String)(using WorkspaceWrite): Unit
+  def commitOnly(path: os.Path, message: String)(using
+      WorkspaceWrite,
+      Processes
+  ): Unit
 
   /** Force-stage `path` (`git add -f`) and commit exactly it, scoped by the
     * same commit pathspec as [[commitOnly]] — nothing else staged or dirty
@@ -112,7 +119,8 @@ private[orca] trait RuntimeGit extends GitTool:
     * system-level failures.
     */
   def forceCommitOnly(path: os.Path, message: String)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Processes
   ): Unit
 
   /** Force-stage `path` (`git add -f`), bypassing `.gitignore`. The stage
@@ -120,7 +128,7 @@ private[orca] trait RuntimeGit extends GitTool:
     * gitignores `.orca/`, so the log travels with the branch (ADR 0018 §2.1).
     * Always a single explicit path — never a glob or directory.
     */
-  def forceAdd(path: os.Path)(using WorkspaceWrite): Unit
+  def forceAdd(path: os.Path)(using WorkspaceWrite, Processes): Unit
 
   /** Name of the repository's default branch, read from the remote's recorded
     * `origin/HEAD`. READ-ONLY. `None` when there is no remote or `origin/HEAD`
@@ -128,7 +136,7 @@ private[orca] trait RuntimeGit extends GitTool:
     * main/master" (ADR 0018). Throws `OrcaFlowException`, naming the remedy,
     * when git fails to answer.
     */
-  def defaultBranch(): Option[String]
+  def defaultBranch()(using Processes): Option[String]
 
   /** True when the current branch has an upstream and `path` (relativized
     * against the working directory) is present in the upstream's tree — a
@@ -138,7 +146,7 @@ private[orca] trait RuntimeGit extends GitTool:
     * git error), so a wrong `false` must be the safe side of the caller's
     * decision.
     */
-  def upstreamHas(path: os.Path): Boolean
+  def upstreamHas(path: os.Path)(using Processes): Boolean
 
   /** Discard all uncommitted changes, resetting the working tree and index to
     * `HEAD` (`git reset --hard`). Used by the flow failure teardown to drop a
@@ -161,7 +169,8 @@ private[orca] trait RuntimeGit extends GitTool:
     * one whether or not the run created it. Empty ignored directories survive.
     */
   def discardUncommitted(untracked: UntrackedFiles)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Processes
   ): Unit
 
   /** Record the uncommitted tracked changes without touching the working tree,
@@ -169,7 +178,8 @@ private[orca] trait RuntimeGit extends GitTool:
     * [[discardUncommitted]]. `None` when there are none.
     */
   def snapshotUncommitted()(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Processes
   ): Either[SnapshotFailed, Option[UncommittedSnapshot]]
 
   /** Re-apply `snapshot` to the working tree and index (`git stash apply
@@ -177,7 +187,8 @@ private[orca] trait RuntimeGit extends GitTool:
     * files match it, as they do right after [[discardUncommitted]].
     */
   def restoreSnapshot(snapshot: UncommittedSnapshot)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Processes
   ): Either[SnapshotFailed, Unit]
 
   /** [[changedFiles]] restricted to tracked paths: exactly the files `git diff
@@ -189,7 +200,7 @@ private[orca] trait RuntimeGit extends GitTool:
     * them separately) would reintroduce the mismatch: a count of 2 above a diff
     * showing 1.
     */
-  def trackedChangedFiles(since: CommitHash): List[String]
+  def trackedChangedFiles(since: CommitHash)(using Processes): List[String]
 
   /** Verify the working tree is clean. If it isn't, `git stash push` with the
     * supplied message and emit a `Step` event so the user can recover the
@@ -200,7 +211,7 @@ private[orca] trait RuntimeGit extends GitTool:
     * a custom `RuntimeGit` built without the run's listener loses the hint, and
     * the user never learns to `git stash pop`.
     */
-  def ensureClean(stashMessage: String)(using WorkspaceWrite): Unit
+  def ensureClean(stashMessage: String)(using WorkspaceWrite, Processes): Unit
 
   /** The paths reported by `git status --porcelain` (modified, staged, and
     * untracked), one per entry. READ-ONLY. Used by the cleanliness policy's
@@ -212,14 +223,14 @@ private[orca] trait RuntimeGit extends GitTool:
     * when they commit, when they stash, and whether untracked files are
     * deleted.
     */
-  def dirtyPaths(): List[String]
+  def dirtyPaths()(using Processes): List[String]
 
   /** Force-delete a local branch (`git branch -D <name>`). Best-effort — does
     * not throw; failures are silently swallowed so callers can use this in
     * teardown without risking an error cascade. Never deletes the current
     * branch.
     */
-  def deleteBranch(name: BranchName)(using WorkspaceWrite): Unit
+  def deleteBranch(name: BranchName)(using WorkspaceWrite, Processes): Unit
 
   /** True when `featureBranch` differs from commit `since` outside `.orca/` —
     * the throwaway-branch check: false means the branch carries only orca
@@ -228,4 +239,4 @@ private[orca] trait RuntimeGit extends GitTool:
   def branchHasChangesExcludingOrca(
       since: CommitHash,
       featureBranch: BranchName
-  ): Boolean
+  )(using Processes): Boolean

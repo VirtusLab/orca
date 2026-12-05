@@ -1,5 +1,6 @@
 package orca.pr
 
+import orca.effect.{FileSystem, Host}
 import orca.{
   FlowContext,
   FlowControl,
@@ -58,7 +59,7 @@ private[pr] def summarise(
     base: => Either[NoDefaultBase, String],
     context: Option[String],
     instructions: String
-)(using FlowContext, FlowControl): Either[NoDefaultBase, PrSummary] =
+)(using FlowContext, FlowControl, Host): Either[NoDefaultBase, PrSummary] =
   val (summaryContext, summaryInstructions) = context match
     case Some(c) => (c, instructions)
     case None    =>
@@ -80,7 +81,8 @@ private[pr] def summarise(
   */
 private[pr] def recordOpened(pr: PrHandle)(using
     FlowControl,
-    WorkspaceWrite
+    WorkspaceWrite,
+    FileSystem
 ): CreateResult =
   recordOpenedPr(pr)
   CreateResult.Opened(pr)

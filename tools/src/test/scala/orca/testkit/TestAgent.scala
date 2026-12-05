@@ -30,5 +30,5 @@ object TestAgent:
     def listeners: List[OrcaListener] = Nil
     def drive[B <: BackendTag](
         turn: ObservedTurn[B]
-    ): AgentResult[B] =
+    )(using orca.effect.Host): AgentResult[B] =
       throw new UnsupportedOperationException("no interactive turn expected")

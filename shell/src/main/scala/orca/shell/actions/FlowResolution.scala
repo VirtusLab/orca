@@ -22,6 +22,7 @@ import scala.util.control.NonFatal
   * `ui.select` (a non-interactive CLI caller in particular).
   */
 private[shell] object FlowResolution:
+  private given FileSystem = FileSystem.ambient
 
   /** [[FlowCatalog.list]] across all three tiers of `env`, guarding the project
     * tier's component chain against a committed symlink first
@@ -32,8 +33,7 @@ private[shell] object FlowResolution:
   def list(using env: ShellEnv): Either[String, List[DiscoveredFlow]] =
     val projectFlows = OrcaDir.flowsPath(env.workDir)
     try
-      OrcaDir(FileSystem.ambient)
-        .assertNoOrcaSymlinks(env.workDir, projectFlows)
+      OrcaDir.assertNoOrcaSymlinks(env.workDir, projectFlows)
       Right(
         FlowCatalog.list(
           projectFlows,

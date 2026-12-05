@@ -2,6 +2,7 @@ package orca.agents
 
 import orca.{InStage, OrcaFlowException}
 import orca.backend.Dispatch
+import orca.effect.Host
 import orca.json.JsonData
 
 /** An EPHEMERAL multi-turn agent conversation — tool-using, workspace-editing,
@@ -40,7 +41,7 @@ final class Chat[B <: BackendTag] private[agents] (
   def run(
       prompt: String,
       promptEvent: PromptEvent = PromptEvent.Emit
-  )(using InStage): String =
+  )(using InStage, Host): String =
     requireHeld()
     agent.runText(prompt, id, sessionKey = None, promptEvent = promptEvent)
 
@@ -66,7 +67,7 @@ final class Chat[B <: BackendTag] private[agents] (
     * on the flow thread may be used later in a fork, after the conversation was
     * opened or lost.
     */
-  private[agents] def requireHeld(): Unit = origin match
+  private[agents] def requireHeld()(using Host): Unit = origin match
     case ChatOrigin.Minted  => ()
     case ChatOrigin.Adopted =>
       agent.dispatchFor(id) match
@@ -115,7 +116,7 @@ final class ChatCall[B <: BackendTag, O] private[agents] (
     def run[I: AgentInput](
         input: I,
         promptEvent: PromptEvent = PromptEvent.Emit
-    )(using InStage): O =
+    )(using InStage, Host): O =
       chat.requireHeld()
       call.autonomous.runWithSession(
         input,
@@ -125,6 +126,6 @@ final class ChatCall[B <: BackendTag, O] private[agents] (
       )
 
   object interactive:
-    def run[I: AgentInput](input: I)(using InStage): O =
+    def run[I: AgentInput](input: I)(using InStage, Host): O =
       chat.requireHeld()
       call.interactive.runWithSession(input, chat.id, sessionKey = None)

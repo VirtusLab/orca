@@ -26,10 +26,12 @@ private[effect] final class JdkHttpClient(
       s"$user:$password".getBytes(StandardCharsets.UTF_8)
     )
 
-  def get(path: String, timeout: FiniteDuration): HttpReply =
+  def get(path: String, timeout: FiniteDuration)(using Network): HttpReply =
     send(request(path).timeout(timeout.toJava).GET().build())
 
-  def postJson(path: String, json: String, timeout: FiniteDuration): HttpReply =
+  def postJson(path: String, json: String, timeout: FiniteDuration)(using
+      Network
+  ): HttpReply =
     send(
       request(path)
         .timeout(timeout.toJava)
@@ -38,7 +40,7 @@ private[effect] final class JdkHttpClient(
         .build()
     )
 
-  def openLines(path: String): HttpLines =
+  def openLines(path: String)(using Network): HttpLines =
     // A request timeout would also bound reading the body on newer JDKs.
     val body = client
       .send(
@@ -49,11 +51,11 @@ private[effect] final class JdkHttpClient(
     val reader =
       new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8))
     new HttpLines:
-      def lines: Iterator[String] =
+      def lines(using Network): Iterator[String] =
         Iterator.continually(reader.readLine()).takeWhile(_ != null)
       // Closing the body stream unblocks a parked `readLine`; closing an
       // `ofLines` stream does not.
-      def close(): Unit = body.close()
+      def close()(using Network): Unit = body.close()
 
   /** Abandons in-flight requests: an open line stream may outlive its reader.
     */

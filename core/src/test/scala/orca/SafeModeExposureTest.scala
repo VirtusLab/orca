@@ -79,6 +79,36 @@ class SafeModeExposureTest extends munit.FunSuite:
       "def f(): orca.effect.Network = orca.effect.Network.ambient"
     ),
     (
+      "Clock.ambient",
+      "ambient",
+      "orca.fixture",
+      "def f(): orca.effect.Clock = orca.effect.Clock.ambient"
+    ),
+    (
+      "Random.ambient",
+      "ambient",
+      "orca.fixture",
+      "def f(): orca.effect.Random = orca.effect.Random.ambient"
+    ),
+    (
+      "Terminal.ambient",
+      "ambient",
+      "orca.fixture",
+      "def f(): orca.effect.Terminal = orca.effect.Terminal.ambient"
+    ),
+    (
+      "Host.ambient",
+      "ambient",
+      "orca.fixture",
+      "def f(): orca.effect.Host = orca.effect.Host.ambient"
+    ),
+    (
+      "the terminal probe",
+      "TtyProbe",
+      "orca.fixture",
+      "def f(): Boolean = orca.effect.TtyProbe.stdin()"
+    ),
+    (
       "an ambient effect passed through an inline facade",
       "read",
       "orca.fixture",
@@ -114,7 +144,7 @@ class SafeModeExposureTest extends munit.FunSuite:
   test("POSITIVE: safe code uses effects through capabilities"):
     val errors = Dotc.errorsOf(
       safeFixture(
-        """import orca.effect.{FileSystem, Network, Processes}
+        """import orca.effect.*
           |import orca.concurrency.supervised
           |import orca.safe.prelude.{*, given}
           |def head(cwd: os.Path)(using procs: Processes): String =
@@ -134,6 +164,19 @@ class SafeModeExposureTest extends munit.FunSuite:
           |  net.serveLocal(Nil, 1.second)
           |def status(base: String)(using net: Network): Int = supervised:
           |  net.httpClient(base, "u", "p").get("/", 1.second).status
+          |def elapsed()(using clock: Clock): Long =
+          |  val start = clock.nanoTime()
+          |  clock.sleep(1.millis)
+          |  clock.nanoTime() - start
+          |def id()(using random: Random): String = random.uuid()
+          |def answer()(using terminal: Terminal): Option[String] =
+          |  if terminal.isInteractive() then terminal.ask("? ") else None
+          |def viaHost(p: os.Path)(using Host): (Int, Long, String) =
+          |  (size(p), elapsed(), id())
+          |def handlesViaHost(cwd: os.Path, base: String)(using h: Host): (Option[String], Int) =
+          |  val p = h.procs.spawnPiped(Seq("echo", "hi"), cwd)
+          |  val line = try p.stdoutLines.nextOption() finally p.destroyForciblyTree()
+          |  (line, supervised(h.net.httpClient(base, "u", "p").get("/", 1.second).status))
           |""".stripMargin
       )
     )
@@ -174,10 +217,11 @@ class SafeModeExposureTest extends munit.FunSuite:
           |  catch case NonFatal(_) => 0
           |def concurrent(): Int = supervised:
           |  val a = fork(1)
-          |  forkDiscard(sleep(1.millis))
+          |  forkDiscard(a.join())
           |  a.join()
           |def caught(s: String): Either[Throwable, Int] = s.toInt.catching[Throwable]
-          |def poll(): Nothing = forever(sleep(1.millis))
+          |def poll()(using clock: orca.effect.Clock): Nothing =
+          |  forever(clock.sleep(1.millis))
           |""".stripMargin
       )
     )

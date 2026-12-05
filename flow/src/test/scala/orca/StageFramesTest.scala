@@ -1,5 +1,6 @@
 package orca
 
+import orca.testkit.Effects.given
 import orca.events.EventDispatcher
 
 import java.util.concurrent.atomic.AtomicReference
@@ -27,7 +28,7 @@ class StageFramesTest extends munit.FunSuite:
       fork:
         try
           val _ = stage("in-a-fork")("should never run")
-        catch case e: Throwable => caught.set(e)
+        catch case e => caught.set(e)
       .join()
     val thrown = caught.get()
     assert(

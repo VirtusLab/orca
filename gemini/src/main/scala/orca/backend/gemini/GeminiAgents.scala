@@ -2,7 +2,6 @@ package orca.backend.gemini
 
 import orca.agents.{Agent, AgentConfig, GeminiAgent}
 import orca.backend.AgentWiring
-import orca.effect.{FileSystem, Network, Processes}
 import orca.subprocess.OsProcCliRunner
 
 /** The default gemini agent and the Gemini model tiers. */
@@ -13,12 +12,7 @@ object GeminiAgents:
     */
   def default(wiring: AgentWiring): GeminiAgent =
     Agent(
-      backend = new GeminiBackend(
-        Network.ambient,
-        FileSystem.ambient,
-        OsProcCliRunner(Processes.ambient),
-        workDir = wiring.workDir
-      ),
+      backend = new GeminiBackend(OsProcCliRunner, workDir = wiring.workDir),
       config = AgentConfig(model = Some(GeminiModels.Pro)),
       prompts = wiring.prompts,
       events = wiring.events,

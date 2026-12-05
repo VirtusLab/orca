@@ -1,7 +1,7 @@
 package orca
 
 import orca.backend.{AgentWiring, Interaction}
-import orca.effect.{FileSystem, Processes}
+import orca.effect.{Clock, Host}
 import orca.events.{
   CostResolvingDispatcher,
   CostTracker,
@@ -27,7 +27,6 @@ import orca.review.{OsGateShell, ReviewerCatalog}
 import orca.runner.{
   DefaultFlowContext,
   DefaultFlowControl,
-  DirtyTreePrompt,
   FlowLock,
   FlowWiring,
   LoggingListener,
@@ -41,7 +40,7 @@ import orca.runner.{
 }
 import orca.lifecycle.{FlowLifecycle, RoleAgents, RoleOverrides, WorktreeRun}
 import orca.runlog.{AttemptOutcome, RunEventLog}
-import orca.runner.terminal.{TerminalInteraction, TtyProbe}
+import orca.runner.terminal.TerminalInteraction
 import orca.subprocess.{OsProcCliRunner, PathProbe}
 import org.slf4j.LoggerFactory
 import orca.tools.FsTool
@@ -51,7 +50,6 @@ import orca.tools.{OsFsTool, OsGitHubTool, OsGitTool}
 import orca.util.{OrcaDebug, TextUtil}
 import ox.{Ox, resourceScope, supervised}
 
-import java.time.Instant
 import scala.util.control.NonFatal
 
 /** Entry point for flow scripts. Takes the parsed CLI args (required) plus any
@@ -76,9 +74,9 @@ import scala.util.control.NonFatal
   *   ...
   * ```
   *
-  * Agent overrides are `AgentWiring => Ox ?=> Agent` factories, not prebuilt
-  * agents — see [[orca.runner.FlowWiring]] for the shared shape. Start from a
-  * per-backend factory and tune it, `claude = Some(w =>
+  * Agent overrides are `AgentWiring => (Ox, Host) ?=> Agent` factories, not
+  * prebuilt agents — see [[orca.runner.FlowWiring]] for the shared shape. Start
+  * from a per-backend factory and tune it, `claude = Some(w =>
   * ClaudeAgents.default(w).opus)`. Select a non-default opencode launcher
   * through the factory itself: `opencode = Some(w => OpencodeAgents.default(w,
   * OpencodeLauncher.ollama("qwen3-coder")))`.
@@ -134,18 +132,18 @@ def flow(
     planningAgent: Option[AgentSet => Agent[?]] = None,
     codingAgent: Option[AgentSet => Agent[?]] = None,
     reviewAgent: Option[AgentSet => Agent[?]] = None,
-    // Agent factories share the `AgentWiring => Ox ?=> Agent` shape — see
+    // Agent factories share the `AgentWiring => (Ox, Host) ?=> Agent` shape — see
     // FlowWiring's scaladoc.
-    claude: Option[AgentWiring => Ox ?=> ClaudeAgent] = None,
-    codex: Option[AgentWiring => Ox ?=> CodexAgent] = None,
-    opencode: Option[AgentWiring => Ox ?=> OpencodeAgent] = None,
-    pi: Option[AgentWiring => Ox ?=> PiAgent] = None,
-    gemini: Option[AgentWiring => Ox ?=> GeminiAgent] = None,
+    claude: Option[AgentWiring => (Ox, Host) ?=> ClaudeAgent] = None,
+    codex: Option[AgentWiring => (Ox, Host) ?=> CodexAgent] = None,
+    opencode: Option[AgentWiring => (Ox, Host) ?=> OpencodeAgent] = None,
+    pi: Option[AgentWiring => (Ox, Host) ?=> PiAgent] = None,
+    gemini: Option[AgentWiring => (Ox, Host) ?=> GeminiAgent] = None,
     gh: Option[GitHubTool] = None,
     fs: Option[FsTool] = None,
     prompts: Prompts = DefaultPrompts,
     pricing: PricingTable = Pricing.default
-)(body: (FlowContext, FlowControl) ?=> Unit): Unit =
+)(body: FlowBody): Unit =
   val flowLog = LoggerFactory.getLogger("orca.flow")
   // A daemon thread or unsupervised fork that throws would otherwise disappear
   // with no diagnostic; this leaves a trail on the console and in the trace.
@@ -156,8 +154,8 @@ def flow(
   // progress header via `runFlow`/`FlowLifecycle.setup`).
   val flowSource = FlowSourceProperty.read()
   val runKey = RunKey.of(args.userPrompt)
-  val worktreeRun =
-    WorktreeRun(Processes.ambient, FileSystem.ambient, FlowLock)
+  given Host = Host.ambient
+  val worktreeRun = WorktreeRun(FlowLock)
 
   // Where the run happens. This settles before the directory's first consumer,
   // the attempt's trace below; everything downstream is handed `workDir`
@@ -192,17 +190,16 @@ def flow(
 
   // The run proper. Everything under here uses `dir`, never `workDir`.
   def runIn(dir: os.Path): AttemptOutcome =
-    val clock = () => Instant.now()
-    val attemptId = AttemptId(clock(), ProcessHandle.current().pid())
+    val attemptId =
+      AttemptId(summon[Clock].now(), ProcessHandle.current().pid())
     val orcaLog = startTrace(dir, attemptId)
-    try runAttempt(dir, attemptId, orcaLog.file, clock)
+    try runAttempt(dir, attemptId, orcaLog.file)
     finally orcaLog.finish()
 
   def runAttempt(
       dir: os.Path,
       attemptId: AttemptId,
-      tracePath: Option[os.Path],
-      clock: () => Instant
+      tracePath: Option[os.Path]
   ): AttemptOutcome =
     // Tally tool calls the harness refused and print them beside the cost.
     val deniedToolTracker = new DeniedToolTracker
@@ -228,16 +225,15 @@ def flow(
           ),
           pricing = pricing,
           startRunLog = new RunLogStarter:
-            def start(using Ox): RunEventLog = RunEventLog.start(
-              FileSystem.ambient,
-              dir,
-              runKey,
-              attemptId,
-              OrcaBanner.version,
-              flowSource.map(_.fileName),
-              tracePath,
-              clock
-            )
+            def start(using Ox): RunEventLog =
+              RunEventLog.start(
+                dir,
+                runKey,
+                attemptId,
+                OrcaBanner.version,
+                flowSource.map(_.fileName),
+                tracePath
+              )
           ,
           setup = SetupOptions(
             branchNaming = branchNaming,
@@ -290,8 +286,8 @@ def flow(
   * and finishes it with the attempt's outcome. A [[LoggingListener]] and the
   * log are always appended to the request's listeners.
   */
-private[orca] def runFlow(request: RunRequest)(
-    body: (FlowContext, FlowControl) ?=> Unit
+private[orca] def runFlow(request: RunRequest)(body: FlowBody)(using
+    Host
 ): Unit =
   val workDir = request.workDir
   // Before `supervised:` (the lock needs no `Ox` scope), so a violation is
@@ -308,7 +304,7 @@ private[orca] def runFlow(request: RunRequest)(
         case e: InterruptedException => throw e
         // Fatal errors too, so the queued events are flushed and the attempt
         // is recorded as failed, not crashed.
-        case e: Throwable =>
+        case e =>
           try runLog.finish(AttemptOutcome.Failed)
           catch case NonFatal(f) => e.addSuppressed(f)
           throw e
@@ -316,8 +312,8 @@ private[orca] def runFlow(request: RunRequest)(
 
 /** `runFlow`'s work once the lock is held and the event log started. */
 private def runLogged(request: RunRequest, runLog: RunEventLog)(
-    body: (FlowContext, FlowControl) ?=> Unit
-)(using Ox): Unit =
+    body: FlowBody
+)(using Ox, Host): Unit =
   val workDir = request.workDir
   val wiring = request.wiring
   // Default TerminalInteraction's worker is a `forkUser` bound to the caller's
@@ -350,24 +346,20 @@ private def runLogged(request: RunRequest, runLog: RunEventLog)(
       workDir = workDir,
       prompts = wiring.prompts
     )
-    val agents = WiredAgents.build(wiring, agentWiring)
+    val agents =
+      WiredAgents.build(wiring, agentWiring)
     val runtimeGit =
       wiring.git.getOrElse(
-        new OsGitTool(
-          workDir,
-          Processes.ambient,
-          FileSystem.ambient,
-          dispatcher
-        )
+        new OsGitTool(workDir, dispatcher)
       )
     val ghTool = wiring.gh.getOrElse(
       new OsGitHubTool(
-        OsProcCliRunner(Processes.ambient),
+        OsProcCliRunner,
         workDir,
         events = dispatcher
       )
     )
-    val fsTool = wiring.fs.getOrElse(new OsFsTool(workDir, FileSystem.ambient))
+    val fsTool = wiring.fs.getOrElse(new OsFsTool(workDir))
     runInContext(
       args = request.args,
       workDir = workDir,
@@ -402,10 +394,10 @@ private def runInContext(
     ghTool: GitHubTool,
     fsTool: FsTool,
     runLog: RunEventLog
-)(body: (FlowContext, FlowControl) ?=> Unit): Unit =
+)(body: FlowBody)(using Host): Unit =
   val debug = OrcaDebug.enabled || args.verbose
   val runKey = RunKey.of(args.userPrompt)
-  val store = ProgressStore.default(FileSystem.ambient, workDir, runKey)
+  val store = ProgressStore.default(workDir, runKey)
   // This method takes no `Ox`, as `resourceScope` can't start where one is
   // visible.
   resourceScope:
@@ -420,7 +412,6 @@ private def runInContext(
     val (resolvedRoles, settingsRead) = surfaced:
       val read =
         FlowLifecycle.readSettings(
-          FileSystem.ambient,
           workDir,
           options.configHome.settings,
           options.stackSettings
@@ -442,11 +433,9 @@ private def runInContext(
       val projectReviewersPath = OrcaDir.reviewersPath(workDir)
       // `ReviewerCatalog.discover` reads through `os.isDir`, which follows
       // links, so the tier directory is guarded here.
-      OrcaDir(FileSystem.ambient)
-        .assertNoOrcaSymlinks(workDir, projectReviewersPath)
+      OrcaDir.assertNoOrcaSymlinks(workDir, projectReviewersPath)
       val catalog =
         ReviewerCatalog.discover(
-          FileSystem.ambient,
           projectReviewersPath,
           options.configHome.reviewers
         )
@@ -471,13 +460,9 @@ private def runInContext(
         // (the flag would re-derive a path), and that run has to name the tree
         // too.
         worktree = Option.when(
-          WorktreeRun(Processes.ambient, FileSystem.ambient, FlowLock)
-            .isWorktreeRun(workDir)
+          WorktreeRun(FlowLock).isWorktreeRun(workDir)
         )(workDir),
-        fs = FileSystem.ambient,
-        onPath = PathProbe.resolves(Processes.ambient, _, _),
-        tty = () => TtyProbe.stdin() && TtyProbe.stderr(),
-        ask = DirtyTreePrompt.promptOnStderr
+        onPath = PathProbe.resolves(_, _)
       )
     )
     val ctx = new DefaultFlowContext(
@@ -493,7 +478,7 @@ private def runInContext(
       fs = fsTool,
       stackSettings = flowSetup.stackSettings,
       reviewerCatalog = reviewerCatalog,
-      gateShell = OsGateShell(Processes.ambient, FileSystem.ambient)
+      gateShell = OsGateShell
     )
     val control = new DefaultFlowControl(
       progressStore = store,

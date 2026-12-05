@@ -81,9 +81,8 @@ private[backend] object McpHost:
     * default so a slow tool doesn't have its connection closed mid-call.
     */
   private[mcp] def start(
-      net: Network,
       tools: List[mcp.Tool[?]],
       toolTimeout: FiniteDuration
-  )(using Ox): McpHost =
+  )(using Ox, Network): McpHost =
     val endpoint = mcp.endpoint(tools.map(t => guarded(t)))
-    new McpHost(net.serveLocal(List(endpoint), toolTimeout))
+    new McpHost(summon[Network].serveLocal(List(endpoint), toolTimeout))

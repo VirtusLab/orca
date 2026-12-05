@@ -1,8 +1,8 @@
 package orca.runner
 
+import orca.testkit.Effects.given
 import orca.agents.{AutoApprove, BackendTag, Enforcement, ToolSet, TurnDispatch}
 import orca.backend.AgentBackend
-import orca.effect.Network
 import orca.events.OrcaListener
 import orca.subprocess.StubCliRunner
 import orca.tools.OsGitTool
@@ -185,28 +185,23 @@ class EnforcementTableTest extends munit.FunSuite:
       val cli = new StubCliRunner()
       val backends = List[AgentBackend[?]](
         new ClaudeBackend(
-          Network.ambient,
-          Effects.fs,
           cli,
-          new OsGitTool(_, Effects.procs, Effects.fs),
+          new OsGitTool(_),
           (_, _) => false,
           os.pwd
         ),
         new CodexBackend(
-          Network.ambient,
-          Effects.fs,
           cli,
           _ => false,
           os.pwd
         ),
-        new GeminiBackend(Network.ambient, Effects.fs, cli, os.pwd),
+        new GeminiBackend(cli, os.pwd),
         OpencodeBackend(
           cli,
           TempDirs.dir(),
-          OrcaListener.noop,
-          Network.ambient
+          OrcaListener.noop
         ),
-        PiBackend.forInspection(Effects.fs, cli, os.pwd)
+        PiBackend.forInspection(cli, os.pwd)
       )
       use(
         (for

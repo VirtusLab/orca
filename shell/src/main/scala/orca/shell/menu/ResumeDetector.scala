@@ -32,6 +32,7 @@ private[menu] case class InterruptedRun(
   * signal. No exit-code bookkeeping needed.
   */
 private[menu] object ResumeDetector:
+  private given FileSystem = FileSystem.ambient
 
   /** The newest unfinished progress log's flow+prompt, or `None` when there is
     * nothing to offer: nothing found by the scan (see
@@ -53,7 +54,7 @@ private[menu] object ResumeDetector:
   def detect(dirs: List[os.Path]): Option[InterruptedRun] =
     try
       newestProgressLog(dirs).flatMap: found =>
-        JsonFile(FileSystem.ambient).read[ProgressLog](found.path) match
+        JsonFile.read[ProgressLog](found.path) match
           case JsonFile.Read.Loaded(log) => fromHeader(log.header, found)
           case _                         => None
     catch case scala.util.control.NonFatal(_) => None
@@ -99,7 +100,7 @@ private[menu] object ResumeDetector:
     */
   private def logsIn(dir: os.Path): List[FoundLog] =
     try
-      ProgressScan(orca.effect.FileSystem.ambient)
+      ProgressScan
         .progressLogPaths(dir)
         .flatMap: path =>
           scala.util

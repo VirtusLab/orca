@@ -1,5 +1,6 @@
 package orca.backend
 
+import orca.effect.Host
 import orca.{OrcaFlowException, OrcaInteractiveCancelled}
 import orca.agents.{BackendTag, WireSessionId}
 import orca.events.{OrcaEvent, OrcaListener, TurnDebit, Usage}
@@ -24,7 +25,7 @@ private class CrashingTurn(
       : Either[OrcaInteractiveCancelled, AgentResult[BackendTag.Codex.type]] =
     throw new IllegalStateException("awaitResult should be unreachable")
   def canAskUser: Boolean = false
-  def cancel(): Unit =
+  def cancel()(using Host): Unit =
     val _ = cancelCount.incrementAndGet()
 
 class ObservedTurnTest extends munit.FunSuite:

@@ -18,14 +18,12 @@ import orca.backend.{
   IdScheme,
   SessionSupport,
   SubprocessSpawn,
-  SystemPromptComposer,
-  TurnResources
+  SystemPromptComposer
 }
 import orca.backend.mcp.{AskUserMcpServer, AskUserSession}
-import orca.effect.{FileSystem, Network}
+import orca.effect.Host
 import orca.subprocess.CliRunner
 import orca.concurrency.defaultBufferCapacity
-import orca.safe.prelude.discard
 import ox.Ox
 
 /** Gemini backend. Both autonomous and interactive paths drive `gemini -p
@@ -47,8 +45,6 @@ import ox.Ox
   * Autonomous calls skip the bridge.
   */
 private[orca] class GeminiBackend(
-    net: Network,
-    fs: FileSystem,
     cli: CliRunner,
     /** Fixed at construction; every spawn runs in this directory. */
     override val workDir: os.Path
@@ -102,16 +98,12 @@ private[orca] class GeminiBackend(
     */
   override protected[orca] def open(
       turn: TurnRequest[BackendTag.Gemini.type]
-  )(using Ox): LiveTurn[BackendTag.Gemini.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Gemini.type] =
     import turn.*
     val askUser: Option[AskUserSession] =
       Option.when(mode.isInteractive):
-        val session = AskUserSession.allocate(net)
-        TurnResources
-          .useCloseable(
-            GeminiSettings.register(fs, workDir, session.server.url)
-          )
-          .discard
+        val session = AskUserSession.allocate()
+        GeminiSettings.register(workDir, session.server.url)
         session
     SubprocessSpawn.open("gemini", events) {
       // gemini has no `--append-system-prompt` flag, so fold the composed

@@ -1,5 +1,6 @@
 package orca.pr
 
+import orca.effect.Host
 import orca.{BoundedDiff, FlowContext, InStage}
 import orca.agents.{Announce, Agent, PromptEvent}
 import orca.json.JsonData
@@ -33,7 +34,7 @@ def summarisePr(
     diff: String,
     context: Option[String] = None,
     instructions: String = PrPrompts.Summarise
-)(using @unused ctx: FlowContext, ev: InStage): PrSummary =
+)(using @unused ctx: FlowContext, ev: InStage, host: Host): PrSummary =
   val contextBlock = context.fold("")(c => s"$c\n\n")
   // No `stripMargin`: a diff context line is `" " + source`, so it would eat
   // the leading `|` of every margin block and markdown table in the branch.

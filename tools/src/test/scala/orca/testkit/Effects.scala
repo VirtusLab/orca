@@ -1,22 +1,17 @@
 package orca.testkit
 
-import orca.OrcaDir
-import orca.effect.{FileSystem, Processes}
+import orca.effect.Host
 import orca.events.OrcaListener
-import orca.json.JsonFile
-import orca.tools.{OsGitTool, Worktrees}
+import orca.tools.OsGitTool
 
 /** Ambient capabilities, and the effectful helpers built from them, for tests.
+  * `import Effects.given` provides every capability.
   */
 object Effects:
-  val fs: FileSystem = FileSystem.ambient
-  val procs: Processes = Processes.ambient
-  val orcaDir: OrcaDir = OrcaDir(fs)
-  val jsonFile: JsonFile = JsonFile(fs)
-  val worktrees: Worktrees = Worktrees(procs, fs)
+  given host: Host = Host.ambient
 
   def gitTool(
       workDir: os.Path,
       events: OrcaListener = OrcaListener.noop
   ): OsGitTool =
-    OsGitTool(workDir, procs, fs, events)
+    OsGitTool(workDir, events)

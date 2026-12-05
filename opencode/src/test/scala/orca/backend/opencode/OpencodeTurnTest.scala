@@ -1,5 +1,7 @@
 package orca.backend.opencode
 
+import orca.effect.{Host, Network}
+import orca.testkit.Effects.given
 import orca.AgentTurnFailed
 import orca.agents.{BackendTag, Model}
 import orca.events.{TurnDebit, Usage}
@@ -29,33 +31,33 @@ class OpencodeTurnTest extends munit.FunSuite:
     */
   private class RecordingHttp extends OpencodeHttp:
     var posts: List[(String, String)] = Nil
-    def postJson(path: String, body: String): String =
+    def postJson(path: String, body: String)(using Network): String =
       posts = posts :+ (path -> body); ""
-    def events(): StreamSource = empty
+    def events()(using Network): StreamSource = empty
 
   private def empty: StreamSource = new StreamSource:
-    def lines: Iterator[String] = Iterator.empty
-    def errorLines: Iterator[String] = Iterator.empty
-    def interrupt(): Unit = ()
-    def tryExitCode: Option[Int] = Some(0)
+    def lines(using Host): Iterator[String] = Iterator.empty
+    def errorLines(using Host): Iterator[String] = Iterator.empty
+    def interrupt()(using Host): Unit = ()
+    def tryExitCode(using Host): Option[Int] = Some(0)
 
   private def source(rawLines: List[String]): StreamSource = new StreamSource:
-    def lines: Iterator[String] = rawLines.iterator
-    def errorLines: Iterator[String] = Iterator.empty
-    def interrupt(): Unit = ()
-    def tryExitCode: Option[Int] = Some(0)
+    def lines(using Host): Iterator[String] = rawLines.iterator
+    def errorLines(using Host): Iterator[String] = Iterator.empty
+    def interrupt()(using Host): Unit = ()
+    def tryExitCode(using Host): Option[Int] = Some(0)
 
   /** A stream with no frames that stays open until interrupted. */
   private def openUntilInterrupted: StreamSource = new StreamSource:
     private val closed = new java.util.concurrent.CountDownLatch(1)
-    def lines: Iterator[String] = new Iterator[String]:
+    def lines(using Host): Iterator[String] = new Iterator[String]:
       def hasNext: Boolean =
         closed.await()
         false
       def next(): String = throw new NoSuchElementException
-    def errorLines: Iterator[String] = Iterator.empty
-    def interrupt(): Unit = closed.countDown()
-    def tryExitCode: Option[Int] = Some(0)
+    def errorLines(using Host): Iterator[String] = Iterator.empty
+    def interrupt()(using Host): Unit = closed.countDown()
+    def tryExitCode(using Host): Option[Int] = Some(0)
 
   private def data(json: String): String = s"data: $json"
 

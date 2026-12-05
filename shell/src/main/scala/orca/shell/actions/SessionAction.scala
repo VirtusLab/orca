@@ -20,6 +20,7 @@ import scala.util.control.NonFatal
   * produces `selection` lives in `ShellMenu.continueSession`.
   */
 private[shell] object SessionAction:
+  private given FileSystem = FileSystem.ambient
 
   /** The resolved session's identity, printed immediately before [[resume]]
     * execs its harness child (security fold-in, ADR 0021 §10), by both the
@@ -77,15 +78,13 @@ private[shell] object SessionAction:
         s"the recorded pi session id `${displayable(wireId)}` is not a directory name"
       )
       .flatMap: dir =>
-        if piSessions.resumable(dir, workDir, Instant.now()) then Right(dir)
+        if PiSessionStore.resumable(dir, workDir, Instant.now()) then Right(dir)
         else
           Left(
             s"no resumable pi transcript at $dir — pruned by the session-cache " +
               "retention, cleaned with the checkout, recorded under a different " +
               "checkout path, or never written"
           )
-
-  private val piSessions = PiSessionStore(FileSystem.ambient)
 
   // The id just failed the safe-charset check, so it's arbitrary bytes from an
   // editable file — never interpolated into terminal output raw.

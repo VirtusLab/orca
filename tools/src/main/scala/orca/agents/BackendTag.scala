@@ -2,7 +2,7 @@ package orca.agents
 
 import com.github.plokhotnyuk.jsoniter_scala.macros.ConfiguredJsonValueCodec
 import orca.json.JsonCodec
-import orca.safe.prelude.randomUuid
+import orca.effect.Random
 
 /** Compile-time type tag for a concrete LLM backend. Carried as the `B`
   * parameter on [[SessionId]], [[orca.backend.AgentResult]],
@@ -75,8 +75,8 @@ private[orca] object SessionId:
     * `--session-id <uuid>`; for codex (which rejects caller-supplied ids) the
     * backend stores a client→server mapping keyed on this value.
     */
-  def fresh[B <: BackendTag]: SessionId[B] =
-    randomUuid()
+  def fresh[B <: BackendTag](using random: Random): SessionId[B] =
+    random.uuid()
 
 /** The id a backend actually resumes a conversation against on the wire —
   * distinct from [[SessionId]], orca's stable client handle. For claude (and

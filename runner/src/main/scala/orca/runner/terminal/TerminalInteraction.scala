@@ -1,6 +1,7 @@
 package orca.runner.terminal
 
 import orca.backend.{AgentResult, Interaction, ObservedTurn}
+import orca.effect.Host
 import orca.events.OrcaListener
 import orca.agents.BackendTag
 import ox.Ox
@@ -40,7 +41,7 @@ class TerminalInteraction private[terminal] (
     */
   def drive[B <: BackendTag](
       turn: ObservedTurn[B]
-  ): AgentResult[B] =
+  )(using Host): AgentResult[B] =
     new TerminalPrompts(
       useColor = useColor,
       output = output,

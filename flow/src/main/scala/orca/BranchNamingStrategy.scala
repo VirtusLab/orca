@@ -1,5 +1,6 @@
 package orca
 
+import orca.effect.Host
 import orca.agents.Agent
 import orca.tools.IssueHandle
 
@@ -13,7 +14,7 @@ trait BranchNamingStrategy:
     * `agent` is the leading model (used only by the prompt-shortening
     * strategy).
     */
-  def resolve(userPrompt: String, agent: Agent[?])(using InStage): String
+  def resolve(userPrompt: String, agent: Agent[?])(using InStage, Host): String
 
 object BranchNamingStrategy:
 
@@ -64,7 +65,10 @@ object BranchNamingStrategy:
     // Slug the prefix once at construction, not on every `resolve` call.
     val prefixSlug = slug(prefix)
     new BranchNamingStrategy:
-      def resolve(userPrompt: String, agent: Agent[?])(using InStage): String =
+      def resolve(userPrompt: String, agent: Agent[?])(using
+          InStage,
+          Host
+      ): String =
         s"$prefixSlug/issue-${handle.number}"
 
   /** Deterministic strategy: slugs `text` to produce the branch name. `resolve`
@@ -73,7 +77,10 @@ object BranchNamingStrategy:
     */
   def fromText(text: => String): BranchNamingStrategy^{text} =
     new BranchNamingStrategy:
-      def resolve(userPrompt: String, agent: Agent[?])(using InStage): String =
+      def resolve(userPrompt: String, agent: Agent[?])(using
+          InStage,
+          Host
+      ): String =
         slug(text)
 
   /** Prompt-shortening strategy: asks `agent.cheap` for a 3–6 word lowercase
@@ -85,7 +92,10 @@ object BranchNamingStrategy:
     */
   val shortenPrompt: BranchNamingStrategy =
     new BranchNamingStrategy:
-      def resolve(userPrompt: String, agent: Agent[?])(using InStage): String =
+      def resolve(userPrompt: String, agent: Agent[?])(using
+          InStage,
+          Host
+      ): String =
         // `slug` is total (never empty), so the cheap-model reply OR the
         // userPrompt fallback both produce a valid ref.
         slug(

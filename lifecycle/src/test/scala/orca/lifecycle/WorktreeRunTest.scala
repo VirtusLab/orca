@@ -1,17 +1,22 @@
 package orca.lifecycle
 
 import orca.{OrcaDir, RunKey}
+import orca.effect.FileSystem
 import orca.progress.ProgressStore
+import orca.tools.Worktrees
 import orca.testkit.{Effects, GitRepo, TempDirs}
+import orca.testkit.Effects.given
 import ox.discard
 
 class WorktreeRunTest extends munit.FunSuite:
 
   private val worktreeRun =
-    WorktreeRun(Effects.procs, Effects.fs, NoLock)
+    WorktreeRun(NoLock)
 
   private object NoLock extends WorktreeLock:
-    def worktreeLocked[T](mainCheckout: os.Path, key: RunKey)(op: => T): T = op
+    def worktreeLocked[T](mainCheckout: os.Path, key: RunKey)(op: => T)(using
+        FileSystem
+    ): T = op
 
   test("the worktree lives under .orca/worktrees, keyed by the prompt"):
     val repo = GitRepo.seeded()
@@ -22,7 +27,7 @@ class WorktreeRunTest extends munit.FunSuite:
     // resumed run land where its log is.
     assert(
       ProgressStore
-        .default(Effects.fs, path, RunKey.of("task A"))
+        .default(path, RunKey.of("task A"))
         .path
         .last
         .contains(path.last),
@@ -34,12 +39,12 @@ class WorktreeRunTest extends munit.FunSuite:
     val first = resolved(repo, "task A")
     assertEquals(resolved(repo, "task A"), first)
     // The main checkout plus exactly one worktree: no second one was created.
-    assertEquals(Effects.worktrees.list(repo), List(repo, first))
+    assertEquals(Worktrees.list(repo), List(repo, first))
 
   test("a new worktree is put on a branch of its own, not left detached"):
     val repo = GitRepo.seeded()
     val path = resolved(repo, "task A")
-    assert(Effects.worktrees.onABranch(path))
+    assert(Worktrees.onABranch(path))
 
   test("resolving from inside the worktree lands on that same worktree"):
     val repo = GitRepo.seeded()
@@ -75,13 +80,13 @@ class WorktreeRunTest extends munit.FunSuite:
     val repo = GitRepo.seeded()
     val path = resolved(repo, "task A")
     val unrelated = repo / "unrelated"
-    assertEquals(Effects.worktrees.add(repo, unrelated), Right(()))
+    assertEquals(Worktrees.add(repo, unrelated), Right(()))
     // Both directories unreachable — a stale entry orca does not own must
     // survive the reclaim of the one it does.
     os.remove.all(path)
     os.remove.all(unrelated)
     assertEquals(worktreeRun.resolve(repo, RunKey.of("task A")), Right(path))
-    assert(Effects.worktrees.list(repo).contains(unrelated))
+    assert(Worktrees.list(repo).contains(unrelated))
 
   test("a plain directory at the path is refused, not taken over"):
     val repo = GitRepo.seeded()
@@ -106,7 +111,7 @@ class WorktreeRunTest extends munit.FunSuite:
   test("a main worktree that is not a checkout is named as the reason"):
     val checkout = GitRepo.seededSeparateGitDir()
     val worktree = checkout / os.up / "wt"
-    assertEquals(Effects.worktrees.add(checkout, worktree), Right(()))
+    assertEquals(Worktrees.add(checkout, worktree), Right(()))
     // Resolving from here finds no main checkout, and the user is told it is
     // the repository's layout — not that they have no repository.
     val refusal = refusalOf(worktree)
@@ -128,9 +133,9 @@ class WorktreeRunTest extends munit.FunSuite:
     // How a half-created worktree looks: `add` succeeded, the branch step did
     // not.
     git(path, "checkout", "--detach", "-q")
-    assert(!Effects.worktrees.onABranch(path))
+    assert(!Worktrees.onABranch(path))
     assertEquals(worktreeRun.resolve(repo, RunKey.of("task A")), Right(path))
-    assert(Effects.worktrees.onABranch(path))
+    assert(Worktrees.onABranch(path))
 
   test("reuse refuses when the run's branch has gained commits"):
     val repo = GitRepo.seeded()
@@ -153,7 +158,7 @@ class WorktreeRunTest extends munit.FunSuite:
     val repo = GitRepo.seeded()
     val ours = resolved(repo, "task A")
     val theirs = repo / "review-their-branch"
-    assertEquals(Effects.worktrees.add(repo, theirs), Right(()))
+    assertEquals(Worktrees.add(repo, theirs), Right(()))
     assert(worktreeRun.isWorktreeRun(ours), "orca's own worktree")
     assert(!worktreeRun.isWorktreeRun(repo), "the main checkout is not one")
     assert(!worktreeRun.isWorktreeRun(theirs), "a worktree orca did not make")

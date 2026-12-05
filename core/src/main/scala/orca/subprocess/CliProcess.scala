@@ -1,9 +1,11 @@
 package orca.subprocess
 
+import orca.effect.Processes
+
 trait CliProcess:
-  def sendSigInt(): Unit
-  def isAlive: Boolean
-  def waitForExit(): Int
+  def sendSigInt()(using Processes): Unit
+  def isAlive(using Processes): Boolean
+  def waitForExit()(using Processes): Int
 
   /** Forcibly terminate this process (SIGKILL for the OS-backed process; close
     * the pipes for fakes), the backstop after a graceful `sendSigInt` so a
@@ -11,7 +13,7 @@ trait CliProcess:
     * thread and more than once; on the normal path the process has already
     * exited, making this a no-op.
     */
-  def destroyForcibly(): Unit
+  def destroyForcibly()(using Processes): Unit
 
   /** Forcibly terminate this process AND every descendant still reachable from
     * it — the teardown every caller driving a real, spawned process wants. A
@@ -23,7 +25,7 @@ trait CliProcess:
     * Defaults to just this process, which is what fakes with no real children
     * want. Same call-anywhere / idempotent contract as [[destroyForcibly]].
     */
-  def destroyForciblyTree(): Unit = destroyForcibly()
+  def destroyForciblyTree()(using Processes): Unit = destroyForcibly()
 
 /** A spawned process whose stdin / stdout / stderr are connected to pipes the
   * caller controls. The backend writes input via `writeLine` and consumes
@@ -51,15 +53,15 @@ trait PipedCliProcess extends CliProcess:
     * of the contract so that a write to a closed pipe fails here instead of
     * sitting in a buffer.
     */
-  def writeLine(line: String): Unit
-  def closeStdin(): Unit
-  def stdoutLines: Iterator[String]
-  def stderrLines: Iterator[String]
+  def writeLine(line: String)(using Processes): Unit
+  def closeStdin()(using Processes): Unit
+  def stdoutLines(using Processes): Iterator[String]
+  def stderrLines(using Processes): Iterator[String]
 
   /** Non-blocking exit probe: `None` while running, `Some(code)` once exited.
     * The reader fork uses this to tell a clean EOF from a crash.
     */
-  def tryExitCode: Option[Int]
+  def tryExitCode(using Processes): Option[Int]
 
   /** Live processes, other than this JVM, carrying the [[EnvCookie]] put in
     * this process's environment at spawn — including ones that detached from
@@ -68,4 +70,4 @@ trait PipedCliProcess extends CliProcess:
     * really spawning answers it: a default would make "didn't think about it"
     * and "no process" the same answer.
     */
-  def survivors(): List[ProcessHandle]
+  def survivors()(using Processes): List[ProcessHandle]

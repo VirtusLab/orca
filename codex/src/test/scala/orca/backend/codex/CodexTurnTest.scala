@@ -1,7 +1,7 @@
 package orca.backend.codex
 
+import orca.testkit.Effects.given
 import orca.agents.{Model, WireSessionId}
-import orca.effect.Network
 import orca.events.{TurnDebit, Usage}
 import orca.testkit.Usages.usage
 import orca.{OrcaFlowException, OrcaInteractiveCancelled}
@@ -745,7 +745,7 @@ class CodexTurnTest extends munit.FunSuite:
       val process = new FakePipedCliProcess()
       val live = CodexTurn(
         process,
-        askUser = AskUserChannel.Mcp(AskUserSession.allocate(Network.ambient))
+        askUser = AskUserChannel.Mcp(AskUserSession.allocate())
       )
 
       process.enqueueStdout(
@@ -796,7 +796,7 @@ class CodexTurnTest extends munit.FunSuite:
     supervised:
       given BufferCapacity = BufferCapacity(8)
       val process = new FakePipedCliProcess()
-      val askUser = AskUserSession.allocate(Network.ambient)
+      val askUser = AskUserSession.allocate()
       val live = CodexTurn(
         process,
         askUser = AskUserChannel.Mcp(askUser)

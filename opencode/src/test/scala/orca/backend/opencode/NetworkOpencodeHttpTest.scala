@@ -1,7 +1,8 @@
 package orca.backend.opencode
 
+import orca.testkit.Effects.given
 import orca.OrcaFlowException
-import orca.effect.{HttpClient, HttpLines, HttpReply}
+import orca.effect.{HttpClient, HttpLines, HttpReply, Network}
 
 import java.io.IOException
 import scala.concurrent.duration.FiniteDuration
@@ -16,7 +17,7 @@ class NetworkOpencodeHttpTest extends munit.FunSuite:
     private var remaining = gets
     var getPaths: List[String] = Nil
     var closed = false
-    def get(path: String, timeout: FiniteDuration): HttpReply =
+    def get(path: String, timeout: FiniteDuration)(using Network): HttpReply =
       getPaths = getPaths :+ path
       val next = remaining.head
       remaining = remaining.tail
@@ -25,11 +26,11 @@ class NetworkOpencodeHttpTest extends munit.FunSuite:
         path: String,
         json: String,
         timeout: FiniteDuration
-    ): HttpReply =
+    )(using Network): HttpReply =
       post
-    def openLines(path: String): HttpLines = new HttpLines:
-      def lines: Iterator[String] = Iterator("data: x")
-      def close(): Unit = closed = true
+    def openLines(path: String)(using Network): HttpLines = new HttpLines:
+      def lines(using Network): Iterator[String] = Iterator("data: x")
+      def close()(using Network): Unit = closed = true
 
   private val healthy: () => HttpReply = () => HttpReply(200, "")
 

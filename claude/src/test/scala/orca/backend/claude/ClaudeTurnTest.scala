@@ -1,7 +1,7 @@
 package orca.backend.claude
 
+import orca.testkit.Effects.given
 import orca.agents.Model
-import orca.effect.Network
 import orca.events.{TurnDebit, Usage}
 import orca.testkit.Usages.usage
 import orca.{AgentTurnFailed, OrcaFlowException, OrcaInteractiveCancelled}
@@ -441,7 +441,7 @@ class ClaudeTurnTest extends munit.FunSuite:
     supervised:
       given BufferCapacity = BufferCapacity(8)
       val process = new FakePipedCliProcess()
-      val askUser = AskUserSession.allocate(Network.ambient)
+      val askUser = AskUserSession.allocate()
       val live =
         ClaudeTurn(process, askUser = AskUserChannel.Mcp(askUser))
       val bridge = askUser.bridge

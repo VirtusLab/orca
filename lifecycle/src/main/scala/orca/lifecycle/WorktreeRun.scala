@@ -20,13 +20,7 @@ import orca.tools.{
   * that is. (The shell's resume relaunch does not use the flag at all — it runs
   * in the directory the log was found in.)
   */
-private[orca] final class WorktreeRun(
-    procs: Processes,
-    fs: FileSystem,
-    lock: WorktreeLock
-):
-
-  private val worktrees = Worktrees(procs, fs)
+private[orca] final class WorktreeRun(lock: WorktreeLock):
 
   /** The directory a `--worktree` run should use, created if it does not exist
     * yet. `invokingDir` is where orca was started, which may itself be a
@@ -50,8 +44,8 @@ private[orca] final class WorktreeRun(
   def resolve(
       invokingDir: os.Path,
       key: RunKey
-  ): Either[String, os.Path] =
-    worktrees
+  )(using FileSystem, Processes): Either[String, os.Path] =
+    Worktrees
       .mainCheckoutOrReason(invokingDir)
       .left
       .map(noMainCheckout)
@@ -99,11 +93,11 @@ private[orca] final class WorktreeRun(
   private def reuse(
       mainCheckout: os.Path,
       path: os.Path
-  ): Either[String, os.Path] =
-    val _ = OrcaDir(fs).ensureWorktrees(mainCheckout)
+  )(using FileSystem, Processes): Either[String, os.Path] =
+    val _ = OrcaDir.ensureWorktrees(mainCheckout)
     // Anything but a definite branch goes through the repair, unreadable
     // included.
-    if worktrees.onABranch(path) then Right(path) else bindBranch(path)
+    if Worktrees.onABranch(path) then Right(path) else bindBranch(path)
 
   /** Whether `workDir` is a worktree orca made for its own repository — the
     * question the closing summary asks, since a run ends up in one either by
@@ -111,17 +105,17 @@ private[orca] final class WorktreeRun(
     * progress log was found. Reads the layout rather than an input flag, so
     * both routes answer the same.
     */
-  def isWorktreeRun(workDir: os.Path): Boolean =
-    worktrees
+  def isWorktreeRun(workDir: os.Path)(using FileSystem, Processes): Boolean =
+    Worktrees
       .mainCheckout(workDir)
       .exists(main => workDir / up == OrcaDir.worktreesPath(main))
 
   private def pathState(
       invokingDir: os.Path,
       path: os.Path
-  ): WorktreeRun.PathState =
+  )(using fs: FileSystem, procs: Processes): WorktreeRun.PathState =
     if !fs.exists(path) then WorktreeRun.PathState.Absent
-    else if worktrees.list(invokingDir).contains(path) then
+    else if Worktrees.list(invokingDir).contains(path) then
       WorktreeRun.PathState.Reusable
     else WorktreeRun.PathState.Occupied
 
@@ -129,12 +123,12 @@ private[orca] final class WorktreeRun(
       invokingDir: os.Path,
       mainCheckout: os.Path,
       path: os.Path
-  ): Either[String, os.Path] =
+  )(using FileSystem, Processes): Either[String, os.Path] =
     // The ignore marker goes in before the worktree, never after: until it is
     // there, `git add -A` in the main checkout stages the new worktree as an
     // embedded git repository.
-    val _ = OrcaDir(fs).ensureWorktrees(mainCheckout)
-    worktrees.add(invokingDir, path) match
+    val _ = OrcaDir.ensureWorktrees(mainCheckout)
+    Worktrees.add(invokingDir, path) match
       case Right(())                             => bindBranch(path)
       case Left(WorktreeAddFailure.NoCommitsYet) =>
         Left(GitPreconditions.needsRepoWithCommit)
@@ -145,7 +139,9 @@ private[orca] final class WorktreeRun(
     * of the prompt finds its own branch rather than a stranger's. Its refusals
     * say the worktree exists — it does by then, and the next attempt finds it.
     */
-  private def bindBranch(path: os.Path): Either[String, os.Path] =
+  private def bindBranch(
+      path: os.Path
+  )(using Processes): Either[String, os.Path] =
     BranchName
       .parse(s"orca-worktree-${path.last}")
       .left
@@ -157,8 +153,8 @@ private[orca] final class WorktreeRun(
   private def bindTo(
       path: os.Path,
       branch: BranchName
-  ): Either[String, os.Path] =
-    worktrees.startBranch(path, branch) match
+  )(using Processes): Either[String, os.Path] =
+    Worktrees.startBranch(path, branch) match
       case Right(())                                       => Right(path)
       case Left(StartBranchFailure.WouldLoseCommits(name)) =>
         Left(
@@ -186,4 +182,6 @@ private[orca] trait WorktreeLock:
   /** Runs `op` holding the lock for `key` in `mainCheckout`; throws
     * [[orca.OrcaFlowException]] when another process holds it.
     */
-  def worktreeLocked[T](mainCheckout: os.Path, key: RunKey)(op: => T): T
+  def worktreeLocked[T](mainCheckout: os.Path, key: RunKey)(op: => T)(using
+      FileSystem
+  ): T

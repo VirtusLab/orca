@@ -20,6 +20,7 @@ import orca.subprocess.PipedCliProcess
 import orca.backend.codex.jsonl.{FileChangeDetail, InboundEvent, Item}
 import orca.json.JsonCodec
 
+import orca.effect.Host
 import ox.Ox
 
 /** Decodes one `codex exec --json` turn: JSONL → [[InboundEvent]] →
@@ -66,7 +67,7 @@ private[codex] final class CodexDecoder(
     echoes = AskUserEchoes.empty
   )
 
-  def line(state: State, line: String): Out =
+  def line(state: State, line: String)(using Host): Out =
     InboundEvent.parse(line) match
       case InboundEvent.ThreadStarted(threadId, model) =>
         Step.continue(
@@ -311,7 +312,7 @@ private[codex] object CodexTurn:
       outputSchema: Option[String] = None,
       askUser: AskUserChannel = AskUserChannel.Unavailable,
       configuredModel: Option[Model] = None
-  )(using Ox): LiveTurn[BackendTag.Codex.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Codex.type] =
     DecodedTurn.start(
       StreamSource.fromProcess(process),
       DecodedTurnSpec(

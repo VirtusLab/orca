@@ -2,7 +2,7 @@ package orca.backend.opencode
 
 import orca.agents.{Agent, AgentConfig, Model, OpencodeAgent}
 import orca.backend.AgentWiring
-import orca.effect.{Network, Processes}
+import orca.effect.Host
 import orca.subprocess.OsProcCliRunner
 import ox.Ox
 
@@ -23,13 +23,12 @@ object OpencodeAgents:
   def default(
       wiring: AgentWiring,
       launcher: OpencodeLauncher = OpencodeLauncher.default
-  )(using Ox): OpencodeAgent =
+  )(using Ox, Host): OpencodeAgent =
     Agent(
       backend = OpencodeBackend(
-        OsProcCliRunner(Processes.ambient),
+        OsProcCliRunner,
         wiring.workDir,
         wiring.events,
-        Network.ambient,
         launcher
       ),
       config = AgentConfig(),

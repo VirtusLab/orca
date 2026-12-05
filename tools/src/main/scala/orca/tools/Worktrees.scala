@@ -54,7 +54,8 @@ private[orca] enum StartBranchFailure:
   * the refusal into words. The writes, [[add]] and [[startBranch]], return
   * their failures.
   */
-private[orca] final class Worktrees(procs: Processes, fs: FileSystem):
+private[orca] object Worktrees:
+  private val WorktreeLine = "worktree (.*)".r
 
   /** The main checkout of the repository containing `cwd`, identical whether
     * `cwd` is that checkout or any linked worktree of it. `None` when `cwd` is
@@ -71,11 +72,12 @@ private[orca] final class Worktrees(procs: Processes, fs: FileSystem):
     * linked worktree from the main one; only there is git's own worktree list
     * consulted, which derives the main worktree the same parent-assuming way.
     */
-  def mainCheckout(cwd: os.Path): Option[os.Path] =
+  def mainCheckout(cwd: os.Path)(using FileSystem, Processes): Option[os.Path] =
     mainCheckoutOrReason(cwd).toOption
 
-  def mainCheckoutOrReason(
-      cwd: os.Path
+  def mainCheckoutOrReason(cwd: os.Path)(using
+      FileSystem,
+      Processes
   ): Either[MainCheckoutFailure, os.Path] =
     mainCheckoutOrReason(cwd, list(cwd))
 
@@ -87,6 +89,9 @@ private[orca] final class Worktrees(procs: Processes, fs: FileSystem):
   def mainCheckoutOrReason(
       cwd: os.Path,
       worktrees: => List[os.Path]
+  )(using
+      fs: FileSystem,
+      procs: Processes
   ): Either[MainCheckoutFailure, os.Path] =
     val query =
       Seq("rev-parse", "--path-format=absolute") ++
@@ -110,12 +115,12 @@ private[orca] final class Worktrees(procs: Processes, fs: FileSystem):
     * not exist on disk — git keeps the administrative entry of a worktree whose
     * directory was deleted, and reports it as prunable.
     */
-  def list(cwd: os.Path): List[os.Path] =
+  def list(cwd: os.Path)(using Processes): List[os.Path] =
     probe(cwd, "worktree", "list", "--porcelain").toList
       .flatMap(_.linesIterator)
       .flatMap:
-        case Worktrees.WorktreeLine(path) => absolutePath(path)
-        case _                            => None
+        case WorktreeLine(path) => absolutePath(path)
+        case _                  => None
 
   /** Create a worktree at `path`, detached at `cwd`'s current HEAD.
     *
@@ -141,7 +146,9 @@ private[orca] final class Worktrees(procs: Processes, fs: FileSystem):
     * no repository — asked as its own question, so neither side has to
     * recognise git's wording for it.
     */
-  def add(cwd: os.Path, path: os.Path): Either[WorktreeAddFailure, Unit] =
+  def add(cwd: os.Path, path: os.Path)(using
+      Processes
+  ): Either[WorktreeAddFailure, Unit] =
     if probe(cwd, "rev-parse", "--verify", "--quiet", "HEAD").isEmpty then
       Left(WorktreeAddFailure.NoCommitsYet)
     else
@@ -171,7 +178,7 @@ private[orca] final class Worktrees(procs: Processes, fs: FileSystem):
   def startBranch(
       worktree: os.Path,
       name: BranchName
-  ): Either[StartBranchFailure, Unit] =
+  )(using Processes): Either[StartBranchFailure, Unit] =
     if wouldLoseCommits(worktree, name) then
       Left(StartBranchFailure.WouldLoseCommits(name))
     else
@@ -183,10 +190,12 @@ private[orca] final class Worktrees(procs: Processes, fs: FileSystem):
     * and for a worktree that cannot be read, so a caller repairing a detached
     * worktree fails closed. Same rule [[startBranch]] states for its own probe.
     */
-  def onABranch(worktree: os.Path): Boolean =
+  def onABranch(worktree: os.Path)(using Processes): Boolean =
     probe(worktree, "symbolic-ref", "--quiet", "HEAD").isDefined
 
-  private def wouldLoseCommits(cwd: os.Path, branch: BranchName): Boolean =
+  private def wouldLoseCommits(cwd: os.Path, branch: BranchName)(using
+      Processes
+  ): Boolean =
     val ref = branch.ref
     val exists = probe(cwd, "rev-parse", "--verify", "--quiet", ref).isDefined
     exists && git(
@@ -197,17 +206,18 @@ private[orca] final class Worktrees(procs: Processes, fs: FileSystem):
       "HEAD"
     ).exitCode != 0
 
-  private def git(cwd: os.Path, args: String*): CliResult =
+  private def git(cwd: os.Path, args: String*)(using
+      procs: Processes
+  ): CliResult =
     procs.call("git" +: args, cwd = cwd, env = OsGitTool.nonInteractiveEnv)
 
   /** Stdout of a read-only git command that exited 0; `None` on anything else,
     * including a subprocess that could not be started.
     */
-  private def probe(cwd: os.Path, args: String*): Option[String] =
+  private def probe(cwd: os.Path, args: String*)(using
+      Processes
+  ): Option[String] =
     try
       val result = git(cwd, args*)
       if result.exitCode == 0 then Some(result.stdout) else None
     catch case NonFatal(_) => None
-
-private[orca] object Worktrees:
-  private val WorktreeLine = "worktree (.*)".r

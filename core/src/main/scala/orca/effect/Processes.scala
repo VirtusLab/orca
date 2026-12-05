@@ -11,10 +11,15 @@ import orca.subprocess.{
   QuietProc
 }
 
+import scala.annotation.implicitNotFound
+
 /** Authority to start child processes. Every child's stderr is captured, never
   * inherited.
   */
 @assumeSafe
+@implicitNotFound(
+  "No Processes in scope: declare `(using Processes)`, or `(using Host)` in flow code"
+)
 final class Processes private () extends caps.SharedCapability:
 
   /** Runs `args` to completion; a non-zero exit is returned, not thrown. `env`
@@ -55,6 +60,9 @@ final class Processes private () extends caps.SharedCapability:
     OsPipedSubProcess.spawn(args, env = env, cwd = cwd)
 
 object Processes:
+  @assumeSafe
+  given fromHost(using h: Host): (Processes^{h}) = h.procs
+
   private val log = org.slf4j.LoggerFactory.getLogger("orca.proc")
 
   /** For wiring and tests only: safe code cannot call this. */

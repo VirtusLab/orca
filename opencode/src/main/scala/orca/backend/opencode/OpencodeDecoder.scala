@@ -26,6 +26,7 @@ import orca.backend.opencode.OpencodeApi.{
   QuestionRequest
 }
 
+import orca.effect.{Host, Network}
 import ox.Ox
 
 import orca.safe.prelude.NonFatal
@@ -65,12 +66,12 @@ private[opencode] final class OpencodeDecoder(
     * server. A settled, idle session may be resumed next turn, so it is left
     * alone.
     */
-  override def onUnsettledEnd(): Unit =
+  override def onUnsettledEnd()(using Host): Unit =
     try
       val _ = http.postJson(s"/session/$session/abort", "{}")
     catch case NonFatal(_) => ()
 
-  def line(state: State, rawLine: String): Out =
+  def line(state: State, rawLine: String)(using Host): Out =
     sseData(rawLine)
       .map(OpencodeEvent.parse)
       // Drop other sessions' frames.
@@ -143,7 +144,10 @@ private[opencode] final class OpencodeDecoder(
       Step.continue(
         state,
         TurnEvent.Question(
-          ChannelEvent.UserQuestion(questionText(req), replyToQuestion(req))
+          ChannelEvent.UserQuestion(
+            questionText(req),
+            answer => replyToQuestion(req)(answer)
+          )
         )
       )
     case OpencodeEvent.PermissionAsked(req) =>
@@ -153,7 +157,7 @@ private[opencode] final class OpencodeDecoder(
           ChannelEvent.ApproveTool(
             req.permission,
             req.patterns.mkString(" "),
-            replyToPermission(req)
+            decision => replyToPermission(req)(decision)
           )
         )
       )
@@ -242,7 +246,9 @@ private[opencode] final class OpencodeDecoder(
   private def questionText(req: QuestionRequest): String =
     req.questions.headOption.map(_.question).getOrElse("")
 
-  private def replyToQuestion(req: QuestionRequest)(answer: String): Unit =
+  private def replyToQuestion(req: QuestionRequest)(answer: String)(using
+      Network
+  ): Unit =
     val _ = http.postJson(
       s"/question/${req.id}/reply",
       JsonCodec.writeString(QuestionReplyBody(List(List(answer))))
@@ -250,7 +256,7 @@ private[opencode] final class OpencodeDecoder(
 
   private def replyToPermission(
       req: PermissionRequest
-  )(decision: ApprovalDecision): Unit =
+  )(decision: ApprovalDecision)(using Network): Unit =
     val verdict = decision match
       case ApprovalDecision.Allow => PermissionReply.Once
       case ApprovalDecision.Deny  => PermissionReply.Reject
@@ -278,7 +284,7 @@ private[opencode] object OpencodeTurn:
       outputSchema: Option[String],
       askUser: AskUserChannel,
       openingPrompt: Option[String] = None
-  )(using Ox): LiveTurn[BackendTag.Opencode.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Opencode.type] =
     DecodedTurn.start(
       source,
       DecodedTurnSpec(

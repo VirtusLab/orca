@@ -4,6 +4,7 @@ import orca.{OrcaFlowException, WorkspaceWrite}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.gitref.{CommitHash, Head}
 import orca.testkit.{Effects, GitRepo, branchName}
+import orca.testkit.Effects.given
 
 import ox.either.orThrow
 import java.util.concurrent.atomic.AtomicReference

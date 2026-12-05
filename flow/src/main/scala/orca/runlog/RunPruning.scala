@@ -11,9 +11,18 @@ import orca.safe.prelude.NonFatal
   * delete is guarded on its own, so a file a concurrent cleanup got to first
   * does not stop the rest.
   */
-private[runlog] final class RunPruning(fs: FileSystem):
-  import RunPruning.*
-  private val reader = RunEventReader(fs)
+private[runlog] object RunPruning:
+
+  /** How many of the newest runs, and of the newest runs that recorded a
+    * session, are kept. Resumable runs are kept regardless.
+    */
+  val MaxKept: Int = 20
+
+  /** How many attempts' trace logs are kept, across all runs. Counted apart
+    * from runs, since resumable runs are kept without limit and traces are the
+    * bulk of the cache.
+    */
+  val MaxKeptTraces: Int = 40
 
   /** Deletes the run directories under `cacheRuns` outside the kept sets. Kept:
     * the `current` run's, every run with a session minted after its last
@@ -24,7 +33,7 @@ private[runlog] final class RunPruning(fs: FileSystem):
     * The session-recording set keeps the shell's continue list full, as
     * session-less runs (one cancelled at the plan prompt) are common.
     */
-  def pruneRuns(cacheRuns: os.Path, current: RunKey): Unit =
+  def pruneRuns(cacheRuns: os.Path, current: RunKey)(using FileSystem): Unit =
     val runs = runsNewestFirst(cacheRuns, current)
     val kept = keptRuns(runs)
     runs.filterNot(kept.contains).foreach(run => removeGuarded(run.dir))
@@ -33,7 +42,7 @@ private[runlog] final class RunPruning(fs: FileSystem):
     * directories under `cacheRuns` but the newest [[MaxKeptTraces]] by attempt
     * id.
     */
-  def pruneTraces(cacheRuns: os.Path): Unit =
+  def pruneTraces(cacheRuns: os.Path)(using fs: FileSystem): Unit =
     val byAttempt = listed(cacheRuns)
       .filter(p => fs.isDir(p) && !fs.isLink(p))
       .flatMap(listed)
@@ -52,7 +61,7 @@ private[runlog] final class RunPruning(fs: FileSystem):
     * `attempts/` directory and the `<key>.sessions.json` session records in
     * `runs/`.
     */
-  def removeLegacy(cache: os.Path): Unit =
+  def removeLegacy(cache: os.Path)(using fs: FileSystem): Unit =
     removeGuarded(cache / "attempts")
     listed(cache / "runs")
       .filter(f =>
@@ -70,7 +79,9 @@ private[runlog] final class RunPruning(fs: FileSystem):
   private enum Sessions:
     case NoneRecorded, Recorded, Resumable
 
-  private def runsNewestFirst(cacheRuns: os.Path, current: RunKey): List[Run] =
+  private def runsNewestFirst(cacheRuns: os.Path, current: RunKey)(using
+      fs: FileSystem
+  ): List[Run] =
     listed(cacheRuns)
       .filter(d => fs.isDir(d) && !fs.isLink(d) && d.last != current.value)
       .map(runOf)
@@ -81,9 +92,9 @@ private[runlog] final class RunPruning(fs: FileSystem):
       newestFirst.filter(_.sessions != Sessions.NoneRecorded).take(MaxKept) ++
       newestFirst.take(MaxKept)
 
-  private def runOf(dir: os.Path): Run =
+  private def runOf(dir: os.Path)(using fs: FileSystem): Run =
     val log = dir / OrcaDir.EventLogName
-    val events = reader.readOnly(
+    val events = RunEventReader.readOnly(
       log,
       Set(classOf[RunEvent.SessionMinted], classOf[RunEvent.RunSucceeded])
     )
@@ -98,23 +109,10 @@ private[runlog] final class RunPruning(fs: FileSystem):
       sessions
     )
 
-  private def listed(dir: os.Path): List[os.Path] =
+  private def listed(dir: os.Path)(using fs: FileSystem): List[os.Path] =
     try if fs.isDir(dir) then fs.list(dir).toList else Nil
     catch case NonFatal(_) => Nil
 
-  private def removeGuarded(path: os.Path): Unit =
+  private def removeGuarded(path: os.Path)(using fs: FileSystem): Unit =
     try fs.removeAll(path)
     catch case NonFatal(_) => ()
-
-private[runlog] object RunPruning:
-
-  /** How many of the newest runs, and of the newest runs that recorded a
-    * session, are kept. Resumable runs are kept regardless.
-    */
-  val MaxKept: Int = 20
-
-  /** How many attempts' trace logs are kept, across all runs. Counted apart
-    * from runs, since resumable runs are kept without limit and traces are the
-    * bulk of the cache.
-    */
-  val MaxKeptTraces: Int = 40

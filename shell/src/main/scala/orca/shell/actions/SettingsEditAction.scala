@@ -13,6 +13,7 @@ import ox.discard
   * editor spawn is [[EditAction.editInPlace]], shared with "Edit a flow".
   */
 private[shell] object SettingsEditAction:
+  private given FileSystem = FileSystem.ambient
 
   /** A fresh project settings file's full starter content:
     * [[SettingsFile.Header]] (documenting `off` and the re-discovery trigger)
@@ -48,9 +49,9 @@ private[shell] object SettingsEditAction:
       case Tier.Global =>
         if !os.exists(path) then ConfigAction.set(path, AgentSettings.empty)
       case Tier.Project =>
-        OrcaDir(FileSystem.ambient).assertNoOrcaSymlinks(env.workDir, path)
+        OrcaDir.assertNoOrcaSymlinks(env.workDir, path)
         if !os.exists(path) then
-          OrcaDir(FileSystem.ambient).ensureRoot(env.workDir).discard
+          OrcaDir.ensureRoot(env.workDir).discard
           os.write(path, ProjectTemplate)
 
   /** Re-parses `tier`'s settings file after the editor exits, reusing

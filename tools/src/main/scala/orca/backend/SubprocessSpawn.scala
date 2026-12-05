@@ -1,6 +1,7 @@
 package orca.backend
 
 import orca.OrcaFlowException
+import orca.effect.{Clock, Processes}
 import orca.events.OrcaListener
 import orca.concurrency.releaseAfterScope
 import orca.subprocess.PipedCliProcess
@@ -24,7 +25,7 @@ private[backend] object SubprocessSpawn:
 
   def open[C](sessionLabel: String, events: OrcaListener)(
       spawn: => PipedCliProcess
-  )(build: PipedCliProcess => C)(using ResourceScope): C =
+  )(build: PipedCliProcess => C)(using ResourceScope, Clock, Processes): C =
     val process = spawn
     releaseAfterScope(EnvCookieSweep.afterScope(process, events))
     try build(process)

@@ -1,5 +1,6 @@
 package orca.backend
 
+import orca.testkit.Effects.given
 import orca.testkit.Effects
 
 import orca.events.{OrcaEvent, OrcaListener}
@@ -20,7 +21,7 @@ trait SweepFixtures:
     if CookieScan.supported then test(name)(body)
     else test(name.ignore)(body)
 
-  protected val runner: CliRunner = OsProcCliRunner(Effects.procs)
+  protected val runner: CliRunner = OsProcCliRunner
 
   protected def spawn(script: String): PipedCliProcess =
     runner.spawnPiped(

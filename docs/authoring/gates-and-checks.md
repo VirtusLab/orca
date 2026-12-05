@@ -58,7 +58,7 @@ example:
 ```scala
 val benchmark = new ReviewCheck:
   def name = "benchmark"
-  def evaluate()(using ctx: FlowContext, ev: InStage): ReviewResult =
+  def evaluate()(using ctx: FlowContext, ev: InStage, h: Host): ReviewResult =
     val ms = os.proc("./bench.sh")    // os-lib
       .call(cwd = ctx.workDir, stderr = os.Pipe).out.trim().toInt
     if ms <= 200 then ReviewResult.empty

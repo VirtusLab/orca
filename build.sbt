@@ -18,7 +18,7 @@ scalacOptions ++= Seq(
 
 javacOptions ++= Seq("--release", "21")
 
-// Scala 3.10.0's safe-mode checker (`SafeRefs.checker`) shares a mutable flag
+// Scala 3.10.1's safe-mode checker (`SafeRefs.checker`) shares a mutable flag
 // across compiler instances in one JVM, so concurrent safe-mode compiles report
 // false "Cannot refer to ..." errors. Remove once fixed upstream.
 Global / concurrentRestrictions += Tags.limit(Tags.Compile, 1)

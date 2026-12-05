@@ -1,5 +1,7 @@
 package orca.runner
 
+import orca.effect.{Host, Processes, Terminal}
+import orca.testkit.Effects.given
 import orca.lifecycle.{
   DirtyTreeChoice,
   DiscoveredCommand,
@@ -49,7 +51,8 @@ import orca.tools.{
   OsGitTool,
   PrReadiness,
   RuntimeGit,
-  UntrackedFiles
+  UntrackedFiles,
+  Worktrees
 }
 import orca.pr.PrSummary
 import ox.supervised
@@ -82,7 +85,7 @@ import orca.testkit.{
 class FlowLifecycleTest extends munit.FunSuite:
 
   private val worktreeRun =
-    WorktreeRun(Effects.procs, Effects.fs, FlowLock)
+    WorktreeRun(FlowLock)
 
   /** A well-formed hash naming no commit in any test repo — what a header
     * carries when the test does not care about the whole-run diff base.
@@ -118,11 +121,7 @@ class FlowLifecycleTest extends munit.FunSuite:
         .text()
         .trim
     assertEquals(branch, "main")
-    val store = ProgressStore.default(
-      Effects.fs,
-      workDir,
-      RunKey.of("lifecycle-success")
-    )
+    val store = ProgressStore.default(workDir, RunKey.of("lifecycle-success"))
     assert(!os.exists(store.path), s"progress log ${store.path} should be gone")
     // The one call site that wires the closing block to a real listener.
     val rendered = out.toString(java.nio.charset.StandardCharsets.UTF_8)
@@ -169,7 +168,7 @@ class FlowLifecycleTest extends munit.FunSuite:
             logSeen.set(
               os.exists(
                 ProgressStore
-                  .default(Effects.fs, ctx.workDir, RunKey.of(prompt))
+                  .default(ctx.workDir, RunKey.of(prompt))
                   .path
               )
             )
@@ -221,7 +220,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     ranIn.set(None)
     run()
     assertEquals(ranIn.get(), Some(worktree), "a re-run returns to it")
-    assertEquals(Effects.worktrees.list(workDir), List(workDir, worktree))
+    assertEquals(Worktrees.list(workDir), List(workDir, worktree))
 
   test(
     "--worktree: a failed run in the worktree is resumable, not refused"
@@ -260,7 +259,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val git = Effects.gitTool(workDir)
     val prompt = "lifecycle-failure"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
 
     given WorkspaceWrite = WorkspaceWrite.unsafe
 
@@ -334,7 +333,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "lifecycle-resume"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val invocations = new AtomicInteger(0)
 
     given WorkspaceWrite = WorkspaceWrite.unsafe
@@ -410,7 +409,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "crash-feature"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val git = Effects.gitTool(workDir)
     val startBranch = git.currentBranch()
 
@@ -622,7 +621,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "merged-hazard"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val git = Effects.gitTool(workDir)
 
     given WorkspaceWrite = WorkspaceWrite.unsafe
@@ -668,7 +667,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "corrupt-log-fresh"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val git = Effects.gitTool(workDir)
     val startBranch = git.currentBranch()
 
@@ -711,7 +710,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val prompt = "unreadable-log"
     val git = Effects.gitTool(workDir)
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     os.makeDir.all(store.path)
     os.write(workDir / "wip.txt", "user's edit")
     val thrown = intercept[orca.OrcaFlowException]:
@@ -749,7 +748,7 @@ class FlowLifecycleTest extends munit.FunSuite:
   ): ProgressStore =
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     store.writeHeader(
       ProgressHeader(
         startingBranch = Some(branchName("main")),
@@ -915,7 +914,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val startBranch = git.currentBranch()
     assert(git.createBranch(branchName("feat/resume-me")).isRight)
     ProgressStore
-      .default(Effects.fs, workDir, RunKey.of(prompt))
+      .default(workDir, RunKey.of(prompt))
       .writeHeader(
         ProgressHeader(
           startingBranch = Some(branchName(startBranch)),
@@ -958,7 +957,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val boundAt = git.headCommit()
     val prompt = "skip-branch starting commit"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val setup = runSetup(
       workDir,
       Some(StackSettings.empty),
@@ -996,7 +995,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       git.createBranch(branchName("feat/resume-unreachable-commit")).isRight
     )
     ProgressStore
-      .default(Effects.fs, workDir, RunKey.of(prompt))
+      .default(workDir, RunKey.of(prompt))
       .writeHeader(
         ProgressHeader(
           startingBranch = Some(branchName(startBranch)),
@@ -1157,8 +1156,9 @@ class FlowLifecycleTest extends munit.FunSuite:
 
   test("setup: --branch naming the detected default branch is refused"):
     val workDir = GitRepo.seeded()
-    val git = new OsGitTool(workDir, Effects.procs, Effects.fs):
-      override def defaultBranch(): Option[String] = Some("develop")
+    val git = new OsGitTool(workDir):
+      override def defaultBranch()(using Processes): Option[String] =
+        Some("develop")
     val thrown = intercept[orca.OrcaFlowException]:
       setupWithBranch(workDir, "develop", git)
     assert(
@@ -1268,8 +1268,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       settingsOverride: Option[StackSettings] = None,
       prompt: String = "settings-resolution",
       emit: OrcaEvent => Unit = _ => (),
-      tty: () => Boolean = () => false,
-      ask: Int => DirtyTreeChoice = _ => DirtyTreeChoice.Stash,
+      terminal: Terminal = Terminal(() => false, _ => None),
       args: Option[OrcaArgs] = None,
       git: Option[RuntimeGit] = None,
       agent: Agent[?] = StubAgent.claude,
@@ -1283,22 +1282,18 @@ class FlowLifecycleTest extends munit.FunSuite:
       branchNaming = None,
       resolution = FlowLifecycle
         .readSettings(
-          Effects.fs,
           workDir,
           noGlobalSettings,
           settingsOverride
         )
         .stack,
       flowSource = flowSource,
-      store = ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt)),
+      store = ProgressStore.default(workDir, RunKey.of(prompt)),
       runLog = new InMemoryRunEventLog,
       emit = emit,
       worktree = None,
-      fs = Effects.fs,
-      onPath = PathProbe.resolves(Effects.procs, _, _),
-      tty = tty,
-      ask = ask
-    )
+      onPath = PathProbe.resolves(_, _)
+    )(using Host.ambient(terminal))
 
   test("setup: a committed settings file resolves into FlowSetup"):
     val workDir = GitRepo.seeded()
@@ -1334,7 +1329,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     assert(git.commit("add stack settings").isRight)
     val prompt = "resume-header-fields"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val _ = runSetup(
       workDir,
       prompt = prompt,
@@ -1354,7 +1349,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "no-flow-name"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val _ = runSetup(
       workDir,
       settingsOverride = Some(StackSettings.empty),
@@ -1419,7 +1414,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     os.write(OrcaDir.settingsPath(workDir), content, createFolders = true)
     assertEquals(
       FlowLifecycle
-        .readSettings(Effects.fs, workDir, noGlobalSettings, None)
+        .readSettings(workDir, noGlobalSettings, None)
         .stack,
       FlowLifecycle.SettingsResolution.NeedsDiscovery(Some(content))
     )
@@ -1616,7 +1611,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "discover-resume"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val git = Effects.gitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     // The delete-to-rediscover fixture: feature branch, committed header — and
@@ -1813,7 +1808,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       git: Option[RuntimeGit] = None,
       target: RunTarget = RunTarget.NewBranch(Uncommitted.Stash),
       prReadiness: PrReadiness = PrReadiness.Ready
-  )(body: (orca.FlowContext, orca.FlowControl) ?=> Unit): Unit =
+  )(body: orca.FlowBody): Unit =
     supervised:
       val interaction = TerminalInteraction.start(
         out = new PrintStream(new ByteArrayOutputStream()),
@@ -1841,7 +1836,7 @@ class FlowLifecycleTest extends munit.FunSuite:
           title: String,
           body: String,
           readiness: Option[PrReadiness]
-      )(using WorkspaceWrite) =
+      )(using WorkspaceWrite, orca.effect.Clock, Processes) =
         readinesses.add(readiness): Unit
         Right(handoffPr)
     val _ = intercept[ReportedFailure]:
@@ -1870,7 +1865,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "bestEffort-teardown"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     runFlowForTest(workDir, prompt):
       val _ = stage("stage-one"):
         os.write(workDir / "one.txt", "content")
@@ -2015,13 +2010,16 @@ class FlowLifecycleTest extends munit.FunSuite:
     * else on it.
     */
   private class StubGh extends StubGitHubTool:
-    override def availability(): GitHubAvailability =
+    override def availability()(using
+        orca.effect.Clock,
+        Processes
+    ): GitHubAvailability =
       GitHubAvailability.Available(host = "github.com", owner = "a", repo = "w")
     override def createPr(
         title: String,
         body: String,
         readiness: Option[PrReadiness]
-    )(using WorkspaceWrite) =
+    )(using WorkspaceWrite, orca.effect.Clock, Processes) =
       Right(handoffPr)
 
   /** A claude whose structured call answers with a fixed [[PrSummary]] — what
@@ -2105,7 +2103,7 @@ class FlowLifecycleTest extends munit.FunSuite:
         orca.pr.recordOpenedPr(handoffPr)
         "done"
     val events =
-      new RunEventReader(Effects.fs)
+      RunEventReader
         .read(OrcaDir.eventLogPath(workDir, RunKey.of(prompt)))
     // Only the dispatcher delivers stage events to the log.
     assert(
@@ -2134,7 +2132,7 @@ class FlowLifecycleTest extends munit.FunSuite:
         val _ = stage[String]("crash"):
           throw new RuntimeException("boom")
     val events =
-      new RunEventReader(Effects.fs)
+      RunEventReader
         .read(OrcaDir.eventLogPath(workDir, RunKey.of(prompt)))
     assert(
       !events.exists(_.isInstanceOf[RunEvent.RunSucceeded]),
@@ -2776,7 +2774,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "skip-branch-corrupt-log"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val git = Effects.gitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("my-work"))
@@ -2816,7 +2814,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "skip-branch-resume-dirty"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val git = Effects.gitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("my-work"))
@@ -2943,7 +2941,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "keep-changes-resume"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val git = Effects.gitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("feat/keep-changes-resume"))
@@ -2997,8 +2995,8 @@ class FlowLifecycleTest extends munit.FunSuite:
     )
 
   /** [[runSetup]] with the dirty-tree prompt injected: `answer` is what the
-    * user "types", `tty` whether there is a terminal to type at. Counts the
-    * asks, and records the emitted events, for the assertions that care.
+    * user picks, `tty` whether there is a terminal to type at. Counts the asks,
+    * and records the emitted events, for the assertions that care.
     */
   private def setupAsking(
       workDir: os.Path,
@@ -3013,8 +3011,15 @@ class FlowLifecycleTest extends munit.FunSuite:
       settingsOverride = Some(StackSettings.empty),
       prompt = prompt,
       emit = e => { val _ = emitted.updateAndGet(e :: _) },
-      tty = () => tty,
-      ask = _ => { val _ = asks.incrementAndGet(); answer }
+      terminal = Terminal(
+        () => tty,
+        _ =>
+          val _ = asks.incrementAndGet()
+          Some(answer match
+            case DirtyTreeChoice.Stash => "1"
+            case DirtyTreeChoice.Keep  => "2"
+            case DirtyTreeChoice.Abort => "3")
+      )
     )
 
   test(
@@ -3240,11 +3245,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded() // "main"
     val git = Effects.gitTool(workDir)
     val startedAt = git.headCommit()
-    val store = ProgressStore.default(
-      Effects.fs,
-      workDir,
-      RunKey.of("gated-delete")
-    )
+    val store = ProgressStore.default(workDir, RunKey.of("gated-delete"))
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ =
       git.createBranch(branchName("reused-branch")) // diff-blank vs "main"
@@ -3286,7 +3287,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val git = Effects.gitTool(workDir)
     val startedAt = git.headCommit()
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of("handoff"))
+      ProgressStore.default(workDir, RunKey.of("handoff"))
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("feat/work"))
     if withCode then
@@ -3374,7 +3375,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "corrupt-log-throwaway"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     var featureBranch = ""
     runFlowForTest(workDir, prompt):
       featureBranch = summon[FlowContext].git.currentBranch()
@@ -3410,11 +3411,7 @@ class FlowLifecycleTest extends munit.FunSuite:
   private def teardownPushFixture(): TeardownPushRepo =
     val workDir = GitRepo.seeded() // "main"
     val git = Effects.gitTool(workDir)
-    val store = ProgressStore.default(
-      Effects.fs,
-      workDir,
-      RunKey.of("teardown-push")
-    )
+    val store = ProgressStore.default(workDir, RunKey.of("teardown-push"))
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName(TeardownPushBranch))
     os.write.over(store.path, "# progress\n", createFolders = true)
@@ -3557,7 +3554,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     assert(git.commit("the run's work").isRight)
     val setup = closingSetup(
       ProgressStore
-        .default(Effects.fs, workDir, RunKey.of("closing-stay")),
+        .default(workDir, RunKey.of("closing-stay")),
       "closing-stay",
       BranchMode.Created,
       Some(base)
@@ -3589,7 +3586,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     assert(git.commit("the run's work").isRight)
     val setup = closingSetup(
       ProgressStore
-        .default(Effects.fs, workDir, RunKey.of("closing-work")),
+        .default(workDir, RunKey.of("closing-work")),
       "closing-work",
       BranchMode.Created,
       Some(base)
@@ -3615,7 +3612,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       git.createBranch(branchName("closing-throwaway")) // no user code on it
     val setup = closingSetup(
       ProgressStore
-        .default(Effects.fs, workDir, RunKey.of("closing-throwaway")),
+        .default(workDir, RunKey.of("closing-throwaway")),
       "closing-throwaway",
       BranchMode.Created,
       Some(base)
@@ -3634,7 +3631,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     assert(git.commit("the run's work").isRight)
     val setup = closingSetup(
       ProgressStore
-        .default(Effects.fs, workDir, RunKey.of("closing-no-base")),
+        .default(workDir, RunKey.of("closing-no-base")),
       "closing-no-base",
       BranchMode.Reused,
       startingCommit = None
@@ -3650,7 +3647,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "resume-announcement"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val git = Effects.gitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val base = git.headCommit().get
@@ -3715,7 +3712,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "skip-branch-resume"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val invocations = new AtomicInteger(0)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val git = Effects.gitTool(workDir)
@@ -3781,7 +3778,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "resume-dirty-json-break"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val invocations = new AtomicInteger(0)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val git = Effects.gitTool(workDir)
@@ -3845,7 +3842,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "keep-changes-dirty-json-break"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val invocations = new AtomicInteger(0)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val git = Effects.gitTool(workDir)
@@ -3906,7 +3903,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "surfaced-tampered"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val git = Effects.gitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("feat/surfaced-tampered"))
@@ -3953,7 +3950,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val workDir = GitRepo.seeded()
     val prompt = "resume-protected-branch"
     val store =
-      ProgressStore.default(Effects.fs, workDir, RunKey.of(prompt))
+      ProgressStore.default(workDir, RunKey.of(prompt))
     val git = Effects.gitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("feat/resume-protected-branch"))
@@ -4091,7 +4088,7 @@ class FlowLifecycleTest extends munit.FunSuite:
               interaction = Some(interaction)
             )(())
             None
-          catch case e: Throwable => Some(e)
+          catch case e => Some(e)
     val thrown = innerThrown.getOrElse(fail("nested flow() must throw"))
     assert(thrown.isInstanceOf[orca.OrcaFlowException])
     assertEquals(thrown.getMessage, "a flow is already running in this process")
@@ -4199,10 +4196,10 @@ class FlowLifecycleTest extends munit.FunSuite:
     * the reset error is attached as suppressed rather than masking the
     * original.
     */
-  private class ResetThrowingGit(workDir: os.Path)
-      extends OsGitTool(workDir, Effects.procs, Effects.fs):
+  private class ResetThrowingGit(workDir: os.Path) extends OsGitTool(workDir):
     override def discardUncommitted(untracked: UntrackedFiles)(using
-        WorkspaceWrite
+        WorkspaceWrite,
+        Processes
     ): Unit =
       throw new RuntimeException("reset boom")
 

@@ -6,7 +6,7 @@ import orca.subprocess.{CliResult, CliRunner}
 import orca.util.TextUtil
 import orca.json.JsonCodec
 import orca.concurrency
-import orca.concurrency.{nanoTime, retry, sleep}
+import orca.effect.{Clock, Processes}
 import ox.resilience.RetryConfig
 import ox.scheduling.Schedule
 import orca.safe.prelude.{DurationInt, NonFatal}
@@ -188,13 +188,13 @@ trait GitHubTool:
     * committing to a PR-opening stage. Only a passing network failure is waited
     * out; no remote, no credential and no such repository are answered at once.
     */
-  def availability(): GitHubAvailability
+  def availability()(using Clock, Processes): GitHubAvailability
 
   /** A handle for the PR `ref` names: a PR browser URL (its host kept), or
     * `<owner>/<repo>#<number>`, which names no host and so resolves on the host
     * this checkout's GitHub repository is on. `Left` says why there is none.
     */
-  def prHandle(ref: String): Either[String, PrHandle] =
+  def prHandle(ref: String)(using Clock, Processes): Either[String, PrHandle] =
     PrHandle
       .fromExactUrl(ref.trim)
       .orElse:
@@ -229,34 +229,45 @@ trait GitHubTool:
       body: String,
       readiness: Option[PrReadiness] = None
   )(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Clock,
+      Processes
   ): Either[PrCreateFailed, PrHandle]
 
   /** Replace an existing PR's title and body, e.g. to refresh a PR opened with
     * a tentative description once later work is pushed.
     */
   def updatePr(pr: PrHandle, title: String, body: String)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Processes
   ): Unit
 
   /** Fetch the issue's title, body, author, and state. */
-  def readIssue(issue: IssueHandle): Issue
+  def readIssue(issue: IssueHandle)(using Clock, Processes): Issue
 
   /** Fetch the conversation comments on an issue, in posting order. */
-  def readIssueComments(issue: IssueHandle): List[Comment]
+  def readIssueComments(
+      issue: IssueHandle
+  )(using Clock, Processes): List[Comment]
 
   /** Fetch the conversation comments on a PR (issue-style comments, not
     * line-level review comments — those live on a separate endpoint).
     */
-  def readPrComments(pr: PrHandle): List[Comment]
+  def readPrComments(pr: PrHandle)(using Clock, Processes): List[Comment]
 
   /** Post a top-level issue-style comment on a pull request (not a line-level
     * review comment).
     */
-  def writeComment(pr: PrHandle, body: String)(using WorkspaceWrite): Unit
+  def writeComment(pr: PrHandle, body: String)(using
+      WorkspaceWrite,
+      Processes
+  ): Unit
 
   /** Post a top-level comment on an issue. */
-  def writeComment(issue: IssueHandle, body: String)(using WorkspaceWrite): Unit
+  def writeComment(issue: IssueHandle, body: String)(using
+      WorkspaceWrite,
+      Processes
+  ): Unit
 
   /** Idempotent comment on a PR. Updates (via REST PATCH) the first existing
     * comment whose body contains `marker`, else creates a new one with `body`
@@ -266,14 +277,18 @@ trait GitHubTool:
     * stays append-only.
     */
   def upsertComment(pr: PrHandle, marker: String, body: String)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Clock,
+      Processes
   ): Unit
 
   /** Idempotent comment on an issue. Same find/update/create semantics as
     * [[upsertComment(PrHandle, String, String)]].
     */
   def upsertComment(issue: IssueHandle, marker: String, body: String)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Clock,
+      Processes
   ): Unit
 
   /** Aggregate status of the checks attached to `pr`.
@@ -284,7 +299,7 @@ trait GitHubTool:
     * would produce a false "build green". [[waitForBuild]]'s grace period
     * disambiguates the "no CI configured" case after the fact.
     */
-  def buildStatus(pr: PrHandle): BuildStatus
+  def buildStatus(pr: PrHandle)(using Clock, Processes): BuildStatus
 
   /** Poll [[buildStatus]] every `pollInterval` (impl-defined) until the build
     * reaches a terminal outcome or one of two timeouts fires:
@@ -300,7 +315,7 @@ trait GitHubTool:
       pr: PrHandle,
       timeout: FiniteDuration,
       noChecksGrace: FiniteDuration = 90.seconds
-  ): Either[BuildWaitFailed, BuildStatus]
+  )(using Clock, Processes): Either[BuildWaitFailed, BuildStatus]
 
 /** GitHubTool implementation that shells out to the `gh` CLI via a `CliRunner`.
   *
@@ -348,7 +363,7 @@ private[orca] class OsGitHubTool(
       )
     )
 
-  def availability(): GitHubAvailability =
+  def availability()(using Clock, Processes): GitHubAvailability =
     import GitHubAvailability.Unavailable
     import GitHubUnavailable.*
     originUrl() match
@@ -377,7 +392,7 @@ private[orca] class OsGitHubTool(
     * ls-remote --get-url` then echoes the name back and exits 0. A git that
     * will not run at all is reported rather than aborting the flow.
     */
-  private def originUrl(): OriginProbe =
+  private def originUrl()(using Processes): OriginProbe =
     try
       val result = cli.run(
         Seq("git", "ls-remote", "--get-url", "origin"),
@@ -397,7 +412,7 @@ private[orca] class OsGitHubTool(
   /** What `gh auth token --hostname <host>` answered — a local config read,
     * never retried.
     */
-  private def credential(host: String): CredentialProbe =
+  private def credential(host: String)(using Processes): CredentialProbe =
     try
       val result = runGhResult("auth", "token", "--hostname", host)
       if result.exitCode == 0 then CredentialProbe.Present
@@ -417,7 +432,10 @@ private[orca] class OsGitHubTool(
     * the three name a single repository; `gitHost` only labels the failures,
     * which have no gh answer to take a host from.
     */
-  private def repoGhResolves(gitHost: String): GitHubAvailability =
+  private def repoGhResolves(gitHost: String)(using
+      Clock,
+      Processes
+  ): GitHubAvailability =
     def unreachable(reason: String): GitHubAvailability =
       GitHubAvailability.Unavailable(
         GitHubUnavailable.Unreachable(gitHost, reason)
@@ -470,15 +488,23 @@ private[orca] class OsGitHubTool(
     * be started comes back as a `Left` reason — the probe answers rather than
     * aborting the flow.
     */
-  private def tryRepoView(): Either[String, CliResult] =
+  private def tryRepoView()(using
+      clock: Clock,
+      procs: Processes
+  ): Either[String, CliResult] =
     try
       Right(
-        retry(probeRetryConfig)(runGhResult("repo", "view", "--json", "url"))
+        clock.retry(probeRetryConfig)(
+          runGhResult("repo", "view", "--json", "url")
+        )
       )
     catch case NonFatal(e) => Left(cannotRunGh(e))
 
   def createPr(title: String, body: String, readiness: Option[PrReadiness])(
-      using ws: WorkspaceWrite
+      using
+      ws: WorkspaceWrite,
+      clock: Clock,
+      procs: Processes
   ): Either[PrCreateFailed, PrHandle] =
     ws.check("gh.createPr")
     // Inspect exit code + stderr ourselves to split the recoverable failures
@@ -528,7 +554,7 @@ private[orca] class OsGitHubTool(
     * [[OsGitTool.nonInteractiveEnv]] so an ssh/credential prompt can't hang a
     * flow). Throws on detached HEAD, where `symbolic-ref --quiet` exits 1.
     */
-  private def headBranchForPr(): String =
+  private def headBranchForPr()(using Processes): String =
     val result = cli.run(
       Seq("git", "symbolic-ref", "--quiet", "HEAD"),
       env = OsGitTool.nonInteractiveEnv,
@@ -546,7 +572,9 @@ private[orca] class OsGitHubTool(
     * Head-only matching suffices: a branch has at most one open PR per base,
     * and `createPr` runs from an orca-managed branch.
     */
-  private def findOpenPr(head: String): Option[PrHandle] =
+  private def findOpenPr(
+      head: String
+  )(using Clock, Processes): Option[PrHandle] =
     val output = ghRead(
       "pr",
       "list",
@@ -566,7 +594,7 @@ private[orca] class OsGitHubTool(
   private def repoRef(pr: PrHandle): String =
     s"${pr.host}/${pr.owner}/${pr.repo}"
 
-  def readIssue(issue: IssueHandle): Issue =
+  def readIssue(issue: IssueHandle)(using Clock, Processes): Issue =
     val target = GhTarget(issue)
     val output = ghReadApi(target.host, target.issuePath)
     val parsed = JsonCodec.readString[GhIssueJson](output)
@@ -577,16 +605,20 @@ private[orca] class OsGitHubTool(
       state = parsed.state
     )
 
-  def readIssueComments(issue: IssueHandle): List[Comment] =
+  def readIssueComments(
+      issue: IssueHandle
+  )(using Clock, Processes): List[Comment] =
     readCommentsAt(GhTarget(issue))
 
-  def readPrComments(pr: PrHandle): List[Comment] =
+  def readPrComments(pr: PrHandle)(using Clock, Processes): List[Comment] =
     // The `/issues/{n}/comments` endpoint returns conversation comments for
     // both issues and PRs. Line-level review comments live at
     // `/pulls/{n}/comments` and aren't covered here.
     readCommentsAt(GhTarget(pr))
 
-  private def readCommentsAt(target: GhTarget): List[Comment] =
+  private def readCommentsAt(
+      target: GhTarget
+  )(using Clock, Processes): List[Comment] =
     val output = ghReadApi(target.host, "--paginate", target.commentsPath)
     JsonCodec
       .readString[List[GhCommentJson]](output)
@@ -594,7 +626,8 @@ private[orca] class OsGitHubTool(
         Comment(author = c.user.login, body = c.body)
 
   def updatePr(pr: PrHandle, title: String, body: String)(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      procs: Processes
   ): Unit =
     ws.check("gh.updatePr")
     // Use the REST API directly rather than `gh pr edit`: the latter runs a
@@ -613,7 +646,10 @@ private[orca] class OsGitHubTool(
     )
     events.onEvent(OrcaEvent.Step(s"Updated PR: ${pr.url}"))
 
-  def writeComment(pr: PrHandle, body: String)(using ws: WorkspaceWrite): Unit =
+  def writeComment(pr: PrHandle, body: String)(using
+      ws: WorkspaceWrite,
+      procs: Processes
+  ): Unit =
     ws.check("gh.writeComment")
     val _ = ghMutate(
       "pr",
@@ -626,7 +662,8 @@ private[orca] class OsGitHubTool(
     )
 
   def writeComment(issue: IssueHandle, body: String)(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      procs: Processes
   ): Unit =
     ws.check("gh.writeComment")
     val _ = ghMutate(
@@ -640,14 +677,18 @@ private[orca] class OsGitHubTool(
     )
 
   def upsertComment(pr: PrHandle, marker: String, body: String)(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      clock: Clock,
+      procs: Processes
   ): Unit =
     ws.check("gh.upsertComment")
     upsertCommentAt(GhTarget(pr), marker, body):
       writeComment(pr, _)
 
   def upsertComment(issue: IssueHandle, marker: String, body: String)(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      clock: Clock,
+      procs: Processes
   ): Unit =
     ws.check("gh.upsertComment")
     upsertCommentAt(GhTarget(issue), marker, body):
@@ -661,7 +702,7 @@ private[orca] class OsGitHubTool(
       target: GhTarget,
       marker: String,
       body: String
-  )(createFn: String => Unit): Unit =
+  )(createFn: String => Unit)(using Clock, Processes): Unit =
     val markedBody = s"$body\n\n$marker"
     fetchIdentifiedComments(target).find(_.body.contains(marker)) match
       case Some(existing) =>
@@ -674,12 +715,14 @@ private[orca] class OsGitHubTool(
     */
   private def fetchIdentifiedComments(
       target: GhTarget
-  ): List[GhIdentifiedCommentJson] =
+  )(using Clock, Processes): List[GhIdentifiedCommentJson] =
     val output = ghReadApi(target.host, "--paginate", target.commentsPath)
     JsonCodec.readString[List[GhIdentifiedCommentJson]](output)
 
   /** PATCH an existing issue/PR comment body via the REST API. */
-  private def patchComment(target: GhTarget, id: Long, body: String): Unit =
+  private def patchComment(target: GhTarget, id: Long, body: String)(using
+      Processes
+  ): Unit =
     val _ = ghMutateApi(
       target.host,
       "-X",
@@ -689,7 +732,7 @@ private[orca] class OsGitHubTool(
       s"body=$body"
     )
 
-  def buildStatus(pr: PrHandle): BuildStatus =
+  def buildStatus(pr: PrHandle)(using Clock, Processes): BuildStatus =
     val output = ghRead(
       "pr",
       "view",
@@ -717,8 +760,11 @@ private[orca] class OsGitHubTool(
       pr: PrHandle,
       timeout: FiniteDuration,
       noChecksGrace: FiniteDuration = 90.seconds
+  )(using
+      clock: Clock,
+      procs: Processes
   ): Either[BuildWaitFailed, BuildStatus] =
-    val start = nanoTime()
+    val start = clock.nanoTime()
     val deadline = start + timeout.toNanos
     val noChecksDeadline = start + noChecksGrace.toNanos
 
@@ -727,7 +773,7 @@ private[orca] class OsGitHubTool(
       // `buildStatus` already retries transient gh/GitHub blips internally; a
       // failure here means the read failed past that budget.
       val status = buildStatus(pr)
-      val now = nanoTime()
+      val now = clock.nanoTime()
       // Sticky watermark: once one non-empty rollup is seen, the "no CI
       // configured" hypothesis is disproven, so a later transient empty rollup
       // can't fire NoChecksConfigured. Driven by structured `checkCount`, not
@@ -738,7 +784,7 @@ private[orca] class OsGitHubTool(
         Left(new NoChecksConfigured(noChecksGrace))
       else if now >= deadline then Left(new BuildTimedOut(timeout))
       else
-        sleep(pollInterval)
+        clock.sleep(pollInterval)
         loop(seen)
 
     loop(sawAnyCheck = false)
@@ -748,14 +794,14 @@ private[orca] class OsGitHubTool(
     * inspects the exit code itself); other calls go through [[ghRead]] or
     * [[ghMutate]].
     */
-  private def runGhResult(args: String*): CliResult =
+  private def runGhResult(args: String*)(using Processes): CliResult =
     cli.run("gh" +: args, cwd = workDir)
 
   /** Run `gh` once, returning stdout or aborting on a non-zero exit. Not called
     * directly — always via [[ghRead]] or [[ghMutate]], so the retry-vs-no-retry
     * choice is explicit at each call site.
     */
-  private def runGh(args: String*): String =
+  private def runGh(args: String*)(using Processes): String =
     val result = runGhResult(args*)
     if result.exitCode != 0 then fail(s"gh ${args.mkString(" ")}", result)
     result.stdout
@@ -773,22 +819,29 @@ private[orca] class OsGitHubTool(
     * transient failure under [[readRetryConfig]] — safe because it has no side
     * effect.
     */
-  private def ghRead(args: String*): String =
-    retry(readRetryConfig)(runGh(args*))
+  private def ghRead(
+      args: String*
+  )(using clock: Clock, procs: Processes): String =
+    clock.retry(readRetryConfig)(runGh(args*))
 
   /** Run a **mutating** `gh` call exactly once, deliberately NOT retried: a
     * retry after a lost response would double the side effect (duplicate
     * comment / PR edit). `pr create` idempotency is handled separately in
     * [[createPr]].
     */
-  private def ghMutate(args: String*): String = runGh(args*)
+  private def ghMutate(args: String*)(using Processes): String = runGh(args*)
 
   /** [[ghRead]] against a `gh api` endpoint on `host`. */
-  private def ghReadApi(host: Option[String], args: String*): String =
+  private def ghReadApi(host: Option[String], args: String*)(using
+      Clock,
+      Processes
+  ): String =
     ghRead(apiArgs(host, args)*)
 
   /** [[ghMutate]] against a `gh api` endpoint on `host`. */
-  private def ghMutateApi(host: Option[String], args: String*): String =
+  private def ghMutateApi(host: Option[String], args: String*)(using
+      Processes
+  ): String =
     ghMutate(apiArgs(host, args)*)
 
   /** Arguments for a `gh api` call. `None` leaves the host to gh's own

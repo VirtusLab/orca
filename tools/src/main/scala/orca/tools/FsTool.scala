@@ -21,33 +21,39 @@ trait FsTool:
     * miss the caller can branch on. Throws for system-level failures
     * (permission, IO).
     */
-  def read(path: String): Option[String]
+  def read(path: String)(using FileSystem): Option[String]
 
   /** Write `content` to the file at `path`, creating parent directories.
     * Refuses, with [[orca.OrcaFlowException]], a path that — symlinks resolved
     * — lies outside the working directory or inside a directory orca owns
     * (`.orca/runs`, `.orca/cache`, `.orca/worktrees`).
     */
-  def write(path: String, content: String)(using WorkspaceWrite): Unit
-  def list(glob: String): List[String]
+  def write(path: String, content: String)(using
+      WorkspaceWrite,
+      FileSystem
+  ): Unit
+  def list(glob: String)(using FileSystem): List[String]
 
 /** `FsTool` over the local filesystem. Path resolution and glob semantics are
   * specified on the trait; the `list` traversal is narrowed to the deepest
   * wildcard-free prefix of the glob.
   */
-private[orca] class OsFsTool(base: os.Path, fs: FileSystem) extends FsTool:
+private[orca] class OsFsTool(base: os.Path) extends FsTool:
 
-  def read(path: String): Option[String] =
+  def read(path: String)(using fs: FileSystem): Option[String] =
     val p = resolve(path)
     if fs.isFile(p) then Some(fs.read(p)) else None
 
-  def write(path: String, content: String)(using ws: WorkspaceWrite): Unit =
+  def write(path: String, content: String)(using
+      ws: WorkspaceWrite,
+      fs: FileSystem
+  ): Unit =
     ws.check("fs.write")
     val target = resolve(path)
     validateWriteTarget(path, target)
     fs.writeOver(target, content)
 
-  def list(glob: String): List[String] =
+  def list(glob: String)(using fs: FileSystem): List[String] =
     validateGlob(glob)
     val matches = globMatcher(glob)
     val root = globRoot(glob)
@@ -61,7 +67,9 @@ private[orca] class OsFsTool(base: os.Path, fs: FileSystem) extends FsTool:
   /** Refuses `target` unless, symlinks resolved, it lies in the working
     * directory and outside the directories orca manages.
     */
-  private def validateWriteTarget(path: String, target: os.Path): Unit =
+  private def validateWriteTarget(path: String, target: os.Path)(using
+      fs: FileSystem
+  ): Unit =
     val realBase = fs.realPath(base)
     val real = realLocation(path, target)
     if !real.startsWith(realBase) then
@@ -83,7 +91,9 @@ private[orca] class OsFsTool(base: os.Path, fs: FileSystem) extends FsTool:
   /** Where writing `target` lands: the real path of its deepest existing
     * ancestor (itself included), plus the segments still to be created.
     */
-  private def realLocation(path: String, target: os.Path): os.Path =
+  private def realLocation(path: String, target: os.Path)(using
+      fs: FileSystem
+  ): os.Path =
     if fs.exists(target) then fs.realPath(target)
     else if fs.isLink(target) then
       throw OrcaFlowException(

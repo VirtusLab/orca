@@ -1,5 +1,7 @@
 package orca.pr
 
+import orca.effect.FileSystem
+import orca.testkit.Effects.given
 import munit.FunSuite
 import orca.interceptReported
 import orca.tools.{
@@ -437,7 +439,7 @@ class OpenPrIfGitHubTest extends FunSuite:
   private class UnloadableHeader(underlying: ProgressStore)
       extends ProgressStore:
     export underlying.{load => _, *}
-    def load(): Option[ProgressLog] = None
+    def load()(using FileSystem): Option[ProgressLog] = None
 
   /** `underlying` with the stage record failing, as the progress commit does on
     * a full disk.
@@ -445,11 +447,14 @@ class OpenPrIfGitHubTest extends FunSuite:
   private class UnrecordableStages(underlying: ProgressStore)
       extends ProgressStore:
     export underlying.{upsertEntry => _, *}
-    def upsertEntry(entry: StageEntry)(using WorkspaceWrite): Unit =
+    def upsertEntry(entry: StageEntry)(using WorkspaceWrite, FileSystem): Unit =
       throw new IllegalStateException("disk full")
 
   /** `underlying` with the PR record failing, as it does on a full disk. */
   private class UnrecordablePr(underlying: ProgressStore) extends ProgressStore:
     export underlying.{recordPublished => _, *}
-    def recordPublished(work: PublishedWork)(using WorkspaceWrite): Unit =
+    def recordPublished(work: PublishedWork)(using
+        WorkspaceWrite,
+        FileSystem
+    ): Unit =
       throw new IllegalStateException("disk full")

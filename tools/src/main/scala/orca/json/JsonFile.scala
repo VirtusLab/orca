@@ -5,13 +5,14 @@ import orca.OrcaDir
 import orca.effect.FileSystem
 import orca.safe.prelude.NonFatal
 
-/** Reads whole-file JSON documents that an earlier process wrote, such as the
-  * progress log ([[JsonFile.write]]).
+/** Whole-file JSON documents that a later process reads back. Each is rewritten
+  * whole on every change, so [[write]] replaces it atomically — a plain
+  * overwrite torn by a kill would leave the reader unparseable content where a
+  * resume was expected.
   */
-final class JsonFile(fs: FileSystem):
-  import JsonFile.*
+object JsonFile:
 
-  def read[A](path: os.Path)(using JsonValueCodec[A]): Read[A] =
+  def read[A](path: os.Path)(using JsonValueCodec[A], FileSystem): Read[A] =
     readBytes(path) match
       case Left(reason)       => Read.Unreadable(reason)
       case Right(None)        => Read.Absent
@@ -21,8 +22,8 @@ final class JsonFile(fs: FileSystem):
   /** The file's raw content, `None` when there is no file, `Left` with the
     * reason when it could not be read.
     */
-  private[orca] def readBytes(
-      path: os.Path
+  private[orca] def readBytes(path: os.Path)(using
+      fs: FileSystem
   ): Either[String, Option[IArray[Byte]]] =
     // Absence is the read's own `NoSuchFileException` rather than an
     // `exists` pre-check, so there is no window between the two for the file
@@ -33,17 +34,10 @@ final class JsonFile(fs: FileSystem):
       case _: java.nio.file.NoSuchFileException => Right(None)
       case NonFatal(e)                          => Left(describe(e))
 
-/** Whole-file JSON documents that a later process reads back. Each is rewritten
-  * whole on every change, so [[write]] replaces it atomically — a plain
-  * overwrite torn by a kill would leave the reader unparseable content where a
-  * resume was expected.
-  */
-object JsonFile:
-
-  /** Outcome of [[JsonFile!.read]]. The two failure arms call for opposite
-    * actions: content orca wrote and cannot parse is safe to replace, while a
-    * file it could not read at all may still hold data, and overwriting it
-    * would destroy that.
+  /** Outcome of [[read]]. The two failure arms call for opposite actions:
+    * content orca wrote and cannot parse is safe to replace, while a file it
+    * could not read at all may still hold data, and overwriting it would
+    * destroy that.
     */
   enum Read[+A]:
     /** No file at the path. */
@@ -69,7 +63,8 @@ object JsonFile:
     * [[OrcaDir.OrcaFile.replace]]).
     */
   private[orca] def write[A](file: OrcaDir.OrcaFile, value: A)(using
-      JsonValueCodec[A]
+      JsonValueCodec[A],
+      FileSystem
   ): Unit =
     file.replace(JsonCodec.writeBytes(value))
 

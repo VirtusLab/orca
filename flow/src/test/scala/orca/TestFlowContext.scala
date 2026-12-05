@@ -1,7 +1,5 @@
 package orca
 
-import orca.testkit.Effects
-
 import orca.events.{EventDispatcher, OrcaEvent}
 import orca.agents.{
   Agent,
@@ -48,9 +46,6 @@ class TestFlowContext(
   lazy val gh: GitHubTool = wiredGh.getOrElse(stub("gh"))
   lazy val fs: FsTool = stub("fs")
   private[orca] lazy val gateShell: orca.review.GateShell =
-    orca.review.OsGateShell(
-      Effects.procs,
-      Effects.fs
-    )
+    orca.review.OsGateShell
 
   private[orca] def emit(event: OrcaEvent): Unit = dispatcher.onEvent(event)

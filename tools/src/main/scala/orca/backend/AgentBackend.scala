@@ -15,6 +15,7 @@ import orca.agents.{
 }
 import orca.concurrency.Ref
 import orca.concurrency.supervised
+import orca.effect.Host
 import ox.Ox
 
 /** SPI implemented per backend (Claude, Codex, …), called from the
@@ -66,7 +67,7 @@ private[orca] trait AgentBackend[B <: BackendTag]:
       config: AgentConfig,
       events: OrcaListener = OrcaListener.noop,
       outputSchema: Option[String] = None
-  ): AgentResult[B] =
+  )(using Host): AgentResult[B] =
     val dispatch = enterTurn(session, config, events)
     supervised:
       val live = open(
@@ -105,7 +106,7 @@ private[orca] trait AgentBackend[B <: BackendTag]:
       outputSchema: Option[String],
       events: OrcaListener,
       interaction: Interaction
-  ): AgentResult[B] =
+  )(using Host): AgentResult[B] =
     val dispatch = enterTurn(session, config, events)
     supervised:
       val observed = ObservedTurn(
@@ -138,7 +139,7 @@ private[orca] trait AgentBackend[B <: BackendTag]:
     * is registered with the caller's scope ([[TurnResources]]), which also
     * releases it when `open` fails.
     */
-  protected[orca] def open(turn: TurnRequest[B])(using Ox): LiveTurn[B]
+  protected[orca] def open(turn: TurnRequest[B])(using Ox, Host): LiveTurn[B]
 
   /** The turn-entry gate: refuse a closed backend, then settle this turn's
     * dispatch and give its enforcement notice.
@@ -151,7 +152,7 @@ private[orca] trait AgentBackend[B <: BackendTag]:
       session: SessionId[B],
       config: AgentConfig,
       events: OrcaListener
-  ): Dispatch[B] =
+  )(using Host): Dispatch[B] =
     checkNotClosed()
     val dispatch = sessions.dispatchFor(session)
     announceEnforcementShortfall(config, dispatch, events)

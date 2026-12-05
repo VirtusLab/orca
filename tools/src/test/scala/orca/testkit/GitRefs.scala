@@ -1,5 +1,6 @@
 package orca.testkit
 
+import Effects.given
 import orca.gitref.{BranchName, Head}
 import orca.tools.GitTool
 

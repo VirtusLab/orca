@@ -1,6 +1,6 @@
 package orca.backend.codex
 
-import orca.effect.Network
+import orca.testkit.Effects.given
 import orca.testkit.{Effects, OpenTurn}
 import orca.AgentTurnFailed
 import orca.agents.{
@@ -41,11 +41,8 @@ class CodexIntegrationTest extends munit.FunSuite:
   )(body: ox.Ox ?=> CodexBackend => Unit): Unit =
     SupervisedBackend.using(
       new CodexBackend(
-        Network.ambient,
-        Effects.fs,
-        OsProcCliRunner(Effects.procs),
+        OsProcCliRunner,
         CodexBackend.rolloutProbe(
-          Effects.fs,
           os.home / ".codex" / "sessions"
         ),
         workDir = workDir

@@ -22,6 +22,3 @@ private[backend] object TurnResources:
     useInScope(acquire): resource =>
       try release(resource)
       catch case NonFatal(e) => log.warn("turn resource release failed", e)
-
-  def useCloseable[T <: AutoCloseable^](acquire: => T)(using ResourceScope): T =
-    use(acquire)(_.close())

@@ -51,10 +51,12 @@ reference safe-mode or `@assumeSafe` definitions. The main sources of `tools`,
 plain (wiring, terminal, logging, file locks). `core` is the trusted base, and the only module where
 `@assumeSafe` appears (`AssumeSafeScopeTest`):
 
-- Capabilities (`orca.effect`): `FileSystem`, `Processes`, `Network`. Each
-  is a `caps.SharedCapability` whose members perform the effect; its
-  `ambient` mint is `private[orca]` and not `@assumeSafe`, so only wiring and
-  tests create one.
+- Capabilities (`orca.effect`): `FileSystem`, `Processes`, `Network`,
+  `Clock`, `Random`, `Terminal`. Each is a `caps.SharedCapability` whose
+  members perform the effect; its `ambient` mint is `private[orca]` and not
+  `@assumeSafe`, so only wiring and tests create one. `Host` bundles all six;
+  each capability's companion derives it from a `Host` in scope. A flow body
+  gets a `Host` from `flow(...)`.
 - Facades over libraries safe code can't reference: `orca.safe.{prelude,
   Logger}`, `orca.concurrency` (with `Ref`), `orca.mcp`, `orca.json.{JsonData,
   JsonCodec, JsonSchemas}`.
@@ -62,20 +64,44 @@ plain (wiring, terminal, logging, file locks). `core` is the trusted base, and t
   ConfiguredJsonValueCodec`.
 - Effect implementations (`QuietProc`, `OsPipedSubProcess`, `LocalServer`,
   `JdkHttpClient`, `CookieScan`) are not `@assumeSafe`; safe code reaches them
-  through a capability only (`SafeModeExposureTest`). A handle a capability
-  returns (`PipedCliProcess`, `HttpClient`) is untracked: code holding one
-  performs its effects without naming the capability.
+  through a capability only (`SafeModeExposureTest`).
 
-In safe modules, effectful classes (`OsGitTool`, `Worktrees`, `OrcaDir`,
-`JsonFile`, `OsFsTool`, the backends) take capabilities as constructor
-parameters; wiring (`flowEntry`, the `*Agents` objects, the shell) builds them
-with `X.ambient`. `lifecycle` takes the terminal (`tty`, `ask`), the PATH
-probe and the worktree file lock (`WorktreeLock`) as values from `flowEntry`. Safe code can't turn a class holding a capability into a
-plain trait such as `AgentBackend` or `CliRunner`, so each safe backend's
-`*Agents` object, and its `*AgentsTest`, lives in `runner`, in the backend's
-package (`orca.backend.<backend>`). A session probe that reads the disk is
-built there too and passed to the backend (`CodexBackend.rolloutProbe`), and
-so is a factory for the `GitTool` the backend reads through: a backend starts
+The capability rule, in safe modules:
+
+1. A method that performs an effect on the caller's thread, including waiting
+   on a handle's own I/O, takes the capability as `(using ...)`.
+2. No field or constructor parameter holds a capability
+   (`NoStoredCapabilityTest`). A probe is a context function (`... ->
+   FileSystem ?-> Boolean`, `onPath: (String, os.Path) -> Processes ?->
+   Boolean`).
+3. Work that runs later on forks, actors or finalizers is charged at the call
+   that starts it, which takes the capability beside the `Ox`/`ResourceScope`
+   bounding that work (a turn's reader at `open`, MCP tool handlers at
+   `start`, the run-log writer at `RunEventLog.start`). Only those bodies
+   capture it; actor logic built there may hold it (`RunEventLog`'s
+   `ProjectionOwner`). A method that only hands work
+   to them, or waits on them, takes nothing.
+4. Leaf code names its exact capabilities. Code that runs an agent or starts a
+   stage, and flow-script surface, takes `Host`.
+
+Capture checking can't verify rule 3: Ox's `fork`/`actor` return a plain
+`Fork[T]`/`ActorRef[T]`, so a capture that outlives its start call is
+invisible.
+
+Untracked by design: logging (diagnostics only), classpath resources
+(`PromptResource`, `resourceText`; part of the program), `currentThread`
+(reads only the calling thread), and events (`OrcaListener.onEvent`,
+`FlowContext.emit`: an in-process hand-off; listeners' effects run on actors
+and forks charged under rule 3).
+
+`lifecycle` takes the PATH probe and the worktree file lock (`WorktreeLock`) as
+values from `flowEntry`. A backend's `*Agents` object, and its `*AgentsTest`,
+lives in the backend's module; `ClaudeAgents` and `CodexAgents` live in
+`runner` (same package), because their session probes look under `os.home`,
+which safe code can't read. A `*Agents.default` takes the capabilities it needs
+as `using`; the `flow(...)` factory slot's `Host` supplies them. `*Agents` builds the disk-reading session
+probe (`CodexBackend.rolloutProbe`) and the factory for the `GitTool` the
+backend reads through, and passes them to the backend: a backend starts
 processes only through its `CliRunner`. A probe or factory that needs a
 directory takes it as an argument, and the backend passes its own `workDir`.
 
@@ -86,16 +112,16 @@ capture checking. It ignores tapir's schema annotations, and the
 `*SchemaParityTest` suites pin its output to tapir's; `SchemaParityCoverageTest`
 fails when a derivation site has no parity entry.
 
-The prelude's `pipe` and `tap` are inline, and Scala 3.10.0 types an inline
+The prelude's `pipe` and `tap` are inline, and Scala 3.10.1 types an inline
 argument's proxy without its captures: on a value that captures a capability
 they can fail capture checking ("Found `X^{fs}`, Required `X`"). Use a named
 `val` there instead.
 
-In 3.10.0, `List.maxByOption` takes a pure function, so a key that uses a
+In 3.10.1, `List.maxByOption` takes a pure function, so a key that uses a
 capability fails ("capability fs cannot flow into capture set {}"): `map` to
 `(value, key)` pairs first, then `maxByOption(_._2)`.
 
-Scala 3.10.0's `SafeRefs.checker` shares a mutable flag across compiler
+Scala 3.10.1's `SafeRefs.checker` shares a mutable flag across compiler
 instances in one JVM, so concurrent safe-mode compiles report false "Cannot
 refer to ..." errors; `build.sbt` compiles one module at a time. The flag can
 stay stuck in a long-lived sbt server: if those errors appear, `sbt shutdown`.
@@ -112,7 +138,7 @@ most easily broken:
 - **Capability gating.** `FlowContext` (reads + emit; thread-safe) is not a
   capability, so forks receive it freely. Three compile-time capabilities gate
   flow-level side effects (starting stages, LLM runs, workspace writes),
-  separate from core's `FileSystem`/`Processes`/`Network`: `FlowControl` (authority to start a stage; thread-affine;
+  separate from core's capabilities and `Host`: `FlowControl` (authority to start a stage; thread-affine;
   unrelated to `FlowContext` — `flow` provides both, and a stage-starting
   helper takes `(using FlowContext, FlowControl)`), and a SPLIT pair of
   stage-bound capability tokens (both in `tools`, `package orca`) — `InStage`,

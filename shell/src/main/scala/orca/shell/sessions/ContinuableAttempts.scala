@@ -32,6 +32,7 @@ private[shell] case class AttemptListing(
   * 0025).
   */
 private[shell] object ContinuableAttempts:
+  private given FileSystem = FileSystem.ambient
 
   /** Newest-first by `startedAt` across `own` and every directory in
     * `otherWorktrees` — a `--worktree` run keeps its event log in its own tree,
@@ -99,7 +100,7 @@ private[shell] object ContinuableAttempts:
     */
   private def datedEventLogs(workDir: os.Path): List[DatedLog] =
     val dir = OrcaDir.cacheRunsPath(workDir)
-    OrcaDir(FileSystem.ambient).assertNoOrcaSymlinks(workDir, dir)
+    OrcaDir.assertNoOrcaSymlinks(workDir, dir)
     if !os.exists(dir) then Nil
     else
       eventLogs(workDir, dir).flatMap: log =>
@@ -127,7 +128,7 @@ private[shell] object ContinuableAttempts:
     * counts.
     */
   private def attemptsWithSessions(log: os.Path): List[AttemptSessions] =
-    new RunEventReader(orca.effect.FileSystem.ambient)
+    RunEventReader
       .readOnly(log, CountedTypes)
       .groupBy(_.attempt)
       .toList
@@ -156,7 +157,7 @@ private[shell] object ContinuableAttempts:
       processAlive: AttemptRecord => Boolean
   ): AttemptListing =
     val dir = OrcaDir.cacheRunsPath(workDir)
-    OrcaDir(FileSystem.ambient).assertNoOrcaSymlinks(workDir, dir)
+    OrcaDir.assertNoOrcaSymlinks(workDir, dir)
     if !os.exists(dir) then AttemptListing(Nil, Nil)
     else
       val perLog = eventLogs(workDir, dir).map(readEventLog(_, processAlive))
@@ -170,7 +171,7 @@ private[shell] object ContinuableAttempts:
       .toList
       .map(_ / OrcaDir.EventLogName)
       .filter: log =>
-        OrcaDir(FileSystem.ambient).assertNoOrcaSymlinks(workDir, log)
+        OrcaDir.assertNoOrcaSymlinks(workDir, log)
         os.isFile(log)
 
   private def readEventLog(
@@ -185,7 +186,7 @@ private[shell] object ContinuableAttempts:
     * attempts would otherwise drop out of the listing unnoticed.
     */
   private def readEvents(file: os.Path): Either[String, List[RunEvent]] =
-    new RunEventReader(orca.effect.FileSystem.ambient)
+    RunEventReader
       .readOrError(file)
       .left
       .map(e => s"skipping $file: ${firstLine(e)}")

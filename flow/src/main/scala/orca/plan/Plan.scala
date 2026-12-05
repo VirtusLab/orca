@@ -1,5 +1,6 @@
 package orca.plan
 
+import orca.effect.Host
 import orca.{FlowContext, InStage, OrcaFlowException}
 import orca.agents.{Announce, Agent}
 import orca.json.{JsonData, given}
@@ -65,7 +66,7 @@ object Plan:
         userPrompt: String,
         agent: Agent[?],
         instructions: String = PlanPrompts.Planning
-    )(using FlowContext, InStage): WithChat[Plan] =
+    )(using FlowContext, InStage, Host): WithChat[Plan] =
       autonomousResult[Plan, Plan](agent, userPrompt, instructions)(identity)
 
     /** Skeptically assess `request` (a bug report, feature request or other
@@ -76,7 +77,7 @@ object Plan:
         request: String,
         agent: Agent[?],
         instructions: String = PlanPrompts.Triage
-    )(using FlowContext, InStage): WithChat[Triage] =
+    )(using FlowContext, InStage, Host): WithChat[Triage] =
       autonomousResult[TriageReply, Triage](agent, request, instructions)(r =>
         getOrFail(r.toTriage)
       )
@@ -88,7 +89,7 @@ object Plan:
         userPrompt: String,
         agent: Agent[?],
         instructions: String = PlanPrompts.Roadmap
-    )(using FlowContext, InStage): WithChat[Roadmap] =
+    )(using FlowContext, InStage, Host): WithChat[Roadmap] =
       autonomousResult[Roadmap, Roadmap](agent, userPrompt, instructions)(
         identity
       )
@@ -109,7 +110,7 @@ object Plan:
         userPrompt: String,
         agent: Agent[?],
         instructions: String = PlanPrompts.Planning
-    )(using FlowContext, InStage): WithChat[Plan] =
+    )(using FlowContext, InStage, Host): WithChat[Plan] =
       interactiveResult[Plan, Plan](agent, userPrompt, instructions)(
         identity
       )
@@ -121,7 +122,7 @@ object Plan:
         request: String,
         agent: Agent[?],
         instructions: String = PlanPrompts.Triage
-    )(using FlowContext, InStage): WithChat[Triage] =
+    )(using FlowContext, InStage, Host): WithChat[Triage] =
       interactiveResult[TriageReply, Triage](agent, request, instructions)(r =>
         getOrFail(r.toTriage)
       )
@@ -133,7 +134,7 @@ object Plan:
         userPrompt: String,
         agent: Agent[?],
         instructions: String = PlanPrompts.Roadmap
-    )(using FlowContext, InStage): WithChat[Roadmap] =
+    )(using FlowContext, InStage, Host): WithChat[Roadmap] =
       interactiveResult[Roadmap, Roadmap](agent, userPrompt, instructions)(
         identity
       )
@@ -165,7 +166,8 @@ object Plan:
       instructions: String
   )(convert: O => A)(using
       @unused ctx: FlowContext,
-      ev: InStage
+      ev: InStage,
+      host: Host
   ): WithChat[A] =
     // The planning turn runs on the restricted (NetworkOnly) sibling, but the
     // chat handed out is bound to the BASE agent, so a continuation regains the
@@ -188,7 +190,8 @@ object Plan:
       instructions: String
   )(convert: O => A)(using
       @unused ctx: FlowContext,
-      ev: InStage
+      ev: InStage,
+      host: Host
   ): WithChat[A] =
     val chat = agent.chat()
     val raw = chat
@@ -214,7 +217,7 @@ object Plan:
         critiqueInstructions: String = PlanPrompts.Critique,
         reviseInstructions: String = PlanPrompts.Revise,
         variant: Agent[?] => Agent[?] = a => a
-    )(using FlowContext, InStage): WithChat[Plan] =
+    )(using FlowContext, InStage, Host): WithChat[Plan] =
       critiqueThenRevise(
         planned,
         critiqueInstructions,
@@ -233,7 +236,7 @@ object Plan:
       reviseInstructions: String,
       variant: Agent[?] => Agent[?],
       rendered: String
-  )(using @unused ctx: FlowContext, ev: InStage): WithChat[A] =
+  )(using @unused ctx: FlowContext, ev: InStage, host: Host): WithChat[A] =
     val critique = variant(planned.chat.agent.withReadOnly)
       .chat()
       .run(

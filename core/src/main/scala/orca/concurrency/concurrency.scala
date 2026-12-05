@@ -43,13 +43,7 @@ def releaseAfterScope(release: => Unit)(using ResourceScope): Unit =
   ox.releaseAfterScope(release)
 
 @assumeSafe
-def sleep(howLong: FiniteDuration): Unit = ox.sleep(howLong)
-@assumeSafe
 inline def forever(inline f: Unit): Nothing = ox.forever(f)
-
-/** `System.nanoTime`: monotonic, for measuring elapsed time. */
-@assumeSafe
-def nanoTime(): Long = System.nanoTime()
 
 /** A thread's identity: equal only to the identity of the same thread. */
 @assumeSafe
@@ -88,11 +82,12 @@ def rendezvousChannel[T]: Channel[T] = Channel.rendezvous[T]
 
 /** An actor running `logic` in a fork of the enclosing scope, one call at a
   * time; its mailbox holds `BufferCapacity` calls. Call it with `ask`: a `tell`
-  * that throws ends the enclosing scope.
+  * that throws ends the enclosing scope. Like a fork's body, `logic` may
+  * capture capabilities the returned reference does not show.
   */
 @assumeSafe
-def actor[T](logic: T)(using Ox, BufferCapacity): ox.channels.ActorRef[T] =
-  ox.channels.Actor.create(logic)
+def actor[T](logic: T^)(using Ox, BufferCapacity): ox.channels.ActorRef[T] =
+  ox.channels.Actor.create[T](caps.unsafe.unsafeAssumePure(logic))
 
 /** What `source` delivers, read lazily until it is done or errored. Each `next`
   * blocks like `receive`.
@@ -104,9 +99,6 @@ def receiveUntilClosed[T](source: Source[T]): Iterator[T] =
     .takeWhile(!_.isInstanceOf[ChannelClosed])
     .map(_.asInstanceOf[T])
 
-@assumeSafe
-def retry[T](config: RetryConfig[Throwable, T])(operation: => T): T =
-  ox.resilience.retry(config)(operation)
 @assumeSafe
 def retryConfig[E, T](
     schedule: Schedule,

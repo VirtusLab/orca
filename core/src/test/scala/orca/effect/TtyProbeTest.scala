@@ -1,4 +1,4 @@
-package orca.runner.terminal
+package orca.effect
 
 class TtyProbeTest extends munit.FunSuite:
 

@@ -20,29 +20,33 @@ trait ProgressStore:
   /** Lenient load for the runtime's frequent reads: every non-`Loaded` outcome
     * collapses to `None`. Use [[loadDetailed]] where the difference matters.
     */
-  def load(): Option[ProgressLog]
+  def load()(using FileSystem): Option[ProgressLog]
 
   /** Classifies the log for callers that must act differently per outcome — the
     * lifecycle's resume decision. See [[orca.json.JsonFile.Read]].
     */
-  def loadDetailed(): JsonFile.Read[ProgressLog]
+  def loadDetailed()(using FileSystem): JsonFile.Read[ProgressLog]
 
   /** Classify the log's current content, keeping its bytes for
     * [[restoreIfRemoved]]. `Left` is why a present file could not be read.
     */
-  private[orca] def peek(): Either[String, PeekedLog]
+  private[orca] def peek()(using FileSystem): Either[String, PeekedLog]
 
   /** Write back `peeked`'s bytes if the file was removed after the peek (a
     * stash removes an untracked log). No-op otherwise.
     */
   private[orca] def restoreIfRemoved(peeked: PeekedLog)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      FileSystem
   ): Unit
 
   /** Delete the file; a missing one is not an error. */
-  private[orca] def remove()(using WorkspaceWrite): Unit
+  private[orca] def remove()(using WorkspaceWrite, FileSystem): Unit
 
-  def writeHeader(header: ProgressHeader)(using WorkspaceWrite): Unit
+  def writeHeader(header: ProgressHeader)(using
+      WorkspaceWrite,
+      FileSystem
+  ): Unit
 
   /** Upsert an entry by id: replaces an existing entry with the same id
     * in-place, or appends if no entry with that id exists. Last write wins.
@@ -52,7 +56,7 @@ trait ProgressStore:
     * Requires [[writeHeader]] to have been called first (a log must already
     * exist); otherwise it throws.
     */
-  def upsertEntry(entry: StageEntry)(using WorkspaceWrite): Unit
+  def upsertEntry(entry: StageEntry)(using WorkspaceWrite, FileSystem): Unit
 
   /** Record where this run published its work; last write wins.
     *
@@ -63,13 +67,19 @@ trait ProgressStore:
     * `gh.createPr` hands back the PR that already exists as long as its
     * `findOpenPr` lookup locates it, and refuses otherwise.
     */
-  def recordPublished(work: PublishedWork)(using WorkspaceWrite): Unit
+  def recordPublished(work: PublishedWork)(using
+      WorkspaceWrite,
+      FileSystem
+  ): Unit
 
   /** Record the commit stage `start.id` started from, replacing any base
     * already recorded for it. Requires [[writeHeader]] first; otherwise it
     * throws. Does not commit: the next stage commit carries it.
     */
-  def recordStageStart(start: StageStart)(using WorkspaceWrite): Unit
+  def recordStageStart(start: StageStart)(using
+      WorkspaceWrite,
+      FileSystem
+  ): Unit
 
 object ProgressStore:
 
@@ -78,30 +88,24 @@ object ProgressStore:
     * same repo produce different files; rerunning the same prompt resumes the
     * same log.
     */
-  def default(
-      fs: FileSystem,
-      workDir: os.Path,
-      key: RunKey
-  ): ProgressStore^{fs} =
-    OsProgressStore(fs, workDir, key)
+  def default(workDir: os.Path, key: RunKey): ProgressStore =
+    OsProgressStore(workDir, key)
 
-private class OsProgressStore(fs: FileSystem, workDir: os.Path, key: RunKey)
+private class OsProgressStore(workDir: os.Path, key: RunKey)
     extends ProgressStore:
-
-  private val orcaDir = OrcaDir(fs)
-  private val jsonFile = JsonFile(fs)
 
   val path: os.Path = OrcaDir.progressPath(workDir, key)
 
-  def load(): Option[ProgressLog] =
+  def load()(using FileSystem): Option[ProgressLog] =
     loadDetailed() match
       case JsonFile.Read.Loaded(log) => Some(log)
       case _                         => None
 
-  def loadDetailed(): JsonFile.Read[ProgressLog] = jsonFile.read(path)
+  def loadDetailed()(using FileSystem): JsonFile.Read[ProgressLog] =
+    JsonFile.read(path)
 
-  private[orca] def peek(): Either[String, PeekedLog] =
-    jsonFile
+  private[orca] def peek()(using FileSystem): Either[String, PeekedLog] =
+    JsonFile
       .readBytes(path)
       .map:
         case None        => PeekedLog.Absent
@@ -111,7 +115,8 @@ private class OsProgressStore(fs: FileSystem, workDir: os.Path, key: RunKey)
             case Left(_)  => PeekedLog.Unparseable(bytes)
 
   private[orca] def restoreIfRemoved(peeked: PeekedLog)(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      fs: FileSystem
   ): Unit =
     ws.check("progressStore.restoreIfRemoved")
     peeked match
@@ -121,29 +126,43 @@ private class OsProgressStore(fs: FileSystem, workDir: os.Path, key: RunKey)
       case PeekedLog.Unparseable(bytes) =>
         restoreBytesIfRemoved(bytes)
 
-  private def restoreBytesIfRemoved(bytes: IArray[Byte]): Unit =
+  private def restoreBytesIfRemoved(bytes: IArray[Byte])(using
+      fs: FileSystem
+  ): Unit =
     if !fs.exists(path) then
-      orcaDir
+      OrcaDir
         .progressFile(workDir, key)
         .replace(bytes)
 
-  private[orca] def remove()(using ws: WorkspaceWrite): Unit =
+  private[orca] def remove()(using ws: WorkspaceWrite, fs: FileSystem): Unit =
     ws.check("progressStore.remove")
     fs.remove(path)
 
-  def writeHeader(header: ProgressHeader)(using ws: WorkspaceWrite): Unit =
+  def writeHeader(header: ProgressHeader)(using
+      ws: WorkspaceWrite,
+      fs: FileSystem
+  ): Unit =
     ws.check("progressStore.writeHeader")
     writeLog(ProgressLog(header, Nil, None, Nil))
 
-  def upsertEntry(entry: StageEntry)(using ws: WorkspaceWrite): Unit =
+  def upsertEntry(entry: StageEntry)(using
+      ws: WorkspaceWrite,
+      fs: FileSystem
+  ): Unit =
     ws.check("progressStore.upsertEntry")
     writeLog(withEntry(currentLogOrThrow("upsertEntry"), entry))
 
-  def recordPublished(work: PublishedWork)(using ws: WorkspaceWrite): Unit =
+  def recordPublished(work: PublishedWork)(using
+      ws: WorkspaceWrite,
+      fs: FileSystem
+  ): Unit =
     ws.check("progressStore.recordPublished")
     writeLog(currentLogOrThrow("recordPublished").copy(published = Some(work)))
 
-  def recordStageStart(start: StageStart)(using ws: WorkspaceWrite): Unit =
+  def recordStageStart(start: StageStart)(using
+      ws: WorkspaceWrite,
+      fs: FileSystem
+  ): Unit =
     ws.check("progressStore.recordStageStart")
     val log = currentLogOrThrow("recordStageStart")
     writeLog(
@@ -158,7 +177,9 @@ private class OsProgressStore(fs: FileSystem, workDir: os.Path, key: RunKey)
     * `Corrupt` one (a torn write or external edit mid-run) and an `Unreadable`
     * one get distinct messages.
     */
-  private def currentLogOrThrow(callerName: String): ProgressLog =
+  private def currentLogOrThrow(callerName: String)(using
+      FileSystem
+  ): ProgressLog =
     loadDetailed() match
       case JsonFile.Read.Loaded(log) => log
       case JsonFile.Read.Absent      =>
@@ -188,5 +209,5 @@ private class OsProgressStore(fs: FileSystem, workDir: os.Path, key: RunKey)
   // single structured document whose entries `withEntry` replaces in place,
   // which an append-only log can't express, and it's small and bounded so a
   // full rewrite is negligible.
-  private def writeLog(log: ProgressLog): Unit =
-    JsonFile.write(orcaDir.progressFile(workDir, key), log)
+  private def writeLog(log: ProgressLog)(using FileSystem): Unit =
+    JsonFile.write(OrcaDir.progressFile(workDir, key), log)

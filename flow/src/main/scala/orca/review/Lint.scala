@@ -2,6 +2,7 @@ package orca.review
 
 // Capture-checked to match `ReviewLoop.scala`, where `lint` is fanned out
 // alongside the reviewers through the CheckedPar funnel (ADR 0018).
+import orca.effect.{Host, Processes, Random}
 import language.experimental.captureChecking
 import language.experimental.separationChecking
 
@@ -27,7 +28,8 @@ case class Lint(commands: List[String], agent: Agent[?])
   * thrown — the caller decides what a failure means.
   */
 private[review] def runShell(cmd: String)(using
-    ctx: FlowContext
+    ctx: FlowContext,
+    procs: Processes
 ): orca.subprocess.CliResult =
   ctx.gateShell.run(cmd, ctx.workDir)
 
@@ -65,7 +67,7 @@ def lint(
     commands: List[String],
     agent: Agent[?],
     instructions: String = ReviewLoopPrompts.SummariseLint
-)(using ctx: FlowContext, ev: InStage): ReviewResult =
+)(using ctx: FlowContext, ev: InStage, host: Host): ReviewResult =
   lint(commands, Lint.summariser(agent), instructions).result
 
 /** [[lint]] against an existing [[Lint.Summariser]] rather than a fresh
@@ -80,7 +82,7 @@ def lint(
     commands: List[String],
     summariser: Lint.Summariser,
     instructions: String
-)(using ctx: FlowContext, ev: InStage): LintReport =
+)(using ctx: FlowContext, ev: InStage, host: Host): LintReport =
   val runs = commands.map: command =>
     val proc = runShell(command)
     LintRun(command, proc.exitCode, proc.stdout.trim)
@@ -116,7 +118,7 @@ private def summariseRuns(
     runs: List[LintRun],
     summariser: Lint.Summariser,
     instructions: String
-)(using ctx: FlowContext, ev: InStage): ReviewResult =
+)(using ctx: FlowContext, ev: InStage, host: Host): ReviewResult =
   def summarise(prompt: String): ReviewResult =
     summariser.chat
       .resultAs[ReviewResult]
@@ -159,7 +161,7 @@ object Lint:
   )
 
   /** A fresh [[Summariser]] over `agent`. */
-  def summariser(agent: Agent[?]): Summariser =
+  def summariser(agent: Agent[?])(using Random): Summariser =
     new Summariser(agent.withReadOnly.chat())
 
   /** Max combined lint-output length (chars) inlined into the summariser

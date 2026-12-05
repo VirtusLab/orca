@@ -1,5 +1,6 @@
 package orca.backend.pi
 
+import orca.testkit.Effects.given
 import orca.agents.{
   TurnDispatch,
   BackendTag,
@@ -10,8 +11,6 @@ import orca.agents.{
 }
 import orca.subprocess.OsProcCliRunner
 import orca.testkit.{Effects, TempDirs}
-
-import java.time.Instant
 
 /** End-to-end smoke test against the real `pi` CLI. Gated on `ORCA_INTEGRATION`
   * so normal unit test runs do not require Pi to be installed or authenticated.
@@ -28,13 +27,10 @@ class PiIntegrationTest extends munit.FunSuite:
 
   /** Built the way `PiAgents.default` builds it. */
   private def realBackend(workDir: os.Path): PiBackend =
-    val fs = Effects.fs
     PiBackend.create(
-      fs,
-      OsProcCliRunner(Effects.procs),
-      PiBackend.transcriptProbe(fs, () => Instant.now()),
-      workDir,
-      Instant.now()
+      OsProcCliRunner,
+      PiBackend.transcriptProbe,
+      workDir
     )
 
   private def fresh: SessionId[BackendTag.Pi.type] =

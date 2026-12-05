@@ -1,5 +1,6 @@
 package orca.backend.gemini
 
+import orca.testkit.Effects.given
 import orca.agents.{
   AutoApprove,
   BackendTag,
@@ -9,7 +10,6 @@ import orca.agents.{
   WireSessionId
 }
 import orca.backend.SupervisedBackend
-import orca.effect.Network
 import orca.subprocess.OsProcCliRunner
 import orca.testkit.{Effects, TempDirs}
 
@@ -35,9 +35,7 @@ class GeminiIntegrationTest extends munit.FunSuite:
   private def withBackend(body: ox.Ox ?=> GeminiBackend => Unit): Unit =
     SupervisedBackend.using(
       new GeminiBackend(
-        Network.ambient,
-        Effects.fs,
-        OsProcCliRunner(Effects.procs),
+        OsProcCliRunner,
         workDir = TempDirs.dir()
       )
     )(body)

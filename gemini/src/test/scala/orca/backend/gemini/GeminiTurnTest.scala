@@ -1,7 +1,7 @@
 package orca.backend.gemini
 
+import orca.testkit.Effects.given
 import orca.agents.{Model, WireSessionId}
-import orca.effect.Network
 import orca.events.TurnDebit
 import orca.testkit.Usages.usage
 import orca.{OrcaFlowException, OrcaInteractiveCancelled}
@@ -589,7 +589,7 @@ class GeminiTurnTest extends munit.FunSuite:
       val process = new FakePipedCliProcess()
       val live = GeminiTurn(
         process,
-        askUser = AskUserChannel.Mcp(AskUserSession.allocate(Network.ambient))
+        askUser = AskUserChannel.Mcp(AskUserSession.allocate())
       )
 
       process.enqueueStdout("""{"type":"init","session_id":"s"}""")
@@ -626,7 +626,7 @@ class GeminiTurnTest extends munit.FunSuite:
     supervised:
       given BufferCapacity = BufferCapacity(8)
       val process = new FakePipedCliProcess()
-      val askUser = AskUserSession.allocate(Network.ambient)
+      val askUser = AskUserSession.allocate()
       val live =
         GeminiTurn(process, askUser = AskUserChannel.Mcp(askUser))
       val bridge = askUser.bridge

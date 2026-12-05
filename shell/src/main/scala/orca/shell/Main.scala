@@ -58,7 +58,7 @@ object Main:
       val ui = ShellUi.make(terminal)
       val wizard = Wizard(
         ui,
-        PathProbe.resolves(Processes.ambient, _, env.workDir),
+        PathProbe.resolves(_, env.workDir)(using Processes.ambient),
         env.configHome.settings
       )
       runWizardIfFirstRun(wizard, env.configHome.settings)

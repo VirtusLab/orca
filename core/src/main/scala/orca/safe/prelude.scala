@@ -13,7 +13,7 @@ import scala.language.implicitConversions
 @assumeSafe
 object prelude:
   extension [A](a: A)
-    // Not inline: Scala 3.10.0 types an inline argument's proxy without its
+    // Not inline: Scala 3.10.1 types an inline argument's proxy without its
     // captures, so `.discard` on a capturing value fails capture checking.
     def discard: Unit = ()
     inline def pipe[B](inline f: A => B): B = f(a)
@@ -22,6 +22,8 @@ object prelude:
       a
 
   /** `ox.either`, without its compile-time check against nesting. */
+  // Not an export of `ox.either.apply`: `doc` can't resolve its scaladoc's
+  // link to `boundary`.
   inline def either[E, A](
       inline body: scala.util.boundary.Label[Either[E, A]] ?=> A
   ): Either[E, A] =
@@ -62,8 +64,7 @@ object prelude:
 
   /** `text` encoded as UTF-8. */
   def utf8Bytes(text: String): IArray[Byte] =
-    // Nothing else holds the array, so the immutable view captures nothing.
-    caps.unsafe.unsafeAssumePure(IArray.unsafeFromArray(text.getBytes(UTF_8)))
+    IArray.unsafeFromArray(text.getBytes(UTF_8))
 
   /** `bytes` decoded as UTF-8, malformed input replaced. */
   def utf8String(bytes: IArray[Byte]): String =
@@ -72,11 +73,6 @@ object prelude:
   /** SHA-256 of `bytes`. */
   def sha256(bytes: Array[Byte]): Array[Byte] =
     java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
-
-  /** A random UUID's string form. Randomness is untracked, like
-    * `scala.util.Random`, which safe code reaches directly.
-    */
-  def randomUuid(): String = java.util.UUID.randomUUID().toString
 
   /** The classpath resource at absolute `path` as UTF-8 text, `None` when there
     * is none. Resources are part of the program, not effects.

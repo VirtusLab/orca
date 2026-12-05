@@ -1,5 +1,6 @@
 package orca.subprocess
 
+import orca.effect.Processes
 import org.slf4j.LoggerFactory
 import ox.{abandonOnInterruptReads, discard, raceResult, sleep}
 
@@ -17,7 +18,8 @@ private[subprocess] final class OsPipedSubProcess private (
     cookie: EnvCookie
 ) extends PipedCliProcess:
 
-  def survivors(): List[ProcessHandle] = CookieScan.carrying(cookie)
+  def survivors()(using Processes): List[ProcessHandle] =
+    CookieScan.carrying(cookie)
 
   // Memoised so repeated calls return the same iterator, avoiding a second
   // `BufferedReader` leak against the pipe.
@@ -74,7 +76,7 @@ private[subprocess] final class OsPipedSubProcess private (
   // process group (`ProcessBuilder` does not setsid), so `kill -INT -<pgid>`
   // would signal orca itself. Descendants are covered by `destroyForciblyTree`,
   // which walks parent→child links instead of the group.
-  def sendSigInt(): Unit =
+  def sendSigInt()(using Processes): Unit =
     // Walked outside the CAS: `updateAndGet` may retry its function, and an OS
     // process walk is neither cheap nor idempotent enough to re-run.
     val toRemember = liveDescendants()
@@ -89,12 +91,12 @@ private[subprocess] final class OsPipedSubProcess private (
     if sub.isAlive() then
       QuietProc.call(Seq("kill", "-INT", sub.wrapped.pid.toString)).discard
 
-  def isAlive: Boolean = sub.isAlive()
+  def isAlive(using Processes): Boolean = sub.isAlive()
 
-  def destroyForcibly(): Unit =
+  def destroyForcibly()(using Processes): Unit =
     val _ = sub.wrapped.destroyForcibly()
 
-  override def destroyForciblyTree(): Unit =
+  override def destroyForciblyTree()(using Processes): Unit =
     // Remembered handles are re-expanded rather than killed flat: by now the
     // root is usually gone, so they are the only reachable branch of the tree,
     // and each may have spawned children since the snapshot was taken.
@@ -117,21 +119,21 @@ private[subprocess] final class OsPipedSubProcess private (
   private def descendantsOf(handle: ProcessHandle): List[ProcessHandle] =
     handle.descendants().iterator().asScala.toList
 
-  def waitForExit(): Int =
+  def waitForExit()(using Processes): Int =
     val _ = sub.join()
     sub.exitCode()
 
-  def writeLine(line: String): Unit =
+  def writeLine(line: String)(using Processes): Unit =
     sub.stdin.writeLine(line)
     sub.stdin.flush()
 
-  def closeStdin(): Unit = sub.stdin.close()
+  def closeStdin()(using Processes): Unit = sub.stdin.close()
 
-  def stdoutLines: Iterator[String] = stdoutIterator
+  def stdoutLines(using Processes): Iterator[String] = stdoutIterator
 
-  def stderrLines: Iterator[String] = stderrIterator
+  def stderrLines(using Processes): Iterator[String] = stderrIterator
 
-  def tryExitCode: Option[Int] =
+  def tryExitCode(using Processes): Option[Int] =
     if sub.isAlive() then None else Some(sub.exitCode())
 
 private[orca] object OsPipedSubProcess:

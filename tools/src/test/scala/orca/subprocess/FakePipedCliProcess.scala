@@ -1,5 +1,6 @@
 package orca.subprocess
 
+import orca.effect.Processes
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.{
   AtomicBoolean,
@@ -27,44 +28,49 @@ class FakePipedCliProcess(
   private val stderrQueue = new LinkedBlockingQueue[Option[String]]()
   private val stdinClosed = new AtomicBoolean(false)
 
-  def sendSigInt(): Unit =
+  def sendSigInt()(using Processes): Unit =
     val _ = sigintCount.incrementAndGet()
     alive.set(false)
     closeStdout()
     closeStderr()
 
-  def isAlive: Boolean = alive.get()
+  def isAlive(using Processes): Boolean = alive.get()
 
   /** Forcible kill: close both streams so a reader blocked on `stdoutLines` /
     * `stderrLines` unblocks, mirroring the real process's pipes closing. Unlike
     * `sendSigInt`, does not bump `sigIntCount`. Idempotent — a repeated EOF
     * sentinel is ignored by the single-consumer iterator.
     */
-  def destroyForcibly(): Unit =
+  def destroyForcibly()(using Processes): Unit =
     alive.set(false)
     closeStdout()
     closeStderr()
 
-  def waitForExit(): Int = 0
+  def waitForExit()(using Processes): Int = 0
 
-  def tryExitCode: Option[Int] = if alive.get() then None else Some(0)
+  def tryExitCode(using Processes): Option[Int] =
+    if alive.get() then None else Some(0)
 
   /** No OS process, so nothing to sweep for — and a cookie here would make
     * every fake-driven turn pay for a real `/proc` scan.
     */
-  def survivors(): List[ProcessHandle] = Nil
+  def survivors()(using Processes): List[ProcessHandle] = Nil
 
   // The OS-backed process throws from the flush that follows every write, so
   // the fake rejects a late write too.
-  def writeLine(line: String): Unit =
+  def writeLine(line: String)(using Processes): Unit =
     if stdinClosed.get() then throw new java.io.IOException("Stream Closed")
     val _ = stdinLines.updateAndGet(ls => line :: ls)
 
-  def closeStdin(): Unit = stdinClosed.set(true)
+  def closeStdin()(using Processes): Unit = stdinClosed.set(true)
 
-  def stdoutLines: Iterator[String] = blockingIterator(stdoutQueue)
+  def stdoutLines(using Processes): Iterator[String] = blockingIterator(
+    stdoutQueue
+  )
 
-  def stderrLines: Iterator[String] = blockingIterator(stderrQueue)
+  def stderrLines(using Processes): Iterator[String] = blockingIterator(
+    stderrQueue
+  )
 
   // --- Test-only controls ---
 

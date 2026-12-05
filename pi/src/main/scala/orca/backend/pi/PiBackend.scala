@@ -1,7 +1,7 @@
 package orca.backend.pi
 
 import orca.OrcaDir
-import orca.effect.FileSystem
+import orca.effect.{Clock, FileSystem, Host}
 import orca.agents.{
   Model,
   AutoApprove,
@@ -28,8 +28,6 @@ import orca.safe.prelude.given
 
 import ox.{Ox, ResourceScope}
 
-import java.time.Instant
-
 /** Pi backend driven through `pi --mode rpc` JSONL over stdio.
   *
   * Pi exposes no HTTP server and its SDK is Node-only, so a subprocess is the
@@ -42,10 +40,9 @@ import java.time.Instant
   * resumes on later ones.
   */
 private[orca] class PiBackend private[pi] (
-    fs: FileSystem,
     cli: CliRunner,
     /** [[PiBackend.transcriptProbe]] in production; given [[workDir]]. */
-    transcriptExists: (os.Path, String) -> Boolean,
+    transcriptExists: (os.Path, String) -> (FileSystem, Clock) ?-> Boolean,
     /** Working directory every spawn runs in, and where the probe looks. */
     override val workDir: os.Path
 ) extends AgentBackend[BackendTag.Pi.type]:
@@ -82,12 +79,12 @@ private[orca] class PiBackend private[pi] (
 
   override protected[orca] def open(
       turn: TurnRequest[BackendTag.Pi.type]
-  )(using Ox): LiveTurn[BackendTag.Pi.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Pi.type] =
     import turn.*
     val extraHint = Option.when(mode.isInteractive)(PiAskUserExtension.Hint)
     val systemPromptFile = writeSystemPrompt(config, extraHint)
     val askUserExtension =
-      Option.when(mode.isInteractive)(PiAskUserExtension.write(fs))
+      Option.when(mode.isInteractive)(PiAskUserExtension.write())
 
     SubprocessSpawn.open("pi RPC", events) {
       val args = PiArgs.rpc(
@@ -95,7 +92,7 @@ private[orca] class PiBackend private[pi] (
         // inside `<base>/<session id>`, so the base must exist by spawn time.
         // Ensured per spawn, so a cache deleted mid-run is recreated.
         sessionDir =
-          OrcaDir(fs).ensurePiSessions(workDir) / SessionId.value(session),
+          OrcaDir.ensurePiSessions(workDir) / SessionId.value(session),
         dispatch = dispatch.asTurnDispatch,
         config = config,
         systemPromptFile = Some(systemPromptFile),
@@ -118,7 +115,7 @@ private[orca] class PiBackend private[pi] (
   private def writeSystemPrompt(
       config: AgentConfig,
       extraHint: Option[String]
-  )(using ResourceScope): os.Path =
+  )(using scope: ResourceScope, fs: FileSystem): os.Path =
     val file =
       fs.tempDir("orca-pi-system-prompt-") / "system-prompt.md"
     fs.writeNew(file, SystemPromptComposer.combine(config, extraHint))
@@ -129,34 +126,25 @@ private[orca] object PiBackend:
     * a backend, so no probe can call a dir the next prune would take resumable.
     */
   private[orca] def create(
-      fs: FileSystem,
       cli: CliRunner,
-      transcriptExists: (os.Path, String) -> Boolean,
-      workDir: os.Path,
-      now: Instant
-  ): PiBackend^{fs} =
-    PiSessionStore(fs).prune(workDir, now)
-    new PiBackend(fs, cli, transcriptExists, workDir)
+      transcriptExists: (os.Path, String) -> (FileSystem, Clock) ?-> Boolean,
+      workDir: os.Path
+  )(using clock: Clock, fs: FileSystem): PiBackend =
+    PiSessionStore.prune(workDir, clock.now())
+    new PiBackend(cli, transcriptExists, workDir)
 
   /** Whether `id`'s session dir under `workDir` holds a transcript pi resumes.
     * A read path: it never creates `.orca`, only spawning does.
     */
-  def transcriptProbe(
-      fs: FileSystem,
-      clock: () -> Instant
-  ): (os.Path, String) ->{fs} Boolean =
-    val store = PiSessionStore(fs)
+  val transcriptProbe: (os.Path, String) -> (FileSystem, Clock) ?-> Boolean =
     (workDir, id) =>
+      val now = summon[Clock].now()
       PiSessionStore
         .dirFor(workDir, id)
-        .exists(store.resumable(_, workDir, clock()))
+        .exists(PiSessionStore.resumable(_, workDir, now))
 
   /** A backend built only to be inspected (enforcement tables, arg wiring),
     * never spawned or probed: no prune, no disk effects.
     */
-  private[orca] def forInspection(
-      fs: FileSystem,
-      cli: CliRunner,
-      workDir: os.Path
-  ): PiBackend^{fs} =
-    new PiBackend(fs, cli, (_, _) => false, workDir)
+  private[orca] def forInspection(cli: CliRunner, workDir: os.Path): PiBackend =
+    new PiBackend(cli, (_, _) => false, workDir)

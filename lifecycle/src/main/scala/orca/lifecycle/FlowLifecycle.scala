@@ -1,8 +1,9 @@
 package orca.lifecycle
 
-import orca.effect.FileSystem
+import orca.effect.{FileSystem, Host, Processes}
 import orca.{
   BranchNamingStrategy,
+  FlowBody,
   FlowContext,
   FlowControl,
   InStage,
@@ -61,12 +62,12 @@ private[orca] object FlowLifecycle:
       control: FlowControl,
       flowSetup: FlowSetup,
       debug: Boolean
-  )(body: (FlowContext, FlowControl) ?=> Unit): Unit =
+  )(body: FlowBody)(using host: Host): Unit =
     // The whole flow body runs as a top-level stage: an otherwise unhandled
     // exception surfaces as a single Error event. `teardownFailure` runs only
     // here in the body phase, so a success-teardown error can never trigger
     // `discardUncommitted` or strand the user on the feature branch.
-    try surfaced(ctx.emit, debug)(body(using ctx, control))
+    try surfaced(ctx.emit, debug)(body(using ctx, control, host))
     catch
       case f: ReportedFailure =>
         // If the reset itself fails, attach it as suppressed (rather than
@@ -193,30 +194,17 @@ private[orca] object FlowLifecycle:
       // Where the run happens when it is an orca worktree (`WorktreeRun`): the
       // closing summary names it.
       worktree: Option[os.Path],
-      fs: FileSystem,
       // Whether a command word resolves on PATH in a directory, for checking
       // discovered stack commands (`PathProbe.resolves` in production).
-      onPath: (String, os.Path) => Boolean,
-      // The dirty-tree prompt's two terminal dependencies, injected so tests
-      // (and any headless caller) decide without one. Production probes real
-      // stdin and prompts on stderr; `ask` takes the dirty-file count, which
-      // is all the menu shows.
-      // Both streams of the exchange must be a terminal: the menu is printed
-      // on stderr, so `orca ... 2> run.log` from an interactive shell has a tty
-      // stdin but nowhere visible to ask.
-      tty: () => Boolean,
-      ask: Int => DirtyTreeChoice
-  ): FlowSetup =
+      onPath: (String, os.Path) -> Processes ?-> Boolean
+  )(using Host): FlowSetup =
     val preflight = SetupPreflight.run(
       args,
       git,
       workDir,
       resolution,
       store,
-      emit,
-      fs,
-      tty,
-      ask
+      emit
     )
     given InStage = RuntimeInStage.token()
     given WorkspaceWrite = RuntimeInStage.workspaceToken()
@@ -235,7 +223,7 @@ private[orca] object FlowLifecycle:
     // just-written untracked file straight back out of the tree, and before
     // binding, so a failed discovery leaves no branch or header behind.
     val stack =
-      resolveStackSettings(agent, workDir, resolution, emit, fs, onPath)
+      resolveStackSettings(agent, workDir, resolution, emit, onPath)
     val binding =
       session.bindBranch(preflight.startingHead, preflight.protectedBranches)
     emit(OrcaEvent.BranchBound(binding.featureBranch))
@@ -278,7 +266,11 @@ private[orca] object FlowLifecycle:
       * [[bindBranch]] finds it. Returns what failure teardown may then do with
       * untracked files (see [[StartingTree.untracked]]).
       */
-    def settle(preflight: Preflight)(using WorkspaceWrite): UntrackedFiles =
+    def settle(preflight: Preflight)(using
+        WorkspaceWrite,
+        FileSystem,
+        Processes
+    ): UntrackedFiles =
       val untracked = preflight.tree match
         case TreePlan.Stash => stashDirtyTree(preflight.dirtyCount)
         case TreePlan.Keep  => keepDirtyTree(preflight.dirtyCount)
@@ -292,7 +284,8 @@ private[orca] object FlowLifecycle:
       * `git status` to find nothing to stash.
       */
     private def stashDirtyTree(dirtyCount: Int)(using
-        WorkspaceWrite
+        WorkspaceWrite,
+        Processes
     ): UntrackedFiles =
       if dirtyCount > 0 then
         if args.target.keepChanges then
@@ -331,7 +324,7 @@ private[orca] object FlowLifecycle:
     def bindBranch(
         startingHead: Head,
         protectedBranches: Set[String]
-    )(using InStage, WorkspaceWrite): BranchBinding =
+    )(using InStage, WorkspaceWrite, Host): BranchBinding =
       store.loadDetailed() match
         case JsonFile.Read.Corrupt(reason) =>
           warnCorruptLog(reason)
@@ -370,7 +363,7 @@ private[orca] object FlowLifecycle:
     private def freshBinding(
         startingHead: Head,
         protectedBranches: Set[String]
-    )(using InStage, WorkspaceWrite): BranchBinding =
+    )(using InStage, WorkspaceWrite, Host): BranchBinding =
       // Read before the header and settings commits of this setup, so the
       // whole-run review's diff base sits behind everything this run commits.
       // `abortIfNoCommits` has already established a HEAD, and git's own
@@ -418,7 +411,7 @@ private[orca] object FlowLifecycle:
         startingHead: Head,
         protectedBranches: Set[String],
         headAtBinding: CommitHash
-    )(using InStage, WorkspaceWrite): FeatureBranch =
+    )(using InStage, WorkspaceWrite, Host): FeatureBranch =
       val branch =
         if args.target.skipBranch then
           reuseCurrentBranch(startingHead, protectedBranches)
@@ -462,7 +455,7 @@ private[orca] object FlowLifecycle:
     private def resumeBinding(
         log: ProgressLog,
         protectedBranches: Set[String]
-    ): BranchBinding =
+    )(using Processes): BranchBinding =
       val header = log.header
       val featureBranch =
         RecoveryCheck.validateHeader(
@@ -526,7 +519,7 @@ private[orca] object FlowLifecycle:
         branch: FeatureBranch,
         startingCommit: Option[CommitHash],
         recordedStages: Int
-    ): Unit =
+    )(using Processes): Unit =
       val from =
         startingCommit.fold("")(c => s" — this run started from ${c.short}")
       emit(OrcaEvent.Step(s"on branch '${branch.value}'$from"))
@@ -556,9 +549,8 @@ private[orca] object FlowLifecycle:
       workDir: os.Path,
       resolution: SettingsResolution,
       emit: OrcaEvent => Unit,
-      fs: FileSystem,
-      onPath: (String, os.Path) => Boolean
-  )(using InStage): StackOutcome =
+      onPath: (String, os.Path) -> Processes ?-> Boolean
+  )(using InStage, Host): StackOutcome =
     resolution match
       case SettingsResolution.Resolved(settings) =>
         StackOutcome.Configured(settings)
@@ -572,14 +564,13 @@ private[orca] object FlowLifecycle:
               workDir,
               emit,
               existingContent,
-              fs,
               onPath
             )
         val fileText = existingContent match
           case None          => SettingsFile.render(entries)
           case Some(content) =>
             content + "\n" + SettingsFile.renderAppend(entries)
-        OrcaDir(fs).settingsFile(workDir).replace(fileText)
+        OrcaDir.settingsFile(workDir).replace(fileText)
         emit(
           OrcaEvent.Step(
             "written to .orca/settings.properties — review and edit as needed."
@@ -641,18 +632,17 @@ private[orca] object FlowLifecycle:
     * resolves; an absent, blank, or stack-silent file needs discovery.
     */
   private[orca] def readSettings(
-      fs: FileSystem,
       workDir: os.Path,
       globalSettingsPath: os.Path,
       stackOverride: Option[StackSettings]
-  ): SettingsRead =
+  )(using fs: FileSystem): SettingsRead =
     val projectPath = OrcaDir.settingsPath(workDir)
     // A repo can commit `.orca/settings.properties` as a symlink pointing
     // outside the tree, which `os.read` follows. Refused here, before any tree
     // mutation, so the abort leaves the current branch untouched.
-    OrcaDir(fs).assertNoOrcaSymlinks(workDir, projectPath)
+    OrcaDir.assertNoOrcaSymlinks(workDir, projectPath)
     val projectContent: Option[String] =
-      if fs.exists(projectPath) then Some(readOrAbort(fs, projectPath))
+      if fs.exists(projectPath) then Some(readOrAbort(projectPath))
       else None
     val projectParsed =
       projectContent.map(c =>
@@ -661,7 +651,7 @@ private[orca] object FlowLifecycle:
     val globalAgents: AgentSettings =
       if fs.exists(globalSettingsPath) then
         parseOrAbort(
-          readOrAbort(fs, globalSettingsPath),
+          readOrAbort(globalSettingsPath),
           SettingsScope.UserGlobal,
           globalSettingsPath
         ).agents
@@ -680,7 +670,7 @@ private[orca] object FlowLifecycle:
               )
     SettingsRead(stack, projectAgents, globalAgents)
 
-  private def readOrAbort(fs: FileSystem, path: os.Path): String =
+  private def readOrAbort(path: os.Path)(using fs: FileSystem): String =
     try fs.read(path)
     catch
       case NonFatal(e) =>
@@ -711,7 +701,7 @@ private[orca] object FlowLifecycle:
       branchNaming: Option[BranchNamingStrategy],
       protectedBranches: Set[String],
       emit: OrcaEvent => Unit
-  )(using InStage, WorkspaceWrite): FeatureBranch =
+  )(using InStage, WorkspaceWrite, Host): FeatureBranch =
     val strategy = branchNaming.getOrElse(BranchNamingStrategy.shortenPrompt)
     val resolvedName = withActivity("Naming the branch", emit):
       strategy.resolve(userPrompt, agent)
@@ -747,7 +737,7 @@ private[orca] object FlowLifecycle:
       git: RuntimeGit,
       name: BranchName,
       protectedBranches: Set[String]
-  )(using WorkspaceWrite): FeatureBranch =
+  )(using WorkspaceWrite, Processes): FeatureBranch =
     val featureBranch = SetupPreflight.requestedBranch(name, protectedBranches)
     git.createBranch(featureBranch) match
       case Right(()) => featureBranch
@@ -764,7 +754,8 @@ private[orca] object FlowLifecycle:
     * progress log punches through the ignore, for resume correctness.
     */
   private def commitDiscoveredSettings(git: RuntimeGit, workDir: os.Path)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Processes
   ): Unit =
     if !git.isIgnored(OrcaDir.settingsSubPath) then
       git.commitOnly(
@@ -835,7 +826,7 @@ private[orca] object FlowLifecycle:
       candidate: FeatureBranch,
       fallback: FeatureBranch,
       emit: OrcaEvent => Unit
-  )(using WorkspaceWrite): FeatureBranch =
+  )(using WorkspaceWrite, Processes): FeatureBranch =
     def doubleCollisionAbort(name: String): Nothing =
       throw new OrcaFlowException(
         s"branch '$name' already exists — this deterministic name collided " +
@@ -898,7 +889,7 @@ private[orca] object FlowLifecycle:
       setup: FlowSetup,
       published: PublishedState,
       emit: OrcaEvent => Unit
-  ): Unit =
+  )(using FileSystem, Processes): Unit =
     // Teardown runs outside any user stage, so it mints its own
     // `WorkspaceWrite`. No LLM call happens here, so `InStage` isn't needed.
     given WorkspaceWrite = RuntimeInStage.workspaceToken()
@@ -961,7 +952,7 @@ private[orca] object FlowLifecycle:
       git: RuntimeGit,
       setup: FlowSetup,
       published: PublishedState
-  )(using WorkspaceWrite): Unit =
+  )(using WorkspaceWrite, Processes): Unit =
     // No starting commit (a resume whose recorded one is gone) means nothing
     // to measure against, so the branch is kept.
     val throwaway =
@@ -985,7 +976,8 @@ private[orca] object FlowLifecycle:
     * start commit.
     */
   private def returnToStart(git: RuntimeGit, startingHead: Head)(using
-      WorkspaceWrite
+      WorkspaceWrite,
+      Processes
   ): Unit =
     startingHead match
       // The branch existed when this run began; if it's gone mid-run that's
@@ -1007,7 +999,7 @@ private[orca] object FlowLifecycle:
       featureBranch: FeatureBranch,
       startingTree: StartingTree,
       emit: OrcaEvent => Unit
-  ): Unit =
+  )(using Processes): Unit =
     given WorkspaceWrite = RuntimeInStage.workspaceToken()
     git.head() match
       case Head.OnBranch(branch) if branch == featureBranch =>

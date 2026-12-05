@@ -1,5 +1,6 @@
 package orca
 
+import orca.testkit.Effects.given
 import orca.testkit.{ScriptedBackend, TestAgent, TextReplyingAgent}
 
 import orca.agents.{Agent, BackendTag}

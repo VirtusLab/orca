@@ -44,12 +44,12 @@ private[backend] object AskUserMcpServer:
   /** Mount the `ask_user` tool on a fresh [[McpHost]]. The handler blocks until
     * the host user types an answer, which is why [[ToolTimeout]] is an hour.
     */
-  def start(net: Network, bridge: AskUserBridge)(using Ox): McpHost =
+  def start(bridge: AskUserBridge)(using Ox, Network): McpHost =
     val askUserTool = mcp.tool[AskUserInput](
       AskUserMcpServer.ToolSlug,
       "Ask the host user a clarifying question and receive their typed answer."
     )(in => mcp.text(bridge.ask(in.question)))
-    McpHost.start(net, List(askUserTool), ToolTimeout)
+    McpHost.start(List(askUserTool), ToolTimeout)
 
   /** Short system-prompt hint telling the agent it has an `ask_user` tool for
     * clarifying questions. Worded conservatively — agents over-use tools

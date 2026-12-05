@@ -1,5 +1,6 @@
 package orca.plan
 
+import orca.effect.Host
 import orca.{FlowContext, InStage}
 import orca.agents.{Agent, Announce}
 import orca.json.{JsonData, given}
@@ -49,7 +50,7 @@ object Roadmap:
         critiqueInstructions: String = PlanPrompts.RoadmapCritique,
         reviseInstructions: String = PlanPrompts.RoadmapRevise,
         variant: Agent[?] => Agent[?] = a => a
-    )(using FlowContext, InStage): WithChat[Roadmap] =
+    )(using FlowContext, InStage, Host): WithChat[Roadmap] =
       Plan.critiqueThenRevise(
         planned,
         critiqueInstructions,

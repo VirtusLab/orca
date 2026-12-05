@@ -1,6 +1,7 @@
 package orca.backend.opencode
 
 import orca.OrcaFlowException
+import orca.effect.{Clock, Network, Processes, Random}
 import orca.events.OrcaListener
 import orca.subprocess.{CliRunner, PipedCliProcess}
 import orca.backend.EnvCookieSweep
@@ -15,7 +16,7 @@ import orca.concurrency.{
   rendezvousChannel,
   supervised
 }
-import orca.safe.prelude.{NonFatal, catching, orThrow, randomUuid}
+import orca.safe.prelude.{NonFatal, catching, orThrow}
 import ox.{Fork, Ox, ResourceScope}
 import ox.channels.{Sink, Source}
 
@@ -71,8 +72,12 @@ private[opencode] object OpencodeServer:
       workDir: os.Path,
       events: OrcaListener,
       launcher: OpencodeLauncher = OpencodeLauncher.default,
-      httpFor: (String, String) => ResourceScope ?=> OpencodeHttp
-  )(using Ox): OpencodeServer =
+      httpFor: (String, String) => (
+          ResourceScope,
+          Clock,
+          Network
+      ) ?=> OpencodeHttp
+  )(using Ox, Clock, Network, Processes, Random): OpencodeServer =
     val requests = rendezvousChannel[ReplyTo]
     val owner = new ServerOwner(cli, workDir, events, launcher, httpFor)
     forkDiscard:
@@ -93,13 +98,19 @@ private[opencode] object OpencodeServer:
       workDir: os.Path,
       events: OrcaListener,
       launcher: OpencodeLauncher,
-      httpFor: (String, String) => ResourceScope ?=> OpencodeHttp
+      httpFor: (String, String) => (
+          ResourceScope,
+          Clock,
+          Network
+      ) ?=> OpencodeHttp
   ):
 
     /** Nothing is spawned until the first request. A start that fails answers
       * that request only, so the next one starts afresh.
       */
-    def serve(requests: Source[ReplyTo]): Nothing =
+    def serve(
+        requests: Source[ReplyTo]
+    )(using Clock, Network, Processes, Random): Nothing =
       forever:
         val firstReplyTo = requests.receive()
         supervised(runServer(firstReplyTo, requests))
@@ -107,8 +118,8 @@ private[opencode] object OpencodeServer:
     private def runServer(
         firstReplyTo: ReplyTo,
         requests: Source[ReplyTo]
-    )(using Ox): Unit =
-      val password = randomUuid()
+    )(using Ox, Clock, Network, Processes, Random): Unit =
+      val password = summon[Random].uuid()
       spawn(password).catching[Throwable] match
         case Left(e)        => firstReplyTo.send(Left(e))
         case Right(process) =>
@@ -123,7 +134,7 @@ private[opencode] object OpencodeServer:
               forever(requests.receive().send(Right(client)))
           finally process.destroyForciblyTree()
 
-    private def spawn(password: String): PipedCliProcess =
+    private def spawn(password: String)(using Processes): PipedCliProcess =
       cli.spawnPiped(
         OpencodeArgs.serve(launcher),
         env = Map("OPENCODE_SERVER_PASSWORD" -> password),
@@ -134,7 +145,10 @@ private[opencode] object OpencodeServer:
       * output drained for the rest of the scope.
       */
     private def connect(process: PipedCliProcess, password: String)(using
-        Ox
+        Ox,
+        Clock,
+        Network,
+        Processes
     ): OpencodeHttp =
       process.closeStdin()
       val errTail = fork(stderrTail(process))
@@ -157,7 +171,9 @@ private[opencode] object OpencodeServer:
     /** Drains stderr so a chatty launcher can't fill the pipe, returning the
       * last lines for a start-failure message.
       */
-    private def stderrTail(process: PipedCliProcess): Vector[String] =
+    private def stderrTail(process: PipedCliProcess)(using
+        Processes
+    ): Vector[String] =
       try
         process.stderrLines.foldLeft(Vector.empty[String]): (tail, line) =>
           log.debug(s"opencode serve stderr: $line")
@@ -172,7 +188,7 @@ private[opencode] object OpencodeServer:
     private def failedToStart(
         process: PipedCliProcess,
         errTail: Fork[Vector[String]]
-    ): Nothing =
+    )(using Processes): Nothing =
       process.destroyForciblyTree()
       val tail = errTail.join().mkString("\n")
       throw OrcaFlowException(

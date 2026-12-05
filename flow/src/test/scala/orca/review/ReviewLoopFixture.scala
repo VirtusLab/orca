@@ -211,5 +211,5 @@ private[review] def selector(
       all: List[RosterEntry],
       taskTitle: Title,
       changedFiles: List[String]
-  )(using FlowContext, InStage) =
+  )(using FlowContext, InStage, orca.effect.Host) =
     history => narrow(all, history)

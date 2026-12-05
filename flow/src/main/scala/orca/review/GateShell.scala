@@ -13,21 +13,24 @@ private[orca] trait GateShell:
     * neither stream reaches the terminal. A nonzero exit is returned, not
     * thrown.
     */
-  def run(command: String, workDir: os.Path): CliResult
+  def run(command: String, workDir: os.Path)(using Processes): CliResult
 
   /** `body` over a file under `workDir`'s `.orca/cache/` holding `text`,
     * removed after.
     */
-  def withSpillFile[T](text: String, workDir: os.Path)(body: os.Path => T): T
+  def withSpillFile[T](text: String, workDir: os.Path)(body: os.Path => T)(using
+      FileSystem
+  ): T
 
-private[orca] final class OsGateShell(procs: Processes, fs: FileSystem)
-    extends GateShell:
-  def run(command: String, workDir: os.Path): CliResult =
+private[orca] object OsGateShell extends GateShell:
+  def run(command: String, workDir: os.Path)(using
+      procs: Processes
+  ): CliResult =
     procs.call(Seq("bash", "-c", "exec 2>&1\n" + command), workDir)
 
   def withSpillFile[T](text: String, workDir: os.Path)(
       body: os.Path => T
-  ): T =
-    val cacheDir = OrcaDir(fs).ensureCache(workDir)
+  )(using fs: FileSystem): T =
+    val cacheDir = OrcaDir.ensureCache(workDir)
     resourceScope:
       body(fs.tempFile(text, "lint-", ".txt", dir = Some(cacheDir)))

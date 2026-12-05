@@ -1,5 +1,6 @@
 package orca.backend.opencode
 
+import orca.testkit.Effects.given
 import orca.backend.SupervisedBackend
 import orca.agents.{
   BackendTag,
@@ -9,7 +10,6 @@ import orca.agents.{
   WireSessionId,
   ToolSet
 }
-import orca.effect.Network
 import orca.events.OrcaListener
 import orca.subprocess.OsProcCliRunner
 import orca.testkit.{Effects, TempDirs}
@@ -46,10 +46,9 @@ class OpencodeIntegrationTest extends munit.FunSuite:
   ): Unit =
     SupervisedBackend.using(
       OpencodeBackend(
-        OsProcCliRunner(Effects.procs),
+        OsProcCliRunner,
         workDir,
-        OrcaListener.noop,
-        Network.ambient
+        OrcaListener.noop
       )
     )(body)
 

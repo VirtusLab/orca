@@ -1,6 +1,7 @@
 package orca.backend.gemini
 
-import orca.effect.Network
+import orca.testkit.Effects.given
+import orca.effect.Processes
 import orca.testkit.{Effects, OpenTurn}
 import orca.backend.{SupervisedBackend, SystemPromptComposer}
 import orca.agents.{
@@ -33,8 +34,6 @@ class GeminiBackendTest extends munit.FunSuite:
       body: ox.Ox ?=> GeminiBackend => T
   ): T = SupervisedBackend.using(
     new GeminiBackend(
-      Network.ambient,
-      Effects.fs,
       runner,
       workDir = workDir
     )
@@ -154,7 +153,7 @@ class GeminiBackendTest extends munit.FunSuite:
 
   test("runAutonomous throws with the exit code when gemini exits non-zero"):
     val p = new FakePipedCliProcess(initiallyAlive = false):
-      override def tryExitCode: Option[Int] = Some(7)
+      override def tryExitCode(using Processes): Option[Int] = Some(7)
     p.closeStdout()
     p.closeStderr()
     withBackend(new SpawnStubCliRunner(List(p))): backend =>
@@ -171,7 +170,7 @@ class GeminiBackendTest extends munit.FunSuite:
 
   test("non-zero exit attaches buffered stderr to the exception message"):
     val p = new FakePipedCliProcess(initiallyAlive = false):
-      override def tryExitCode: Option[Int] = Some(7)
+      override def tryExitCode(using Processes): Option[Int] = Some(7)
     p.enqueueStderr("Error: resume failed: session not found")
     p.closeStdout()
     p.closeStderr()
@@ -340,7 +339,7 @@ class GeminiBackendTest extends munit.FunSuite:
     )
     val stub = new StubCliRunner(CliResult(0, listOutput, ""))
     SupervisedBackend.using(
-      new GeminiBackend(Network.ambient, Effects.fs, stub, os.pwd)
+      new GeminiBackend(stub, os.pwd)
     ): backend =>
       backend.sessions.rehydrate(clientForProbe, serverForProbe)
       assertEquals(
@@ -361,7 +360,7 @@ class GeminiBackendTest extends munit.FunSuite:
     val workDir = TempDirs.dir()
     val stub = new StubCliRunner(CliResult(0, serverForProbe.value, ""))
     SupervisedBackend.using(
-      new GeminiBackend(Network.ambient, Effects.fs, stub, workDir)
+      new GeminiBackend(stub, workDir)
     ): backend =>
       backend.sessions.rehydrate(clientForProbe, serverForProbe)
       val _ = backend.sessions.dispatchFor(clientForProbe)
@@ -375,7 +374,7 @@ class GeminiBackendTest extends munit.FunSuite:
     val stub =
       new StubCliRunner(CliResult(0, "client-uuid  2024-01-01T00:00:00", ""))
     SupervisedBackend.using(
-      new GeminiBackend(Network.ambient, Effects.fs, stub, os.pwd)
+      new GeminiBackend(stub, os.pwd)
     ): backend =>
       assertEquals(
         backend.sessions.dispatchFor(clientForProbe).asTurnDispatch,
@@ -388,7 +387,7 @@ class GeminiBackendTest extends munit.FunSuite:
     val stub =
       new StubCliRunner(CliResult(0, "sess-other  2024-01-01T00:00:00", ""))
     SupervisedBackend.using(
-      new GeminiBackend(Network.ambient, Effects.fs, stub, os.pwd)
+      new GeminiBackend(stub, os.pwd)
     ): backend =>
       backend.sessions.rehydrate(clientForProbe, serverForProbe)
       assertEquals(
@@ -401,7 +400,7 @@ class GeminiBackendTest extends munit.FunSuite:
   ):
     val stub = new StubCliRunner(CliResult(1, "sess-abc-123", ""))
     SupervisedBackend.using(
-      new GeminiBackend(Network.ambient, Effects.fs, stub, os.pwd)
+      new GeminiBackend(stub, os.pwd)
     ): backend =>
       backend.sessions.rehydrate(clientForProbe, serverForProbe)
       assertEquals(
@@ -418,9 +417,10 @@ class GeminiBackendTest extends munit.FunSuite:
           stdin: String,
           env: Map[String, String],
           cwd: os.Path
-      ): CliResult = throw new RuntimeException("binary not found")
+      )(using Processes): CliResult =
+        throw new RuntimeException("binary not found")
     SupervisedBackend.using(
-      new GeminiBackend(Network.ambient, Effects.fs, stub, os.pwd)
+      new GeminiBackend(stub, os.pwd)
     ): backend =>
       backend.sessions.rehydrate(clientForProbe, serverForProbe)
       assertEquals(

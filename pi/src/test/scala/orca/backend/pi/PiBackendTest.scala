@@ -1,5 +1,7 @@
 package orca.backend.pi
 
+import orca.effect.{Clock, FileSystem}
+import orca.testkit.Effects.given
 import orca.testkit.{Effects, OpenTurn}
 import orca.OrcaDir
 import orca.backend.SystemPromptComposer
@@ -24,8 +26,6 @@ class PiBackendTest extends munit.FunSuite:
   private def sid: SessionId[BackendTag.Pi.type] =
     SessionId[BackendTag.Pi.type]("00000000-0000-0000-0000-000000000000")
 
-  private val fs = Effects.fs
-
   /** Pi's session dirs live under `<workDir>/.orca/cache/pi-sessions/`, so
     * `workDir` defaults to a throwaway dir rather than the repo.
     */
@@ -34,9 +34,8 @@ class PiBackendTest extends munit.FunSuite:
       workDir: os.Path = TempDirs.dir()
   ): PiBackend =
     new PiBackend(
-      fs,
       runner,
-      PiBackend.transcriptProbe(fs, () => Instant.now()),
+      PiBackend.transcriptProbe,
       workDir
     )
 
@@ -332,12 +331,10 @@ class PiBackendTest extends munit.FunSuite:
     */
   private def backendAt(workDir: os.Path): PiBackend =
     PiBackend.create(
-      fs,
       new SpawnStubCliRunner(Nil),
-      PiBackend.transcriptProbe(fs, () => now),
-      workDir,
-      now
-    )
+      PiBackend.transcriptProbe,
+      workDir
+    )(using Clock.fixed(now), summon[FileSystem])
 
   test("a session dir untouched since before the cutoff is pruned"):
     val workDir = TempDirs.dir()
@@ -419,7 +416,7 @@ class PiBackendTest extends munit.FunSuite:
     val victim = target / "victim"
     os.makeDir.all(victim)
     os.mtime.set(victim, cutoff.minusMillis(1).toEpochMilli): Unit
-    val _ = Effects.orcaDir.ensureCache(workDir)
+    val _ = OrcaDir.ensureCache(workDir)
     os.symlink(OrcaDir.piSessionsPath(workDir), target)
 
     val _ = backendAt(workDir)

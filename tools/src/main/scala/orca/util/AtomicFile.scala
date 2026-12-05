@@ -1,7 +1,7 @@
 package orca.util
 
 import orca.effect.FileSystem
-import orca.safe.prelude.{*, given}
+import orca.safe.prelude.*
 
 /** Whole-file replacement that a kill cannot tear: the content goes to a temp
   * file, is flushed to disk, then renamed over the target. A reader sees the
@@ -14,15 +14,11 @@ private[orca] object AtomicFile:
     * symlink at `path` rather than writing through it. `path` is untouched and
     * the temp file gone when this throws.
     */
-  def replace(
-      fs: FileSystem,
-      path: os.Path,
-      stagingDir: os.Path,
-      bytes: IArray[Byte]
+  def replace(path: os.Path, stagingDir: os.Path, bytes: IArray[Byte])(using
+      fs: FileSystem
   ): Unit =
-    val tmp = stagingDir / s".${path.last}.${randomUuid()}.tmp"
+    val tmp = fs.writeTempDurably(stagingDir, s".${path.last}.", bytes)
     try
-      fs.writeNewDurably(tmp, bytes)
       try fs.moveAtomically(tmp, path)
       catch
         // Some filesystems (network mounts, some container overlay/bind mounts)

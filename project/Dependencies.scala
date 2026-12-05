@@ -2,7 +2,7 @@ import sbt.*
 
 object Dependencies {
   object V {
-    val scala = "3.10.0"
+    val scala = "3.10.1"
     val osLib = "0.11.8"
     val jsoniter = "2.38.17"
     // Tapir and sttp-apispec follow what V.chimp's chimp-server declares, so

@@ -1,5 +1,7 @@
 package orca.backend.opencode
 
+import orca.effect.{Network, Processes}
+import orca.testkit.Effects.given
 import orca.OrcaFlowException
 import orca.backend.StreamSource
 import orca.events.OrcaListener
@@ -37,8 +39,9 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
     p
 
   private val stubHttp: OpencodeHttp = new OpencodeHttp:
-    def postJson(path: String, body: String): String = "ok"
-    def events(): StreamSource = throw new UnsupportedOperationException
+    def postJson(path: String, body: String)(using Network): String = "ok"
+    def events()(using Network): StreamSource =
+      throw new UnsupportedOperationException
 
   test("the first call spawns serve and builds a client for its URL"):
     val runner = new SpawnStubCliRunner(List(listeningProcess))
@@ -246,9 +249,9 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
         stdin: String,
         env: Map[String, String],
         cwd: os.Path
-    ): CliResult = throw new UnsupportedOperationException
+    )(using Processes): CliResult = throw new UnsupportedOperationException
     def spawnPiped(
         args: Seq[String],
         env: Map[String, String],
         cwd: os.Path
-    ): PipedCliProcess = spawn(script)
+    )(using Processes): PipedCliProcess = spawn(script)

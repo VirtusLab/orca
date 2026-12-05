@@ -1,5 +1,6 @@
 package orca.subprocess
 
+import orca.testkit.Effects.given
 import java.util.concurrent.{Executors, TimeUnit}
 
 class FakePipedCliProcessTest extends munit.FunSuite:

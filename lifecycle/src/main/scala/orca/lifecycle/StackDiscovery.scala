@@ -1,7 +1,7 @@
 package orca.lifecycle
 
 import orca.{InStage, StackSettings}
-import orca.effect.FileSystem
+import orca.effect.{FileSystem, Host, Processes}
 import orca.agents.{Agent, Announce, PromptEvent}
 import orca.events.OrcaEvent
 import orca.json.{JsonData, given}
@@ -88,9 +88,8 @@ private[lifecycle] object StackDiscovery:
       workDir: os.Path,
       emit: OrcaEvent => Unit,
       existingContent: Option[String],
-      fs: FileSystem,
-      onPath: (String, os.Path) => Boolean
-  )(using InStage): (StackSettings, List[SettingsEntry]) =
+      onPath: (String, os.Path) -> Processes ?-> Boolean
+  )(using InStage, Host): (StackSettings, List[SettingsEntry]) =
     emit(OrcaEvent.Step(startMessage(existingContent)))
     val result = agent.cheap.withReadOnly
       .resultAs[StackDiscoveryReply]
@@ -100,7 +99,7 @@ private[lifecycle] object StackDiscovery:
     val (entries, settings) = toEntries(
       result,
       unresolvedReason(onPath, _, workDir),
-      evidenceExists(fs, _, workDir)
+      evidenceExists(_, workDir)
     )
     narrateEntries(entries, emit)
     warnDisabledGates(settings, emit)
@@ -174,10 +173,10 @@ private[lifecycle] object StackDiscovery:
     * like `./script.sh` resolves as it will at stage time.
     */
   private[lifecycle] def unresolvedReason(
-      onPath: (String, os.Path) => Boolean,
+      onPath: (String, os.Path) -> Processes ?-> Boolean,
       command: String,
       workDir: os.Path
-  ): Option[String] =
+  )(using Processes): Option[String] =
     // Naive whitespace tokenization: a quoted token containing spaces (e.g.
     // `FOO="a b" cargo check`) splits mid-quote and demotes. Safe direction — a
     // visible demoted line in the settings file, hand-fixable.
@@ -193,10 +192,8 @@ private[lifecycle] object StackDiscovery:
     * (`os.SubPath` refuses both), so an agent-proposed citation can only ever
     * probe inside `workDir`.
     */
-  private[lifecycle] def evidenceExists(
-      fs: FileSystem,
-      path: String,
-      workDir: os.Path
+  private[lifecycle] def evidenceExists(path: String, workDir: os.Path)(using
+      fs: FileSystem
   ): Boolean =
     subPath(path).exists(p => fs.exists(workDir / p))
 

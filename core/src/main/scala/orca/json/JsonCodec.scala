@@ -50,8 +50,7 @@ object JsonCodec:
   def readBytes[A](bytes: IArray[Byte])(using JsonValueCodec[A]): A =
     readFromArray[A](IArray.genericWrapArray(bytes).toArray)
   def writeBytes[A](a: A)(using JsonValueCodec[A]): IArray[Byte] =
-    // Nothing else holds the array, so the immutable view captures nothing.
-    caps.unsafe.unsafeAssumePure(IArray.unsafeFromArray(writeToArray(a)))
+    IArray.unsafeFromArray(writeToArray(a))
 
   /** `codec` as a [[JsonCodec]]. */
   private[json] def wrap[A](codec: JsonValueCodec[A]): JsonCodec[A] =

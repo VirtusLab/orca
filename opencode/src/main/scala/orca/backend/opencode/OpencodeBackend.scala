@@ -1,7 +1,7 @@
 package orca.backend.opencode
 
 import orca.json.JsonCodec
-import orca.effect.Network
+import orca.effect.{Clock, Host, Network, Processes, Random}
 import orca.backend.{
   AskUserChannel,
   LiveTurn,
@@ -58,16 +58,15 @@ private[orca] object OpencodeBackend:
       cli: CliRunner,
       workDir: os.Path,
       events: OrcaListener,
-      net: Network,
       launcher: OpencodeLauncher = OpencodeLauncher.default
-  )(using Ox): OpencodeBackend =
+  )(using Ox, Clock, Network, Processes, Random): OpencodeBackend =
     new OpencodeBackend(
       OpencodeServer(
         cli,
         workDir,
         events,
         launcher,
-        (url, password) => NetworkOpencodeHttp.start(net, url, password)
+        (url, password) => NetworkOpencodeHttp.start(url, password)
       ),
       workDir
     )
@@ -91,7 +90,9 @@ private[orca] class OpencodeBackend(
     * 200; `false` on any transport error. The [[orca.agents.SessionId.isSafe]]
     * guard must have passed before this is called — it is not re-checked here.
     */
-  private[opencode] def probeSession(id: String, http: OpencodeHttp): Boolean =
+  private[opencode] def probeSession(id: String, http: OpencodeHttp)(using
+      Network
+  ): Boolean =
     try http.getStatus(s"/session/$id") == 200
     catch case NonFatal(_) => false
 
@@ -139,7 +140,7 @@ private[orca] class OpencodeBackend(
   private def serverSessionFor(
       http: OpencodeHttp,
       dispatch: Dispatch[BackendTag.Opencode.type]
-  ): String =
+  )(using Network): String =
     dispatch match
       case Dispatch.Resume(serverId, _) => WireSessionId.value(serverId)
       case Dispatch.Fresh(_)            =>
@@ -157,7 +158,7 @@ private[orca] class OpencodeBackend(
     */
   override protected[orca] def open(
       turn: TurnRequest[BackendTag.Opencode.type]
-  )(using Ox): LiveTurn[BackendTag.Opencode.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Opencode.type] =
     import turn.*
     val http = server.http()
     val serverSession = serverSessionFor(http, dispatch)
@@ -173,7 +174,7 @@ private[orca] class OpencodeBackend(
         mode
       )
     catch
-      case e: Throwable =>
+      case e =>
         source.interrupt()
         throw e
 
@@ -189,7 +190,7 @@ private[orca] class OpencodeBackend(
       prompt: String,
       outputSchema: Option[String],
       mode: TurnMode
-  )(using Ox): LiveTurn[BackendTag.Opencode.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Opencode.type] =
     val live = OpencodeTurn(
       source,
       http,
@@ -209,7 +210,7 @@ private[orca] class OpencodeBackend(
     catch
       // The reader is already live on the SSE stream; cancel it so it doesn't
       // sit blocked until scope teardown if the turn never started.
-      case e: Throwable =>
+      case e =>
         live.cancel()
         throw e
     live

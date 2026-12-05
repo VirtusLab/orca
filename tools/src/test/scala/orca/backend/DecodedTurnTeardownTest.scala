@@ -1,5 +1,7 @@
 package orca.backend
 
+import orca.effect.Host
+import orca.testkit.Effects.given
 import orca.testkit.Effects
 
 import orca.AgentTurnFailed
@@ -31,7 +33,7 @@ class DecodedTurnTeardownTest extends munit.FunSuite:
     def line(
         state: Unit,
         line: String
-    ): Step[BackendTag.ClaudeCode.type, Unit] =
+    )(using Host): Step[BackendTag.ClaudeCode.type, Unit] =
       if line == "done" then
         Step.Settle(
           (),
@@ -62,7 +64,7 @@ class DecodedTurnTeardownTest extends munit.FunSuite:
       check: (LiveTurn[BackendTag.ClaudeCode.type], Long) => Unit
   ): Unit =
     supervised:
-      val process = OsProcCliRunner(Effects.procs).spawnPiped(
+      val process = OsProcCliRunner.spawnPiped(
         Seq("bash", "-c", script),
         env = Map.empty,
         cwd = os.pwd

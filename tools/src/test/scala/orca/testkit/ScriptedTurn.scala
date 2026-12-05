@@ -1,5 +1,6 @@
 package orca.testkit
 
+import orca.effect.Host
 import orca.OrcaInteractiveCancelled
 import orca.agents.BackendTag
 import orca.backend.{AgentResult, LiveTurn, TurnEvent}
@@ -28,5 +29,5 @@ class ScriptedTurn[B <: BackendTag](
       case Left(c: OrcaInteractiveCancelled) => Left(c)
       case Left(t)                           => throw t
   def canAskUser: Boolean = false
-  def cancel(): Unit =
+  def cancel()(using Host): Unit =
     val _ = cancelCount.incrementAndGet()
