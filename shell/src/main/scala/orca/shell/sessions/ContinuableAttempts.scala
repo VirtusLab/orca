@@ -1,6 +1,7 @@
 package orca.shell.sessions
 
 import orca.{AttemptId, OrcaDir}
+import orca.effect.FileSystem
 import orca.runlog.{RunEvent, RunEventReader}
 
 import java.time.Instant
@@ -31,6 +32,7 @@ private[shell] case class AttemptListing(
   * 0025).
   */
 private[shell] object ContinuableAttempts:
+  private given FileSystem = FileSystem.ambient
 
   /** Newest-first by `startedAt` across `own` and every directory in
     * `otherWorktrees` — a `--worktree` run keeps its event log in its own tree,

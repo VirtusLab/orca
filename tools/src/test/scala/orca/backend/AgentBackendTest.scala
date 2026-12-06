@@ -1,5 +1,6 @@
 package orca.backend
 
+import orca.testkit.Effects.given
 import orca.{OrcaFlowException, OrcaInteractiveCancelled}
 import orca.agents.{
   AgentConfig,
@@ -111,7 +112,8 @@ class AgentBackendTest extends munit.FunSuite:
       StructuredOutputMode.RawText
     def cheapModel(leading: Option[Model]): Option[Model] = None
     override protected[orca] def open(turn: TurnRequest[Codex])(using
-        Ox
+        Ox,
+        orca.effect.Host
     ): LiveTurn[Codex] = live
 
   /** Answers with whatever the turn settles on. */
@@ -119,5 +121,5 @@ class AgentBackendTest extends munit.FunSuite:
     def listeners: List[OrcaListener] = Nil
     def drive[B <: BackendTag](
         turn: ObservedTurn[B]
-    ): AgentResult[B] =
+    )(using orca.effect.Host): AgentResult[B] =
       turn.drain(_ => ())

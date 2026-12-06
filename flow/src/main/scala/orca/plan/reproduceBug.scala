@@ -1,5 +1,6 @@
 package orca.plan
 
+import orca.effect.Host
 import orca.{FlowContext, FlowControl, InStage, WorkspaceWrite, fail, session}
 import orca.agents.Agent
 
@@ -12,7 +13,8 @@ def reproduceBug(request: String, testPath: String, agent: Agent[?])(using
     FlowContext,
     FlowControl,
     InStage,
-    WorkspaceWrite
+    WorkspaceWrite,
+    Host
 ): Unit =
   val reproducer = agent.session("reproducer", seed = request)
   val _ = reproducer.run(s"${PlanPrompts.Reproduce}\n\nTest path: `$testPath`")
@@ -43,9 +45,9 @@ private def checkReproduction(
     request: String,
     testPath: String,
     agent: Agent[?]
-)(using ctx: FlowContext, ev: InStage): BugReportMatch =
+)(using ctx: FlowContext, ev: InStage, host: Host): BugReportMatch =
   val testHint = ctx.stackSettings.test match
-    case Nil => ""
+    case Nil      => ""
     case commands =>
       s"\nThe project's test command: ${commands.mkString(" && ")}"
   agent

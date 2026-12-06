@@ -1,5 +1,6 @@
 package orca.pr
 
+import orca.effect.{Clock, FileSystem, Host, Processes}
 import orca.{
   FlowContext,
   FlowControl,
@@ -18,7 +19,7 @@ import orca.review.OpenFindings
 import orca.tools.{GitHubAvailability, NoDefaultBase, PrHandle, PrReadiness}
 import orca.util.TextUtil
 
-import scala.util.control.NonFatal
+import orca.safe.prelude.NonFatal
 
 /** [[openPrFromBranch]] where a PR can be opened, one reported line where it
   * can't — for a flow that should finish its work either way. Returns the
@@ -50,7 +51,8 @@ def openPrIfGitHub(
 )(using
     ctx: FlowContext,
     control: FlowControl,
-    outside: OutsideStage
+    outside: OutsideStage,
+    host: Host
 ): Option[PrHandle] =
   control.assertAtFlowBody("openPrIfGitHub(...)")
   reportOpenFindings(openFindings)
@@ -86,7 +88,7 @@ private def pushThenCreate(
     context: Option[String],
     instructions: String,
     readiness: Option[PrReadiness]
-)(using FlowContext, FlowControl): Either[String, PrHandle] =
+)(using FlowContext, FlowControl, Host): Either[String, PrHandle] =
   for
     push <- gatedStage(PushStage)(preFlight(base))(_ => pushBestEffort())
     _ <- push.value.outcome.left.map(refusalLine(_, push))
@@ -104,7 +106,10 @@ private def pushThenCreate(
   */
 private def preFlight(base: => Either[NoDefaultBase, String])(using
     ctx: FlowContext,
-    control: FlowControl
+    control: FlowControl,
+    clock: Clock,
+    fs: FileSystem,
+    procs: Processes
 ): Either[String, Unit] =
   val checked = for
     destination <- probe
@@ -122,11 +127,13 @@ private def preFlight(base: => Either[NoDefaultBase, String])(using
 
 /** Where the PR will land, or why no PR can be opened. */
 private def probe(using
-    FlowContext
+    FlowContext,
+    Clock,
+    Processes
 ): Either[String, GitHubAvailability.Available] =
   gh.availability() match
     case available: GitHubAvailability.Available => Right(available)
-    case GitHubAvailability.Unavailable(why) =>
+    case GitHubAvailability.Unavailable(why)     =>
       Left(
         s"${why.explanation}, no PR opened — push the branch and open the " +
           "PR yourself"
@@ -140,7 +147,11 @@ private def baseStopReason(e: NoDefaultBase): String =
   * stage machinery around it — the progress commit, the owner-thread assert —
   * still fails the run.
   */
-private def pushBestEffort()(using FlowContext, WorkspaceWrite): PushResult =
+private def pushBestEffort()(using
+    FlowContext,
+    WorkspaceWrite,
+    Processes
+): PushResult =
   bestEffort(
     "could not push the branch",
     "push it yourself and open the PR from there"
@@ -157,7 +168,10 @@ private def createBestEffort(
 )(using
     FlowContext,
     FlowControl,
-    WorkspaceWrite
+    WorkspaceWrite,
+    Clock,
+    FileSystem,
+    Processes
 ): CreateResult =
   bestEffort(
     "could not open a PR",
@@ -191,7 +205,9 @@ private def bestEffort[E <: OrcaFlowException, T](what: String, next: String)(
   */
 private def runChangedCode(using
     ctx: FlowContext,
-    control: FlowControl
+    control: FlowControl,
+    fs: FileSystem,
+    procs: Processes
 ): Boolean =
   control.progressStore
     .load()

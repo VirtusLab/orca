@@ -5,7 +5,8 @@ import orca.tools.PrReadiness
 import orca.{OrcaDir, RunKey, WorkspaceWrite}
 import orca.gitref.CommitHash
 import orca.progress.{BranchMode, FlowSource, ProgressHeader, ProgressStore}
-import orca.testkit.{TempDirs, branchName}
+import orca.testkit.{Effects, TempDirs, branchName}
+import orca.testkit.Effects.given
 
 class ResumeDetectorTest extends munit.FunSuite:
 

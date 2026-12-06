@@ -4,7 +4,8 @@ import orca.AgentTurnFailed
 import orca.backend.{Interaction, AgentBackend}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.json.JsonData
-import ox.resilience.{ResultPolicy, RetryConfig, retry}
+import orca.concurrency
+import orca.effect.Host
 
 /** Structured-output gateway — obtained via `agent.resultAs[O]`. Splits the
   * autonomous-vs-interactive choice into two sibling objects so the call site
@@ -61,7 +62,7 @@ final class AgentCall[B <: BackendTag, O] private[orca] (
       session: SessionId[B],
       sessionKey: Option[SessionKey],
       promptEvent: PromptEvent
-  ): O =
+  )(using Host): O =
     // `resultAs[O]` refuses construction on a closed agent, but a gateway
     // built before the flow ended and stored across the close boundary would
     // still reach the backend — this per-call check closes that gap.
@@ -95,7 +96,7 @@ final class AgentCall[B <: BackendTag, O] private[orca] (
       session: SessionId[B],
       sessionKey: Option[SessionKey],
       promptEvent: PromptEvent
-  )(using ai: AgentInput[I]): O =
+  )(using ai: AgentInput[I], host: Host): O =
     val serialized = ai.serialize(input)
     val initialPrompt = prompts.autonomous(
       serialized,
@@ -180,14 +181,12 @@ final class AgentCall[B <: BackendTag, O] private[orca] (
           )
           throw e
 
-    val retryConfig = RetryConfig(
+    val retryConfig = concurrency.retryConfig(
       config.retrySchedule,
-      ResultPolicy.retryWhen[Throwable, O](e =>
-        !e.isInstanceOf[AgentTurnFailed]
-      )
+      concurrency.retryWhen[Throwable, O](e => !e.isInstanceOf[AgentTurnFailed])
     )
 
-    try retry(retryConfig)(tryOnce())
+    try host.clock.retry(retryConfig)(tryOnce())
     catch
       // Attribute the failure: name the agent and this turn's input size, so
       // "Prompt is too long" becomes actionable. The session's accumulated
@@ -209,7 +208,7 @@ final class AgentCall[B <: BackendTag, O] private[orca] (
       input: I,
       session: SessionId[B],
       sessionKey: Option[SessionKey]
-  )(using ai: AgentInput[I]): O =
+  )(using ai: AgentInput[I], host: Host): O =
     val serialized = ai.serialize(input)
     val prompt = prompts.interactive(serialized, outputSchema, config)
     val accounting = turnAccounting(session, sessionKey)
@@ -261,7 +260,7 @@ final class AutonomousAgentCall[B <: BackendTag, O] private[agents] (
   def run[I: AgentInput](
       input: I,
       promptEvent: PromptEvent = PromptEvent.Emit
-  )(using orca.InStage): O =
+  )(using orca.InStage, Host): O =
     runWithSession(
       input,
       SessionId.fresh[B],
@@ -281,7 +280,7 @@ final class AutonomousAgentCall[B <: BackendTag, O] private[agents] (
       session: SessionId[B],
       sessionKey: Option[SessionKey],
       promptEvent: PromptEvent
-  )(using orca.InStage): O =
+  )(using orca.InStage, Host): O =
     call.runAutonomous(input, session, sessionKey, promptEvent)
 
 /** Interactive structured calls — open a conversation the user can drive
@@ -296,7 +295,7 @@ final class InteractiveAgentCall[B <: BackendTag, O] private[agents] (
     call: AgentCall[B, O]
 ):
   /** One interactive structured turn on a fresh conversation. */
-  def run[I: AgentInput](input: I)(using orca.InStage): O =
+  def run[I: AgentInput](input: I)(using orca.InStage, Host): O =
     runWithSession(input, SessionId.fresh[B], sessionKey = None)
 
   /** The session-threading door behind [[run]] and [[Chat]]. `sessionKey` is
@@ -307,7 +306,7 @@ final class InteractiveAgentCall[B <: BackendTag, O] private[agents] (
       input: I,
       session: SessionId[B],
       sessionKey: Option[SessionKey]
-  )(using orca.InStage): O =
+  )(using orca.InStage, Host): O =
     call.runInteractive(input, session, sessionKey)
 
 private case class FailedParse(response: String, parserError: String)

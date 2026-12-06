@@ -1,5 +1,7 @@
 package orca.backend.opencode
 
+import orca.effect.{Network, Processes}
+import orca.testkit.Effects.given
 import orca.OrcaFlowException
 import orca.backend.StreamSource
 import orca.events.OrcaListener
@@ -12,9 +14,10 @@ import orca.subprocess.{
 }
 import orca.backend.SweepFixtures
 import orca.testkit.TempDirs
-import ox.{fork, supervised, timeout}
+import ox.{fork, releaseAfterScope, supervised, timeout}
 import ox.channels.ChannelClosedException
 
+import java.util.concurrent.atomic.AtomicBoolean
 import scala.concurrent.duration.*
 
 class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
@@ -36,8 +39,9 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
     p
 
   private val stubHttp: OpencodeHttp = new OpencodeHttp:
-    def postJson(path: String, body: String): String = "ok"
-    def events(): StreamSource = throw new UnsupportedOperationException
+    def postJson(path: String, body: String)(using Network): String = "ok"
+    def events()(using Network): StreamSource =
+      throw new UnsupportedOperationException
 
   test("the first call spawns serve and builds a client for its URL"):
     val runner = new SpawnStubCliRunner(List(listeningProcess))
@@ -152,23 +156,25 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
       assertEquals(server.http(), stubHttp)
     assertEquals(runner.spawnCalls.size, 2)
 
-  test("scope end destroys the process and closes the client"):
+  test("scope end destroys the process and releases the client"):
     // Stdout/stderr stay open after the bind line, so the drains are blocked
     // until the process is destroyed.
     val proc = new FakePipedCliProcess()
     proc.enqueueStdout("opencode server listening on http://127.0.0.1:4096")
-    val client = new TrackingHttp
+    val released = new AtomicBoolean(false)
     supervised:
       val server = OpencodeServer(
         new SpawnStubCliRunner(List(proc)),
         TempDirs.dir(),
         OrcaListener.noop,
-        httpFor = (_, _) => client
+        httpFor = (_, _) =>
+          releaseAfterScope(released.set(true))
+          stubHttp
       )
       val _ = server.http()
       assert(proc.isAlive)
     assert(!proc.isAlive, "scope end must destroy the serve process")
-    assert(client.closed, "scope end must close the http client")
+    assert(released.get, "scope end must release the http client")
 
   test("nothing is spawned when the server is never used"):
     val runner = new SpawnStubCliRunner(Nil)
@@ -236,12 +242,6 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
           val _ = awaitPid(pidFile)
     finally killPid(pidFile)
 
-  private class TrackingHttp extends OpencodeHttp:
-    @volatile var closed: Boolean = false
-    def postJson(path: String, body: String): String = "ok"
-    def events(): StreamSource = throw new UnsupportedOperationException
-    override def close(): Unit = closed = true
-
   /** Runs `script` in place of `opencode serve`. */
   private class ScriptRunner(script: String) extends CliRunner:
     def run(
@@ -249,9 +249,9 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
         stdin: String,
         env: Map[String, String],
         cwd: os.Path
-    ): CliResult = throw new UnsupportedOperationException
+    )(using Processes): CliResult = throw new UnsupportedOperationException
     def spawnPiped(
         args: Seq[String],
         env: Map[String, String],
         cwd: os.Path
-    ): PipedCliProcess = spawn(script)
+    )(using Processes): PipedCliProcess = spawn(script)

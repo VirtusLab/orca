@@ -16,6 +16,7 @@ import orca.agents.{
 import orca.backend.{AgentResult, TurnRequest}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.testkit.GitRepo
+import orca.testkit.Effects.given
 import _root_.orca.runner.terminal.TerminalInteraction
 import ox.supervised
 

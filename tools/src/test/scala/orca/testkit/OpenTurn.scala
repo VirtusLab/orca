@@ -1,5 +1,6 @@
 package orca.testkit
 
+import Effects.given
 import orca.agents.{AgentConfig, BackendTag, SessionId}
 import orca.backend.{AgentBackend, LiveTurn, TurnMode, TurnRequest}
 import orca.events.OrcaListener

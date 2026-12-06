@@ -1,10 +1,10 @@
 package orca
 
+import orca.effect.Host
 import orca.agents.Agent
 import orca.tools.IssueHandle
 
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
+import orca.safe.prelude.{UTF_8, sha256}
 
 /** Strategy that produces a git-ref-safe feature-branch name. Resolved once per
   * flow run, inside a stage (the `InStage` token gates the call).
@@ -14,7 +14,7 @@ trait BranchNamingStrategy:
     * `agent` is the leading model (used only by the prompt-shortening
     * strategy).
     */
-  def resolve(userPrompt: String, agent: Agent[?])(using InStage): String
+  def resolve(userPrompt: String, agent: Agent[?])(using InStage, Host): String
 
 object BranchNamingStrategy:
 
@@ -65,16 +65,22 @@ object BranchNamingStrategy:
     // Slug the prefix once at construction, not on every `resolve` call.
     val prefixSlug = slug(prefix)
     new BranchNamingStrategy:
-      def resolve(userPrompt: String, agent: Agent[?])(using InStage): String =
+      def resolve(userPrompt: String, agent: Agent[?])(using
+          InStage,
+          Host
+      ): String =
         s"$prefixSlug/issue-${handle.number}"
 
   /** Deterministic strategy: slugs `text` to produce the branch name. `resolve`
     * ignores `userPrompt` and `agent`; `text` is evaluated once per `resolve`
     * call (by-name for callers that want late binding).
     */
-  def fromText(text: => String): BranchNamingStrategy =
+  def fromText(text: => String): BranchNamingStrategy^{text} =
     new BranchNamingStrategy:
-      def resolve(userPrompt: String, agent: Agent[?])(using InStage): String =
+      def resolve(userPrompt: String, agent: Agent[?])(using
+          InStage,
+          Host
+      ): String =
         slug(text)
 
   /** Prompt-shortening strategy: asks `agent.cheap` for a 3–6 word lowercase
@@ -86,7 +92,10 @@ object BranchNamingStrategy:
     */
   val shortenPrompt: BranchNamingStrategy =
     new BranchNamingStrategy:
-      def resolve(userPrompt: String, agent: Agent[?])(using InStage): String =
+      def resolve(userPrompt: String, agent: Agent[?])(using
+          InStage,
+          Host
+      ): String =
         // `slug` is total (never empty), so the cheap-model reply OR the
         // userPrompt fallback both produce a valid ref.
         slug(
@@ -123,8 +132,6 @@ object BranchNamingStrategy:
     * blank) so the name is stable across calls with the same input.
     */
   private def fallback(text: String): String =
-    val bytes = MessageDigest
-      .getInstance("SHA-256")
-      .digest(text.getBytes(StandardCharsets.UTF_8))
+    val bytes = sha256(text.getBytes(UTF_8))
     val hex = bytes.map("%02x".format(_)).mkString.take(8)
     s"flow-$hex"

@@ -5,8 +5,8 @@ package orca.review
 // shared `InStage`, and an exclusive `FlowControl`/`WorkspaceWrite` capture is
 // a compile error (ADR 0018 §6, pinned by `orca.CcNegativeCompileTest`). That
 // is why `fc`/`ws` are method parameters rather than fields throughout this
-// file. Tapir `derives`/macro types don't type-check under CC — keep them in a
-// sibling non-CC file (see FixRequest.scala).
+// file.
+import orca.effect.{Host, Processes, Random}
 import language.experimental.captureChecking
 import language.experimental.separationChecking
 
@@ -341,7 +341,8 @@ def reviewAndFixLoop(
     ctx: FlowContext,
     ev: InStage,
     fc: FlowControl,
-    ws: WorkspaceWrite
+    ws: WorkspaceWrite,
+    host: Host
 ): OpenFindings =
   val seededOpen = IdentifiedFinding.withSeedIds(priorOpenFindings)
   // Resolved at loop entry, so the loop carries a plain commit hash rather
@@ -409,7 +410,8 @@ def reviewThenFix(
     ctx: FlowContext,
     ev: InStage,
     fc: FlowControl,
-    ws: WorkspaceWrite
+    ws: WorkspaceWrite,
+    host: Host
 ): OpenFindings =
   new ReviewFixLoop(
     ReviewLoopConfig(
@@ -523,7 +525,7 @@ private[review] class ReviewFixLoop(
       active: List[RosterEntry],
       currentState: ReviewLoopState,
       open: List[OpenFinding]
-  ): RoundOutcome =
+  )(using Host): RoundOutcome =
     // A resumed reviewer that isn't handed the change set falls back to its own
     // `git diff HEAD`, which is empty as soon as the fixer commits — and an
     // empty diff reads as "nothing changed", so it reports clean without seeing
@@ -572,17 +574,12 @@ private[review] class ReviewFixLoop(
             )
           )
 
-    // The explicit type application is CC-forced: it widens both lists' element
-    // type to `() => AgentOutcome` so their capture sets unify into the single
-    // `C^` CheckedPar.mapParUnordered binds below. Deleting it breaks the CC
-    // compile.
-    //
     // Lint goes first because `mapParUnordered` draws in order: at the cap the
     // gate would otherwise wait for a reviewer to finish, and a round where the
     // two must make progress together would stall. `collectRound` keys
     // reviewers by id and picks lint out by type, so the order reaches nothing
     // downstream.
-    val tasks = lintTaskOpt.toList.++[() => AgentOutcome](reviewerTasks)
+    val tasks = lintTaskOpt.toList ++ reviewerTasks
     if tasks.isEmpty then RoundOutcome(Nil, currentState)
     else
       val outcomes: List[AgentOutcome] =
@@ -643,7 +640,10 @@ private[review] class ReviewFixLoop(
     * fan-out becomes a compile error rather than a race with the reviewers
     * reading the tree.
     */
-  private def formatWorkspace()(using ws: WorkspaceWrite): Unit =
+  private def formatWorkspace()(using
+      ws: WorkspaceWrite,
+      procs: Processes
+  ): Unit =
     ws.check("reviewFixLoop.formatWorkspace")
     formatCommands.foreach: cmd =>
       val exitCode = runShell(cmd).exitCode
@@ -656,7 +656,7 @@ private[review] class ReviewFixLoop(
     * under the same `reviewer` cost role as the reviewers; the tagged copy
     * stays local to this loop.
     */
-  private def lintSummariser(gate: Lint): Lint.Summariser =
+  private def lintSummariser(gate: Lint)(using Random): Lint.Summariser =
     Lint.summariser(
       gate.agent.withName(lintName).withRole(ReviewerPrompts.Role)
     )
@@ -664,7 +664,9 @@ private[review] class ReviewFixLoop(
   /** Run the checks in order, emitting one Step per check as it finishes. Each
     * check's findings are keyed as one agent's, the first at `firstAgentIndex`.
     */
-  private def runChecks(firstAgentIndex: Int): List[SourceFindings] =
+  private def runChecks(firstAgentIndex: Int)(using
+      Host
+  ): List[SourceFindings] =
     if checks.nonEmpty then
       ctx.emit(
         OrcaEvent.Step(s"Running checks: ${checks.map(_.name).mkString(", ")}")
@@ -688,7 +690,7 @@ private[review] class ReviewFixLoop(
       state: ReviewLoopState,
       selectRound: List[ReviewBatch] -> List[RosterEntry],
       open: List[OpenFinding]
-  )(using WorkspaceWrite): RoundOutcome =
+  )(using WorkspaceWrite, Host): RoundOutcome =
     // Format before reviewing so the implementation's and each fix's edits are
     // cleaned up before reviewers and the lint see them, and the committed tree
     // stays formatted.
@@ -730,7 +732,8 @@ private[review] class ReviewFixLoop(
   // and its learned wire id persisted.
   private def fix(findings: List[IdentifiedFinding])(using
       fc: FlowControl,
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      host: Host
   ): FixOutcome =
     val request = FixRequest(fixInstructions, findings.map(_.keyed))
     ReviewLogging.fix(request)
@@ -749,7 +752,8 @@ private[review] class ReviewFixLoop(
   private def fixTurn(findings: List[IdentifiedFinding], next: AfterFixTurn)(
       using
       fc: FlowControl,
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      host: Host
   ): ReconciledFixOutcome =
     val outcome = FixOutcome.reconcile(findings, fix(findings))
     announceFixTurn(outcome, next)
@@ -763,7 +767,9 @@ private[review] class ReviewFixLoop(
     * the caller's stage, and return the pure per-round narrowing [[evaluate]]
     * applies.
     */
-  private def prepareSelection(): List[ReviewBatch] -> List[RosterEntry] =
+  private def prepareSelection()(using
+      Host
+  ): List[ReviewBatch] -> List[RosterEntry] =
     reviewerSelection.prepare(roster, task.title, diffSource.sample().paths)
 
   /** Run [[evaluate]] and [[fixTurn]] rounds as `shape` says and return what is
@@ -785,7 +791,7 @@ private[review] class ReviewFixLoop(
   def drive(
       shape: LoopShape,
       priorOpen: List[OpenFinding]
-  )(using fc: FlowControl, ws: WorkspaceWrite): OpenFindings =
+  )(using fc: FlowControl, ws: WorkspaceWrite, host: Host): OpenFindings =
     // A progress marker, not a committing stage: the enclosing implement-task
     // stage already names the work and owns the commit (ADR 0018 §2.2).
     orca.display("Review & fix")
@@ -862,7 +868,7 @@ private[review] class ReviewFixLoop(
       outcome: ReconciledFixOutcome,
       state: ReviewLoopState,
       round: Int
-  )(using fc: FlowControl, ws: WorkspaceWrite): OpenFindings =
+  )(using fc: FlowControl, ws: WorkspaceWrite, host: Host): OpenFindings =
     val fixTurnOpen = outcome.stillOpen(OpenReason.Unaccounted)
     // The re-check numbers its findings as the round after this one.
     val stillFailing =
@@ -891,7 +897,7 @@ private[review] class ReviewFixLoop(
       lintChat: Option[Lint.Summariser],
       open: List[OpenFinding],
       round: Int
-  )(using fc: FlowControl, ws: WorkspaceWrite): List[OpenFinding] =
+  )(using fc: FlowControl, ws: WorkspaceWrite, host: Host): List[OpenFinding] =
     // Both runs share `round`: the first run's ids reach only its fix turn,
     // never the record. One `identify` over every source, as in a round, so
     // findings of one defect from two sources share an id.
@@ -929,10 +935,10 @@ private[review] class ReviewFixLoop(
     * theirs. `lintChat` is a lint conversation safe to resume, if any; the
     * result carries the one this run hands back.
     */
-  private def recheck(lintChat: Option[Lint.Summariser]): Recheck =
+  private def recheck(lintChat: Option[Lint.Summariser])(using Host): Recheck =
     val checked = runChecks(firstAgentIndex = lintGate.size)
     lintGate match
-      case None => Recheck(checked, lintChat = None)
+      case None       => Recheck(checked, lintChat = None)
       case Some(gate) =>
         val report = lint(
           gate.commands,

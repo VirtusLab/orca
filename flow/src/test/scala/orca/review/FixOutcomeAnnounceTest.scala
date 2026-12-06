@@ -1,5 +1,6 @@
 package orca.review
 
+import orca.testkit.Effects.given
 import orca.testkit.ScriptedBackend
 import orca.agents.{AgentConfig, BackendTag, AgentCall, DefaultPrompts}
 import orca.backend.{AgentResult, Interaction, ObservedTurn, TurnRequest}
@@ -31,7 +32,7 @@ class FixOutcomeAnnounceTest extends munit.FunSuite:
     val listeners: List[OrcaListener] = Nil
     def drive[B <: BackendTag](
         turn: ObservedTurn[B]
-    ): AgentResult[B] =
+    )(using orca.effect.Host): AgentResult[B] =
       throw new UnsupportedOperationException("test stub")
 
   test(

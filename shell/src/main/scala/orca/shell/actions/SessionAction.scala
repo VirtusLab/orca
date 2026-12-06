@@ -7,6 +7,7 @@ import orca.shell.ui.ShellOutput
 import orca.subprocess.QuietProc
 import orca.backend.gemini.GeminiSessionList
 import orca.backend.pi.PiSessionStore
+import orca.effect.FileSystem
 
 import java.time.Instant
 import scala.util.Try
@@ -19,6 +20,7 @@ import scala.util.control.NonFatal
   * produces `selection` lives in `ShellMenu.continueSession`.
   */
 private[shell] object SessionAction:
+  private given FileSystem = FileSystem.ambient
 
   /** The resolved session's identity, printed immediately before [[resume]]
     * execs its harness child (security fold-in, ADR 0021 §10), by both the
@@ -110,7 +112,7 @@ private[shell] object SessionAction:
       selection: SessionSelection
   ): Either[String, Int] =
     validatedWorkDir(selection.attempt.workDir) match
-      case Left(reason) => Left(s"can't resume — $reason")
+      case Left(reason)   => Left(s"can't resume — $reason")
       case Right(workDir) =>
         def geminiIndex(uuid: String): Option[Int] =
           try
@@ -123,7 +125,7 @@ private[shell] object SessionAction:
           piSessionDir = piSessionDir(_, workDir)
         ) match
           case Left(reason) => Left(s"can't resume — $reason")
-          case Right(argv) =>
+          case Right(argv)  =>
             try
               val exitCode = ChildTerminal.withChild(terminal):
                 os.proc(argv)

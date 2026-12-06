@@ -1,6 +1,8 @@
 package orca.backend.codex
 
-import orca.testkit.OpenTurn
+import orca.testkit.Effects.given
+import orca.effect.Processes
+import orca.testkit.{Effects, OpenTurn}
 import orca.backend.{SupervisedBackend, SystemPromptComposer}
 import orca.agents.{
   TurnDispatch,
@@ -25,7 +27,13 @@ class CodexBackendTest extends munit.FunSuite:
       workDir: os.Path = os.pwd
   )(
       body: ox.Ox ?=> CodexBackend => T
-  ): T = SupervisedBackend.using(new CodexBackend(runner, workDir = workDir))(
+  ): T = SupervisedBackend.using(
+    new CodexBackend(
+      runner,
+      sessionProbe = _ => false,
+      workDir = workDir
+    )
+  )(
     body
   )
 
@@ -111,7 +119,7 @@ class CodexBackendTest extends munit.FunSuite:
 
   test("runAutonomous throws with the exit code when codex exits non-zero"):
     val p = new FakePipedCliProcess(initiallyAlive = false):
-      override def tryExitCode: Option[Int] = Some(7)
+      override def tryExitCode(using Processes): Option[Int] = Some(7)
     p.closeStdout()
     p.closeStderr()
     withBackend(new SpawnStubCliRunner(List(p))): backend =>
@@ -128,7 +136,7 @@ class CodexBackendTest extends munit.FunSuite:
 
   test("non-zero exit attaches buffered stderr to the exception message"):
     val p = new FakePipedCliProcess(initiallyAlive = false):
-      override def tryExitCode: Option[Int] = Some(7)
+      override def tryExitCode(using Processes): Option[Int] = Some(7)
     p.enqueueStderr("Error: thread/resume failed: not found")
     p.closeStdout()
     p.closeStderr()
@@ -146,7 +154,7 @@ class CodexBackendTest extends munit.FunSuite:
 
   test("`Reading additional input from stdin` stderr noise is filtered"):
     val p = new FakePipedCliProcess(initiallyAlive = false):
-      override def tryExitCode: Option[Int] = Some(7)
+      override def tryExitCode(using Processes): Option[Int] = Some(7)
     p.enqueueStderr("Reading additional input from stdin")
     p.closeStdout()
     p.closeStderr()
@@ -472,7 +480,11 @@ class CodexBackendTest extends munit.FunSuite:
     val tmpSessions = TempDirs.dir()
     os.write(tmpSessions / s"rollout-2024-01-01-$serverId.jsonl", "")
     SupervisedBackend.using(
-      new CodexBackend(new SpawnStubCliRunner(Nil), tmpSessions)
+      new CodexBackend(
+        new SpawnStubCliRunner(Nil),
+        CodexBackend.rolloutProbe(tmpSessions),
+        workDir = os.pwd
+      )
     ): backend =>
       backend.sessions.rehydrate(
         clientSid,
@@ -492,7 +504,11 @@ class CodexBackendTest extends munit.FunSuite:
       ""
     )
     SupervisedBackend.using(
-      new CodexBackend(new SpawnStubCliRunner(Nil), tmpSessions)
+      new CodexBackend(
+        new SpawnStubCliRunner(Nil),
+        CodexBackend.rolloutProbe(tmpSessions),
+        workDir = os.pwd
+      )
     ): backend =>
       assertEquals(
         backend.sessions.dispatchFor(clientSid).asTurnDispatch,
@@ -502,7 +518,11 @@ class CodexBackendTest extends munit.FunSuite:
   test("a rehydrated id opens fresh when no matching file exists"):
     val tmpSessions = TempDirs.dir()
     SupervisedBackend.using(
-      new CodexBackend(new SpawnStubCliRunner(Nil), tmpSessions)
+      new CodexBackend(
+        new SpawnStubCliRunner(Nil),
+        CodexBackend.rolloutProbe(tmpSessions),
+        workDir = os.pwd
+      )
     ): backend =>
       backend.sessions.rehydrate(
         clientSid,
@@ -516,7 +536,11 @@ class CodexBackendTest extends munit.FunSuite:
   test("a rehydrated id opens fresh when the sessions dir is absent"):
     val missing = TempDirs.dir() / "no-such-sessions"
     SupervisedBackend.using(
-      new CodexBackend(new SpawnStubCliRunner(Nil), missing)
+      new CodexBackend(
+        new SpawnStubCliRunner(Nil),
+        CodexBackend.rolloutProbe(missing),
+        workDir = os.pwd
+      )
     ): backend =>
       backend.sessions.rehydrate(
         clientSid,

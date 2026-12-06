@@ -1,8 +1,10 @@
 package orca.runlog
 
 import orca.{OrcaDir, RunKey}
+import orca.effect.FileSystem
+import orca.safe.prelude.given
 
-import scala.util.control.NonFatal
+import orca.safe.prelude.NonFatal
 
 /** Bounds `.orca/cache/runs/` by run count and by trace count, and removes the
   * cache files older versions wrote (ADR 0025). Runs at attempt start. Each
@@ -31,7 +33,7 @@ private[runlog] object RunPruning:
     * The session-recording set keeps the shell's continue list full, as
     * session-less runs (one cancelled at the plan prompt) are common.
     */
-  def pruneRuns(cacheRuns: os.Path, current: RunKey): Unit =
+  def pruneRuns(cacheRuns: os.Path, current: RunKey)(using FileSystem): Unit =
     val runs = runsNewestFirst(cacheRuns, current)
     val kept = keptRuns(runs)
     runs.filterNot(kept.contains).foreach(run => removeGuarded(run.dir))
@@ -40,11 +42,11 @@ private[runlog] object RunPruning:
     * directories under `cacheRuns` but the newest [[MaxKeptTraces]] by attempt
     * id.
     */
-  def pruneTraces(cacheRuns: os.Path): Unit =
+  def pruneTraces(cacheRuns: os.Path)(using fs: FileSystem): Unit =
     val byAttempt = listed(cacheRuns)
-      .filter(os.isDir(_, followLinks = false))
+      .filter(p => fs.isDir(p) && !fs.isLink(p))
       .flatMap(listed)
-      .filter(os.isFile(_, followLinks = false))
+      .filter(p => fs.isFile(p) && !fs.isLink(p))
       .groupBy(OrcaDir.attemptIdOf)
       .collect:
         case (Some(id), files) => id -> files
@@ -59,11 +61,11 @@ private[runlog] object RunPruning:
     * `attempts/` directory and the `<key>.sessions.json` session records in
     * `runs/`.
     */
-  def removeLegacy(cache: os.Path): Unit =
+  def removeLegacy(cache: os.Path)(using fs: FileSystem): Unit =
     removeGuarded(cache / "attempts")
     listed(cache / "runs")
       .filter(f =>
-        f.last.endsWith(".sessions.json") && os.isFile(f, followLinks = false)
+        f.last.endsWith(".sessions.json") && fs.isFile(f) && !fs.isLink(f)
       )
       .foreach(removeGuarded)
 
@@ -77,9 +79,11 @@ private[runlog] object RunPruning:
   private enum Sessions:
     case NoneRecorded, Recorded, Resumable
 
-  private def runsNewestFirst(cacheRuns: os.Path, current: RunKey): List[Run] =
+  private def runsNewestFirst(cacheRuns: os.Path, current: RunKey)(using
+      fs: FileSystem
+  ): List[Run] =
     listed(cacheRuns)
-      .filter(d => os.isDir(d, followLinks = false) && d.last != current.value)
+      .filter(d => fs.isDir(d) && !fs.isLink(d) && d.last != current.value)
       .map(runOf)
       .sortBy(_.modifiedAt)(using Ordering[Option[Long]].reverse)
 
@@ -88,7 +92,7 @@ private[runlog] object RunPruning:
       newestFirst.filter(_.sessions != Sessions.NoneRecorded).take(MaxKept) ++
       newestFirst.take(MaxKept)
 
-  private def runOf(dir: os.Path): Run =
+  private def runOf(dir: os.Path)(using fs: FileSystem): Run =
     val log = dir / OrcaDir.EventLogName
     val events = RunEventReader.readOnly(
       log,
@@ -99,12 +103,16 @@ private[runlog] object RunPruning:
       else if events.exists(_.isInstanceOf[RunEvent.SessionMinted]) then
         Sessions.Recorded
       else Sessions.NoneRecorded
-    Run(dir, Option.when(os.isFile(log))(os.mtime(log)), sessions)
+    Run(
+      dir,
+      Option.when(fs.isFile(log))(fs.modifiedAt(log).toEpochMilli),
+      sessions
+    )
 
-  private def listed(dir: os.Path): List[os.Path] =
-    try if os.isDir(dir) then os.list(dir).toList else Nil
+  private def listed(dir: os.Path)(using fs: FileSystem): List[os.Path] =
+    try if fs.isDir(dir) then fs.list(dir).toList else Nil
     catch case NonFatal(_) => Nil
 
-  private def removeGuarded(path: os.Path): Unit =
-    try os.remove.all(path)
+  private def removeGuarded(path: os.Path)(using fs: FileSystem): Unit =
+    try fs.removeAll(path)
     catch case NonFatal(_) => ()

@@ -1,5 +1,9 @@
 package orca.runlog
 
+import orca.effect.Clock
+import orca.testkit.Effects
+import orca.testkit.Effects.given
+
 import orca.{AttemptId, OrcaDir, RunKey}
 import orca.sessions.SessionRecord
 import ox.{Ox, supervised}
@@ -23,15 +27,14 @@ object TestRunLog:
 
   /** Starts a log in the enclosing scope; the caller calls `finish`. */
   def start(dir: os.Path, key: RunKey)(using Ox): RunEventLog =
-    val clock = () => Instant.now()
+    given Clock = Clock.ambient
     RunEventLog.start(
       dir,
       key,
-      AttemptId(clock(), pid = ProcessHandle.current().pid()),
+      AttemptId(Instant.now(), pid = ProcessHandle.current().pid()),
       orcaVersion = "test",
       flowName = None,
-      tracePath = None,
-      clock = clock
+      tracePath = None
     )
 
   /** The session records a next attempt of the run keyed `key` in `dir` would
@@ -39,5 +42,6 @@ object TestRunLog:
     */
   def records(dir: os.Path, key: RunKey): List[SessionRecord] =
     SessionProjection.records(
-      RunEventReader.read(OrcaDir.eventLogPath(dir, key))
+      RunEventReader
+        .read(OrcaDir.eventLogPath(dir, key))
     )

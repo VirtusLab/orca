@@ -1,5 +1,6 @@
 package orca.agents
 
+import orca.testkit.Effects.given
 import orca.StagePath
 import orca.json.JsonData
 import orca.testkit.{ScriptedBackend, ScriptedTurn, TestAgent}
@@ -772,8 +773,11 @@ class AgentTest extends munit.FunSuite:
     protected def reply(
         turn: TurnRequest[BackendTag.Pi.type]
     ): AgentResult[BackendTag.Pi.type] = ScriptedBackend.result("short-label")
-    override protected[orca] def open(turn: TurnRequest[BackendTag.Pi.type])(
-        using Ox
+    override protected[orca] def open(
+        turn: TurnRequest[BackendTag.Pi.type]
+    )(using
+        Ox,
+        orca.effect.Host
     ): LiveTurn[BackendTag.Pi.type] =
       new ScriptedTurn(
         List(
@@ -806,8 +810,11 @@ class AgentTest extends munit.FunSuite:
       if !remaining.hasNext then
         throw new IllegalStateException("scripted replies exhausted")
       ScriptedBackend.result(remaining.next())
-    override protected[orca] def open(turn: TurnRequest[BackendTag.Pi.type])(
-        using Ox
+    override protected[orca] def open(
+        turn: TurnRequest[BackendTag.Pi.type]
+    )(using
+        Ox,
+        orca.effect.Host
     ): LiveTurn[BackendTag.Pi.type] =
       val result = reply(turn)
       new ScriptedTurn(
@@ -908,8 +915,11 @@ class AgentTest extends munit.FunSuite:
     protected def reply(
         turn: TurnRequest[BackendTag.Pi.type]
     ): AgentResult[BackendTag.Pi.type] = ScriptedBackend.result(finalOutput)
-    override protected[orca] def open(turn: TurnRequest[BackendTag.Pi.type])(
-        using Ox
+    override protected[orca] def open(
+        turn: TurnRequest[BackendTag.Pi.type]
+    )(using
+        Ox,
+        orca.effect.Host
     ): LiveTurn[BackendTag.Pi.type] =
       new ScriptedTurn(scripted, Right(reply(turn)), schema)
 
@@ -921,7 +931,7 @@ class AgentTest extends munit.FunSuite:
     def listeners: List[OrcaListener] = Nil
     def drive[B <: BackendTag](
         turn: ObservedTurn[B]
-    ): AgentResult[B] =
+    )(using orca.effect.Host): AgentResult[B] =
       turn.drain(_ => ())
 
   /** A durable backend whose turns report `wireId`, so `Agent.resumeWireId`

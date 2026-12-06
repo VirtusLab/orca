@@ -1,5 +1,6 @@
 package orca.agents
 
+import orca.testkit.Effects.given
 import orca.json.JsonData
 import orca.testkit.ScriptedBackend
 import orca.backend.{
@@ -36,7 +37,7 @@ class AgentCallSessionCommittedTest extends munit.FunSuite:
     val listeners: List[OrcaListener] = Nil
     def drive[B <: BackendTag](
         turn: ObservedTurn[B]
-    ): AgentResult[B] =
+    )(using orca.effect.Host): AgentResult[B] =
       throw new UnsupportedOperationException("test stub")
 
   test(
@@ -85,7 +86,7 @@ class AgentCallSessionCommittedTest extends munit.FunSuite:
       val listeners: List[OrcaListener] = Nil
       def drive[B <: BackendTag](
           turn: ObservedTurn[B]
-      ): AgentResult[B] =
+      )(using orca.effect.Host): AgentResult[B] =
         turn.drain(_ => ())
     val seen = AtomicReference[List[OrcaEvent]](Nil)
     val listener: OrcaListener = e => { val _ = seen.updateAndGet(e :: _) }

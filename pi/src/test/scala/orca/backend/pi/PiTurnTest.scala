@@ -1,5 +1,7 @@
 package orca.backend.pi
 
+import orca.effect.Processes
+import orca.testkit.Effects.given
 import orca.backend.{
   AskUserChannel,
   ChannelEvent,
@@ -258,7 +260,7 @@ class PiTurnTest extends munit.FunSuite:
     live.cancel()
     live.awaitResult() match
       case Left(_: OrcaInteractiveCancelled) => ()
-      case other =>
+      case other                             =>
         fail(s"expected cancellation after test cleanup, got $other")
 
   // Ctrl-C at an interactive prompt abandons a turn that has already been
@@ -362,7 +364,7 @@ class PiTurnTest extends munit.FunSuite:
 
   liveTest("stderr diagnostics are attached to failures"):
     val process = new FakePipedCliProcess(initiallyAlive = false):
-      override def tryExitCode: Option[Int] = Some(7)
+      override def tryExitCode(using Processes): Option[Int] = Some(7)
     val live = PiTurn(process, sid, "go")
     process.enqueueStderr("Pi auth failed")
     process.closeStdout()
@@ -388,7 +390,7 @@ class PiTurnTest extends munit.FunSuite:
 
   liveTest("stderr strips terminal controls before surfacing diagnostics"):
     val process = new FakePipedCliProcess(initiallyAlive = false):
-      override def tryExitCode: Option[Int] = Some(7)
+      override def tryExitCode(using Processes): Option[Int] = Some(7)
     val live = PiTurn(process, sid, "go")
 
     process.enqueueStderr("auth\u001b[?25l failed\u001b[2K now")

@@ -3,7 +3,8 @@ package orca.runlog
 import orca.{AttemptId, OrcaDir, RunKey, StagePath}
 import orca.agents.BackendTag
 import orca.gitref.BranchName
-import orca.testkit.TempDirs
+import orca.testkit.{Effects, TempDirs}
+import orca.testkit.Effects.given
 import ox.tap
 
 import java.time.Instant

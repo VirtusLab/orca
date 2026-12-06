@@ -1,19 +1,17 @@
 package orca
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{
-  readFromString,
-  writeToString
-}
+import orca.effect.{FileSystem, Host, Processes}
+import orca.json.JsonCodec
 import orca.events.{OrcaEvent, StageOutcome}
 import orca.gitref.CommitHash
 import orca.json.{JsonData, RawJson}
 import orca.progress.{StageEntry, StageStart}
 import orca.util.TextUtil
-import org.slf4j.LoggerFactory
+import orca.safe.Logger
 
-import scala.util.control.NonFatal
+import orca.safe.prelude.NonFatal
 
-private val log = LoggerFactory.getLogger("orca.flow")
+private val log = Logger("orca.flow")
 
 /** Run `body` as a named, resumable, committing stage (ADR 0018 §2.1).
   *
@@ -41,15 +39,19 @@ private val log = LoggerFactory.getLogger("orca.flow")
   */
 def stage[T: JsonData](
     name: String,
-    commitMessage: Option[T => String] = None
-)(body: (InStage, WorkspaceWrite) ?=> T)(using FlowContext, FlowControl): T =
+    commitMessage: Option[T -> String] = None
+)(
+    body: (InStage, WorkspaceWrite) ?=> T
+)(using FlowContext, FlowControl, Host): T =
   inStageFrame(name): id =>
     resumeFrom(id).getOrElse(runStage(id, commitMessage)(body))
 
 /** Run `f` with the frame of the stage `name` open, passing its id. */
 private def inStageFrame[R](name: String)(f: StagePath.Stage => R)(using
     ctx: FlowContext,
-    fc: FlowControl
+    fc: FlowControl,
+    fs: FileSystem,
+    procs: Processes
 ): R =
   // On first entry HEAD is read here, before the body: once the body's agent
   // starts committing, HEAD is past the commit this stage began from.
@@ -62,7 +64,9 @@ private def inStageFrame[R](name: String)(f: StagePath.Stage => R)(using
   */
 private def recordedBase(id: StagePath.Stage)(using
     ctx: FlowContext,
-    fc: FlowControl
+    fc: FlowControl,
+    fs: FileSystem,
+    procs: Processes
 ): Option[CommitHash] =
   recordedStart(id).flatMap: base =>
     if ctx.git.isAncestorOfHead(base) then Some(base)
@@ -71,7 +75,8 @@ private def recordedBase(id: StagePath.Stage)(using
       None
 
 private def recordedStart(id: StagePath.Stage)(using
-    fc: FlowControl
+    fc: FlowControl,
+    fs: FileSystem
 ): Option[CommitHash] =
   fc.progressStore
     .load()
@@ -109,18 +114,19 @@ private[orca] def gatedStage[G, A, T: JsonData](name: String)(
     gate: => Either[G, A]
 )(body: A => (InStage, WorkspaceWrite) ?=> T)(using
     FlowContext,
-    FlowControl
+    FlowControl,
+    Host
 ): Either[G, Staged[T]] =
   inStageFrame(name): id =>
     resumeFrom[T](id) match
       case Some(value) => Right(Staged.Replayed(value))
-      case None =>
+      case None        =>
         gate.map(a => Staged.Fresh(runStage(id, None)(body(a))))
 
 /** [[stage]] reporting where its result came from. */
 private[orca] def tracedStage[T: JsonData](name: String)(
     body: (InStage, WorkspaceWrite) ?=> T
-)(using FlowContext, FlowControl): Staged[T] =
+)(using FlowContext, FlowControl, Host): Staged[T] =
   gatedStage[Nothing, Unit, T](name)(Right(()))(_ => body).merge
 
 /** Try to skip the stage by replaying a recorded result. `Some(value)` when the
@@ -129,7 +135,8 @@ private[orca] def tracedStage[T: JsonData](name: String)(
   */
 private def resumeFrom[T: JsonData](id: StagePath.Stage)(using
     ctx: FlowContext,
-    fc: FlowControl
+    fc: FlowControl,
+    fs: FileSystem
 ): Option[T] =
   fc.progressStore
     .load()
@@ -141,7 +148,7 @@ private def resumeFrom[T: JsonData](id: StagePath.Stage)(using
       val decoded =
         try
           Some(
-            readFromString[T](entry.resultJson.value)(using
+            JsonCodec.readString[T](entry.resultJson.value)(using
               summon[JsonData[T]].codec
             )
           )
@@ -156,10 +163,11 @@ private def resumeFrom[T: JsonData](id: StagePath.Stage)(using
 /** Run the body fresh, then record its result and commit (steps 3–4 above). */
 private def runStage[T: JsonData](
     id: StagePath.Stage,
-    commitMessage: Option[T => String]
+    commitMessage: Option[T -> String]
 )(body: (InStage, WorkspaceWrite) ?=> T)(using
     ctx: FlowContext,
-    fc: FlowControl
+    fc: FlowControl,
+    host: Host
 ): T =
   ctx.emit(OrcaEvent.StageStarted(id))
   try
@@ -197,9 +205,10 @@ private def runStage[T: JsonData](
 private def recordAndCommit[T: JsonData](
     id: StagePath.Stage,
     result: T,
-    commitMessage: Option[T => String]
-)(using ctx: FlowContext, fc: FlowControl): Unit =
-  val resultJson = writeToString(result)(using summon[JsonData[T]].codec)
+    commitMessage: Option[T -> String]
+)(using ctx: FlowContext, fc: FlowControl, host: Host): Unit =
+  val resultJson =
+    JsonCodec.writeString(result)(using summon[JsonData[T]].codec)
   // Fresh runtime tokens rather than the body's: recording + committing is the
   // runtime's own privileged step, not part of the user body. `InStage` is for
   // the cheap-model commit-message fallback, `WorkspaceWrite` for the
@@ -216,8 +225,8 @@ private def recordAndCommit[T: JsonData](
   // may already have committed this entry): log at DEBUG, never fail the stage.
   ctx.runtimeGit.commit(message) match
     case Right(()) => ()
-    case Left(_) =>
-      log.debug("stage {} commit was empty (already recorded?)", id.name)
+    case Left(_)   =>
+      log.debug(s"stage ${id.name} commit was empty (already recorded?)")
 
 /** Generate a commit message from the current working-tree changes via the
   * coding-role agent's cheap model (`codingAgent.cheapOneShot`), which is sent
@@ -232,7 +241,7 @@ private def recordAndCommit[T: JsonData](
   */
 private def defaultCommitMessage(
     name: String
-)(using ctx: FlowContext, ev: InStage): String =
+)(using ctx: FlowContext, ev: InStage, host: Host): String =
   val fallback = s"stage: $name"
   // The git reads shouldn't fail, but stay defensive: a commit message must
   // never break a stage. The cheap agent call is guarded by `cheapOneShot`

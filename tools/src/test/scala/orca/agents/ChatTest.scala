@@ -1,5 +1,6 @@
 package orca.agents
 
+import orca.testkit.Effects.given
 import orca.json.JsonData
 import orca.testkit.{ScriptedBackend, TestAgent}
 import orca.backend.{AgentBackend, AgentResult, TurnRequest}

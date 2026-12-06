@@ -2,6 +2,7 @@ package orca.runner.terminal
 
 import orca.agents.BackendTag
 import orca.backend.{AgentResult, ApprovalDecision, ChannelEvent, ObservedTurn}
+import orca.effect.Host
 import org.jline.reader.{EndOfFileException, UserInterruptException}
 import org.jline.terminal.TerminalBuilder
 
@@ -29,13 +30,13 @@ private[terminal] class TerminalPrompts(
     */
   def drive[B <: BackendTag](
       turn: ObservedTurn[B]
-  ): AgentResult[B] =
+  )(using Host): AgentResult[B] =
     turn.drain(answer(_, turn))
 
   private def answer[B <: BackendTag](
       event: ChannelEvent,
       turn: ObservedTurn[B]
-  ): Unit = event match
+  )(using Host): Unit = event match
     case ChannelEvent.ApproveTool(name, input, respond) =>
       promptApproval(name, input, respond, turn)
     case ChannelEvent.UserQuestion(question, respond) =>
@@ -53,9 +54,9 @@ private[terminal] class TerminalPrompts(
   private def promptApproval[B <: BackendTag](
       toolName: String,
       rawInput: String,
-      respond: ApprovalDecision => Unit,
+      respond: ApprovalDecision => Host ?=> Unit,
       turn: ObservedTurn[B]
-  ): Unit =
+  )(using Host): Unit =
     val summary = ToolInputSummary.summarise(
       rawInput,
       ToolInputSummary.MaxInlineInputLength,
@@ -74,9 +75,9 @@ private[terminal] class TerminalPrompts(
 
   private def promptUserQuestion[B <: BackendTag](
       question: String,
-      respond: String => Unit,
+      respond: String => Host ?=> Unit,
       turn: ObservedTurn[B]
-  ): Unit =
+  )(using Host): Unit =
     output.prompt(
       indented(paint(ApprovalStyle, s"$ApprovalGlyph ") + question)
     ): () =>

@@ -1,5 +1,6 @@
 package orca
 
+import orca.testkit.Effects.given
 import orca.tools.PrReadiness
 
 import munit.FunSuite
@@ -23,6 +24,7 @@ import orca.json.{JsonData, RawJson}
 import orca.progress.{BranchMode, ProgressHeader, ProgressStore, StageEntry}
 import orca.sessions.{SessionRecord, TestSessionStore}
 import orca.testkit.{
+  Effects,
   GitRepo,
   PassthroughPrompts,
   ScriptedBackend,
@@ -246,7 +248,7 @@ class FlowSessionTest extends FunSuite:
           resultJson = RawJson("null")
         )
       )
-    val git = new orca.tools.OsGitTool(dir)
+    val git = orca.testkit.Effects.gitTool(dir)
     TestRun(
       new TestFlowControl(store, sessionStore),
       new TestFlowContext(
@@ -777,7 +779,7 @@ class FlowSessionTest extends FunSuite:
         resultJson = RawJson("null")
       )
     )
-    val git = new orca.tools.OsGitTool(dir)
+    val git = orca.testkit.Effects.gitTool(dir)
     val run = TestRun(
       new TestFlowControl(store, sessionStore),
       new TestFlowContext(

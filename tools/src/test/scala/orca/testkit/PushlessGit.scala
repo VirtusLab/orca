@@ -1,5 +1,6 @@
 package orca.testkit
 
+import orca.effect.Processes
 import orca.WorkspaceWrite
 import orca.tools.{NoDefaultBase, PushFailure, RuntimeGit}
 
@@ -21,6 +22,7 @@ class PushlessGit(
 ) extends RuntimeGit:
   export underlying.{push => _, defaultBase => _, diffVsBase => _, *}
 
-  def push()(using WorkspaceWrite): Either[PushFailure, Unit] = pushAnswer
-  def defaultBase(): Either[NoDefaultBase, String] = base
-  def diffVsBase(base: String): String = branchDiff
+  def push()(using WorkspaceWrite, Processes): Either[PushFailure, Unit] =
+    pushAnswer
+  def defaultBase()(using Processes): Either[NoDefaultBase, String] = base
+  def diffVsBase(base: String)(using Processes): String = branchDiff

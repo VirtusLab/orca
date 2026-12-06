@@ -1,16 +1,15 @@
 package orca.agents
 
 import orca.InStage
+import orca.effect.{Host, Random}
 import orca.backend.{AgentBackend, AgentResult, Interaction}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.json.JsonData
 import orca.util.TextUtil
-import org.slf4j.LoggerFactory
-import ox.tap
+import orca.safe.Logger
+import orca.safe.prelude.{NonFatal, tap}
 
-import scala.util.control.NonFatal
-
-private val log = LoggerFactory.getLogger("orca.agents")
+private val log = Logger("orca.agents")
 
 /** An LLM adapter usable from flow scripts — the handle you call from a
   * `flow(...)` block (`claude`, `codex`, etc.). Three rungs, by how long the
@@ -44,7 +43,7 @@ final class Agent[B <: BackendTag] private (
     prompts: Prompts,
     events: OrcaListener,
     interaction: Interaction,
-    naming: AgentName,
+    private val naming: AgentName,
     /** Role tag for this agent in the event stream — a second axis on
       * `OrcaEvent.UnpricedTurn` alongside [[name]]. The review loop sets
       * `Some("reviewer")` via [[withRole]] so `CostTracker` can subtotal
@@ -73,15 +72,18 @@ final class Agent[B <: BackendTag] private (
     * `agent.session(name, seed)` (a durable `orca.FlowSession`).
     */
   def run(prompt: String, promptEvent: PromptEvent = PromptEvent.Emit)(using
-      InStage
+      InStage,
+      Host
   ): String =
     runText(prompt, SessionId.fresh[B], sessionKey = None, promptEvent)
 
   /** Start a fresh EPHEMERAL multi-turn conversation — see [[Chat]]. In-run
-    * only: nothing is persisted, so a crash/resume starts over. Needs only
-    * `InStage`, so a chat can be minted and driven inside an `ox` fork.
+    * only: nothing is persisted, so a crash/resume starts over. Takes only
+    * shared capabilities, so a chat can be minted and driven inside an `ox`
+    * fork.
     */
-  def chat(): Chat[B] = new Chat(this, SessionId.fresh[B], ChatOrigin.Minted)
+  def chat()(using Random): Chat[B] =
+    new Chat(this, SessionId.fresh[B], ChatOrigin.Minted)
 
   /** Adopt an existing conversation id as an EPHEMERAL chat — how the library
     * continues a conversation it holds the id of (a durable session's
@@ -213,7 +215,7 @@ final class Agent[B <: BackendTag] private (
       session: SessionId[B],
       sessionKey: Option[SessionKey],
       promptEvent: PromptEvent
-  )(using InStage): String =
+  )(using InStage, Host): String =
     backend.checkNotClosed()
     promptEvent.fire(events, prompt)
     val accounting = turnAccounting(session, sessionKey)
@@ -243,7 +245,7 @@ final class Agent[B <: BackendTag] private (
       purpose: String,
       prompt: String,
       fallback: => String
-  )(using InStage): String =
+  )(using InStage, Host): String =
     try
       val line = Agent.payloadLine(
         cheap.withTools(ToolSet.NoTools).quietTextTurn(prompt)
@@ -276,7 +278,7 @@ final class Agent[B <: BackendTag] private (
   ): Unit =
     cause match
       case Some(e) => log.warn(s"$purpose one-shot failed: $reason", e)
-      case None    => log.warn("{} one-shot failed: {}", purpose, reason)
+      case None    => log.warn(s"$purpose one-shot failed: $reason")
     events.onEvent(
       OrcaEvent.Step(
         s"$purpose agent failed ($reason) — using the default $purpose instead"
@@ -289,7 +291,10 @@ final class Agent[B <: BackendTag] private (
     * whose display channel is the caller's own event, so streaming would show
     * the text twice.
     */
-  private[orca] def quietTextTurn(prompt: String)(using InStage): String =
+  private[orca] def quietTextTurn(prompt: String)(using
+      InStage,
+      Host
+  ): String =
     val attributed = OrcaListener.attributedTo(events, name)
     val quietEvents: OrcaListener = (e: OrcaEvent) =>
       e match
@@ -311,7 +316,7 @@ final class Agent[B <: BackendTag] private (
       session: SessionId[B],
       accounting: TurnAccounting[B],
       listener: OrcaListener
-  ): AgentResult[B] =
+  )(using Host): AgentResult[B] =
     accounting
       .recording(backend.runAutonomous(prompt, session, config, listener))
       .tap(accounting.succeeded(_, TurnAccounting.OnlyTurn))
@@ -342,12 +347,20 @@ final class Agent[B <: BackendTag] private (
   private[orca] def sharesBackendWith(other: Agent[?]): Boolean =
     backend eq other.backend
 
+  /** `other` as an `Agent[B]` — its settings on this agent's backend — or
+    * `None` when it does not run on that backend ([[sharesBackendWith]]).
+    */
+  private[orca] def sibling(other: Agent[?]): Option[Agent[B]] =
+    Option.when(sharesBackendWith(other))(
+      copy(config = other.config, naming = other.naming, role = other.role)
+    )
+
   /** What the NEXT call on `session` does with the backend's conversation:
     * continue one it already holds, or open a fresh one that needs re-seeding —
     * see [[orca.backend.SessionSupport.dispatchFor]].
     */
-  private[orca] def dispatchFor(
-      session: SessionId[B]
+  private[orca] def dispatchFor(session: SessionId[B])(using
+      Host
   ): orca.backend.Dispatch[B] =
     backend.sessions.dispatchFor(session)
 

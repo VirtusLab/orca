@@ -1,6 +1,7 @@
 package orca.backend
 
 import orca.agents.BackendTag
+import orca.effect.Host
 import orca.events.TurnDebit
 
 /** One backend's wire protocol, as a fold over the lines of its stream: each
@@ -25,7 +26,7 @@ private[backend] trait LineDecoder[B <: BackendTag, S]:
 
   def init: S
 
-  def line(state: S, line: String): Step[B, S]
+  def line(state: S, line: String)(using Host): Step[B, S]
 
   /** What the turn had spent by `state`, for a turn that ends badly: a read
     * error, a bad exit, a cancel, or a failure the decoder settles itself.
@@ -40,7 +41,7 @@ private[backend] trait LineDecoder[B <: BackendTag, S]:
     * dropped connection — so a backend whose turn runs on a shared server can
     * stop it there.
     */
-  def onUnsettledEnd(): Unit = ()
+  def onUnsettledEnd()(using Host): Unit = ()
 
   /** Known-benign stderr lines, dropped instead of surfacing as an `Error`.
     * Sees the line stripped of terminal control sequences and trimmed.

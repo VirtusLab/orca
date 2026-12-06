@@ -1,6 +1,6 @@
 package orca.backend.opencode
 
-import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
+import orca.json.JsonCodec
 import orca.backend.{
   AgentResult,
   ApprovalDecision,
@@ -26,9 +26,10 @@ import orca.backend.opencode.OpencodeApi.{
   QuestionRequest
 }
 
+import orca.effect.{Host, Network}
 import ox.Ox
 
-import scala.util.control.NonFatal
+import orca.safe.prelude.NonFatal
 
 /** Decodes one OpenCode turn off its `GET /event` SSE stream (ADR 0014): SSE
   * frame → [[OpencodeEvent]] → `TurnEvent`, deriving the [[AgentResult]] from
@@ -65,12 +66,12 @@ private[opencode] final class OpencodeDecoder(
     * server. A settled, idle session may be resumed next turn, so it is left
     * alone.
     */
-  override def onUnsettledEnd(): Unit =
+  override def onUnsettledEnd()(using Host): Unit =
     try
       val _ = http.postJson(s"/session/$session/abort", "{}")
     catch case NonFatal(_) => ()
 
-  def line(state: State, rawLine: String): Out =
+  def line(state: State, rawLine: String)(using Host): Out =
     sseData(rawLine)
       .map(OpencodeEvent.parse)
       // Drop other sessions' frames.
@@ -124,7 +125,7 @@ private[opencode] final class OpencodeDecoder(
       // wrongly colliding two distinct id-less parts (BB5).
       partId match
         case Some(id) if state.startedTools.contains(id) => Step.continue(state)
-        case Some(id) =>
+        case Some(id)                                    =>
           Step.continue(
             state.copy(startedTools = state.startedTools + id),
             call
@@ -143,7 +144,10 @@ private[opencode] final class OpencodeDecoder(
       Step.continue(
         state,
         TurnEvent.Question(
-          ChannelEvent.UserQuestion(questionText(req), replyToQuestion(req))
+          ChannelEvent.UserQuestion(
+            questionText(req),
+            answer => replyToQuestion(req)(answer)
+          )
         )
       )
     case OpencodeEvent.PermissionAsked(req) =>
@@ -153,7 +157,7 @@ private[opencode] final class OpencodeDecoder(
           ChannelEvent.ApproveTool(
             req.permission,
             req.patterns.mkString(" "),
-            replyToPermission(req)
+            decision => replyToPermission(req)(decision)
           )
         )
       )
@@ -176,7 +180,7 @@ private[opencode] final class OpencodeDecoder(
   private def finishTurn(state: State): Out =
     state.info.flatMap(_.error) match
       case Some(err) => failTurn(state, OpencodeEvent.errorMessage(err))
-      case None =>
+      case None      =>
         if state.info.isEmpty && state.text.isEmpty then
           failTurn(state, "session went idle without an assistant message")
         else settleResult(state)
@@ -242,21 +246,23 @@ private[opencode] final class OpencodeDecoder(
   private def questionText(req: QuestionRequest): String =
     req.questions.headOption.map(_.question).getOrElse("")
 
-  private def replyToQuestion(req: QuestionRequest)(answer: String): Unit =
+  private def replyToQuestion(req: QuestionRequest)(answer: String)(using
+      Network
+  ): Unit =
     val _ = http.postJson(
       s"/question/${req.id}/reply",
-      writeToString(QuestionReplyBody(List(List(answer))))
+      JsonCodec.writeString(QuestionReplyBody(List(List(answer))))
     )
 
   private def replyToPermission(
       req: PermissionRequest
-  )(decision: ApprovalDecision): Unit =
+  )(decision: ApprovalDecision)(using Network): Unit =
     val verdict = decision match
       case ApprovalDecision.Allow => PermissionReply.Once
       case ApprovalDecision.Deny  => PermissionReply.Reject
     val _ = http.postJson(
       s"/permission/${req.id}/reply",
-      writeToString(PermissionReplyBody(verdict))
+      JsonCodec.writeString(PermissionReplyBody(verdict))
     )
 
 private[opencode] object OpencodeDecoder:
@@ -278,7 +284,7 @@ private[opencode] object OpencodeTurn:
       outputSchema: Option[String],
       askUser: AskUserChannel,
       openingPrompt: Option[String] = None
-  )(using Ox): LiveTurn[BackendTag.Opencode.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Opencode.type] =
     DecodedTurn.start(
       source,
       DecodedTurnSpec(

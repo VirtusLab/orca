@@ -1,8 +1,9 @@
 package orca
 
+import orca.testkit.Effects.given
 import orca.events.EventDispatcher
 import orca.agents.{Agent, BackendTag}
-import orca.testkit.{ScriptedBackend, TestAgent, TextReplyingAgent}
+import orca.testkit.{Effects, ScriptedBackend, TestAgent, TextReplyingAgent}
 import ox.discard
 
 import java.util.concurrent.ConcurrentLinkedQueue

@@ -1,9 +1,7 @@
 package orca.backend.opencode
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{
-  readFromString,
-  writeToString
-}
+import orca.json.JsonCodec
+import orca.effect.{Clock, Host, Network, Processes, Random}
 import orca.backend.{
   AskUserChannel,
   LiveTurn,
@@ -31,7 +29,7 @@ import orca.subprocess.CliRunner
 import orca.backend.opencode.OpencodeApi.{SessionCreateBody, SessionCreated}
 import ox.Ox
 
-import scala.util.control.NonFatal
+import orca.safe.prelude.NonFatal
 
 /** Seam between the backend and the shared `opencode serve` owner — lets tests
   * substitute a fake without a real process. `http` may spawn on first call.
@@ -61,9 +59,15 @@ private[orca] object OpencodeBackend:
       workDir: os.Path,
       events: OrcaListener,
       launcher: OpencodeLauncher = OpencodeLauncher.default
-  )(using Ox): OpencodeBackend =
+  )(using Ox, Clock, Network, Processes, Random): OpencodeBackend =
     new OpencodeBackend(
-      OpencodeServer(cli, workDir, events, launcher),
+      OpencodeServer(
+        cli,
+        workDir,
+        events,
+        launcher,
+        (url, password) => NetworkOpencodeHttp.start(url, password)
+      ),
       workDir
     )
 
@@ -79,14 +83,16 @@ private[orca] object OpencodeBackend:
   */
 private[orca] class OpencodeBackend(
     server: OpencodeServerHandle,
-    override val workDir: os.Path = os.pwd
+    override val workDir: os.Path
 ) extends AgentBackend[BackendTag.Opencode.type]:
 
   /** Probe `http` for the given session id via `GET /session/<id>` → status
     * 200; `false` on any transport error. The [[orca.agents.SessionId.isSafe]]
     * guard must have passed before this is called — it is not re-checked here.
     */
-  private[opencode] def probeSession(id: String, http: OpencodeHttp): Boolean =
+  private[opencode] def probeSession(id: String, http: OpencodeHttp)(using
+      Network
+  ): Boolean =
     try http.getStatus(s"/session/$id") == 200
     catch case NonFatal(_) => false
 
@@ -134,12 +140,13 @@ private[orca] class OpencodeBackend(
   private def serverSessionFor(
       http: OpencodeHttp,
       dispatch: Dispatch[BackendTag.Opencode.type]
-  ): String =
+  )(using Network): String =
     dispatch match
       case Dispatch.Resume(serverId, _) => WireSessionId.value(serverId)
-      case Dispatch.Fresh(_) =>
-        val resp = http.postJson("/session", writeToString(SessionCreateBody()))
-        readFromString[SessionCreated](resp).id
+      case Dispatch.Fresh(_)            =>
+        val resp =
+          http.postJson("/session", JsonCodec.writeString(SessionCreateBody()))
+        JsonCodec.readString[SessionCreated](resp).id
 
   /** Resolve the server session, THEN open the SSE stream: [[serverSessionFor]]
     * can throw (fresh `POST /session`, or a bad resume id), and opening the
@@ -151,7 +158,7 @@ private[orca] class OpencodeBackend(
     */
   override protected[orca] def open(
       turn: TurnRequest[BackendTag.Opencode.type]
-  )(using Ox): LiveTurn[BackendTag.Opencode.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Opencode.type] =
     import turn.*
     val http = server.http()
     val serverSession = serverSessionFor(http, dispatch)
@@ -167,7 +174,7 @@ private[orca] class OpencodeBackend(
         mode
       )
     catch
-      case e: Throwable =>
+      case e =>
         source.interrupt()
         throw e
 
@@ -183,7 +190,7 @@ private[orca] class OpencodeBackend(
       prompt: String,
       outputSchema: Option[String],
       mode: TurnMode
-  )(using Ox): LiveTurn[BackendTag.Opencode.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Opencode.type] =
     val live = OpencodeTurn(
       source,
       http,
@@ -198,12 +205,12 @@ private[orca] class OpencodeBackend(
     try
       val _ = http.postJson(
         s"/session/$serverSession/prompt_async",
-        writeToString(body)
+        JsonCodec.writeString(body)
       )
     catch
       // The reader is already live on the SSE stream; cancel it so it doesn't
       // sit blocked until scope teardown if the turn never started.
-      case e: Throwable =>
+      case e =>
         live.cancel()
         throw e
     live

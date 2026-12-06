@@ -1,5 +1,6 @@
 package orca.review
 
+import orca.effect.Host
 import orca.InStage
 import orca.agents.{Chat, PromptEvent}
 import orca.plan.Task
@@ -46,10 +47,10 @@ private[review] object ReviewerTurn:
       framing: ReviewFraming,
       open: List[OpenFinding],
       round: Int
-  )(using InStage): (ReviewResult, SessionEntry) =
+  )(using InStage, Host): (ReviewResult, SessionEntry) =
     val (chat, delivery) = stored match
       case Some(se) => (se.chat, DiffDelivery.next(se.lastSent, current))
-      case None =>
+      case None     =>
         (
           e.agent.withRole(ReviewerPrompts.Role).chat(),
           DiffDelivery.first(current)

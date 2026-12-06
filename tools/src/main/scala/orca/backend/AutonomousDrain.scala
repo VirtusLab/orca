@@ -2,6 +2,7 @@ package orca.backend
 
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.agents.{AutoApprove, BackendTag}
+import orca.effect.Host
 
 /** Drains a [[LiveTurn]] for the autonomous path, returning the awaited
   * `AgentResult`. Display events reach `events` through [[ObservedTurn]], as on
@@ -28,7 +29,7 @@ private[backend] object AutonomousDrain:
       live: LiveTurn[B],
       autoApprove: AutoApprove,
       events: OrcaListener = OrcaListener.noop
-  ): AgentResult[B] =
+  )(using Host): AgentResult[B] =
     ObservedTurn(live, events).drain(
       answerUnattended(autoApprove, events)
     )
@@ -36,24 +37,27 @@ private[backend] object AutonomousDrain:
   private def answerUnattended(
       autoApprove: AutoApprove,
       events: OrcaListener
-  )(event: ChannelEvent): Unit = event match
-    case ChannelEvent.ApproveTool(toolName, _, respond) =>
+  )(event: ChannelEvent)(using Host): Unit = event match
+    // Typed patterns: a `respond` bound by the extractor fails capture checking
+    // (scala/scala3#27738).
+    case approval: ChannelEvent.ApproveTool =>
+      val toolName = approval.toolName
       // The backend blocks waiting for our decision and autonomous mode has no
       // user to ask, so deny and surface as an error; dropping would deadlock.
       val cause = denialCause(toolName, autoApprove)
-      respond(ApprovalDecision.Deny)
+      approval.respond(ApprovalDecision.Deny)
       events.onEvent(
         OrcaEvent.Error(
           s"Denied $toolName: $cause; autonomous mode cannot prompt"
         )
       )
       events.onEvent(OrcaEvent.ToolDenied(toolName, None))
-    case ChannelEvent.UserQuestion(_, respond) =>
+    case question: ChannelEvent.UserQuestion =>
       // The ask_user MCP bridge isn't wired in autonomous mode (see
       // `TurnMode.Autonomous`), so this should be unreachable. If it
       // ever fires, the bridge thread is blocked on `respond` — unblock it
       // rather than leak the thread.
-      respond("[autonomous mode: no user available to answer]")
+      question.respond("[autonomous mode: no user available to answer]")
       events.onEvent(
         OrcaEvent.Error(
           "ask_user fired during an autonomous call; auto-answered"

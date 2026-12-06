@@ -1,5 +1,9 @@
 package orca.backend
 
+import orca.effect.Host
+import orca.testkit.Effects.given
+import orca.testkit.Effects
+
 import orca.AgentTurnFailed
 import orca.agents.{BackendTag, WireSessionId}
 import orca.events.{TurnDebit, Usage}
@@ -29,7 +33,7 @@ class DecodedTurnTeardownTest extends munit.FunSuite:
     def line(
         state: Unit,
         line: String
-    ): Step[BackendTag.ClaudeCode.type, Unit] =
+    )(using Host): Step[BackendTag.ClaudeCode.type, Unit] =
       if line == "done" then
         Step.Settle(
           (),

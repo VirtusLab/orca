@@ -1,6 +1,7 @@
 package orca.shell.menu
 
 import orca.gitref.BranchName
+import orca.effect.FileSystem
 import orca.json.JsonFile
 import orca.progress.{FlowSource, ProgressHeader, ProgressLog, ProgressScan}
 import orca.shell.actions.FlowResolution
@@ -31,6 +32,7 @@ private[menu] case class InterruptedRun(
   * signal. No exit-code bookkeeping needed.
   */
 private[menu] object ResumeDetector:
+  private given FileSystem = FileSystem.ambient
 
   /** The newest unfinished progress log's flow+prompt, or `None` when there is
     * nothing to offer: nothing found by the scan (see

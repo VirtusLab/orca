@@ -1,7 +1,8 @@
 package orca.shell
 
 import orca.{OrcaDir, RunKey}
-import orca.testkit.{GitRepo, TempDirs}
+import orca.testkit.{Effects, GitRepo, TempDirs}
+import orca.testkit.Effects.given
 import orca.tools.Worktrees
 import ox.discard
 

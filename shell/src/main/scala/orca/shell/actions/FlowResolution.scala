@@ -1,6 +1,7 @@
 package orca.shell.actions
 
 import orca.OrcaDir
+import orca.effect.FileSystem
 import orca.shell.{OrcaBuild, ShellEnv}
 import orca.discovery.Origin
 import orca.progress.FlowSource
@@ -21,6 +22,7 @@ import scala.util.control.NonFatal
   * `ui.select` (a non-interactive CLI caller in particular).
   */
 private[shell] object FlowResolution:
+  private given FileSystem = FileSystem.ambient
 
   /** [[FlowCatalog.list]] across all three tiers of `env`, guarding the project
     * tier's component chain against a committed symlink first
@@ -59,7 +61,7 @@ private[shell] object FlowResolution:
     )
     pathHit match
       case Some(path) => Right(fromPath(path))
-      case None =>
+      case None       =>
         if ref.contains("/") then Left(s"no such flow file: $ref")
         else byName(ref)
 
@@ -81,7 +83,7 @@ private[shell] object FlowResolution:
   ): Either[String, DiscoveredFlow] =
     source match
       case FlowSource.Catalog(name) => byName(name)
-      case FlowSource.File(path) =>
+      case FlowSource.File(path)    =>
         recordedFile(path).filter(os.isFile) match
           case Some(file) => Right(fromPath(file))
           case None       => Left(s"no flow file at $path")
@@ -108,7 +110,7 @@ private[shell] object FlowResolution:
       flows: List[DiscoveredFlow]
   ): String =
     nearMatches(ref, flows) match
-      case Nil => s"no flow named '$ref' found in the catalog"
+      case Nil     => s"no flow named '$ref' found in the catalog"
       case matches =>
         s"no flow named '$ref'; did you mean: ${matches.mkString(", ")}?"
 

@@ -30,7 +30,7 @@ The parameters are:
 - `interaction`: your own `orca.backend.Interaction`, the object that asks the
   user questions and shows approval requests, for example over Slack instead
   of the terminal. It is not exported from `orca.*`, so import it by its full
-  path.
+  path. `drive` takes a `Host`, which each event's `respond` needs.
 - `extraListeners`: additional `OrcaListener`s, which receive the run's events
   (stages, agent turns, tool calls).
 - `branchNaming`: `Some(BranchNamingStrategy.issue(handle))`, with an
@@ -64,9 +64,10 @@ Factories exist for all five harnesses: `ClaudeAgents.default(w)`,
 `CodexAgents.default(w)`, `GeminiAgents.default(w)`, `PiAgents.default(w)` and
 `OpencodeAgents.default(w, launcher)`. The accessors they offer are listed in
 [Backends](../api/backends.md). Each slot has the type
-`AgentWiring => Ox ?=> <Harness>Agent`. The factory runs inside the run's
-[Ox](https://ox.softwaremill.com/) scope, so a harness can tie a long-lived
-process to it; OpenCode uses this for its shared `opencode serve`.
+`AgentWiring => (Ox, Host) ?=> <Harness>Agent`. The factory runs inside the
+run's [Ox](https://ox.softwaremill.com/) scope, so a harness can tie a
+long-lived process to it; OpenCode uses this for its shared `opencode serve`.
+The `Host` gives the factory the run's capabilities.
 
 `OpencodeLauncher.ollama("qwen3-coder")` starts that server via `ollama launch
 opencode`, with that one model pinned, see

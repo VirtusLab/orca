@@ -1,6 +1,7 @@
 package orca.backend
 
 import orca.agents.BackendTag
+import orca.effect.Host
 import orca.events.OrcaListener
 
 /** The channel that connects a flow to its user. `listeners` are registered on
@@ -21,7 +22,7 @@ trait Interaction:
     */
   def drive[B <: BackendTag](
       turn: ObservedTurn[B]
-  ): AgentResult[B]
+  )(using Host): AgentResult[B]
 
   /** Release any background resources (worker threads, channels, etc.). The
     * runtime calls this once after the flow body completes, regardless of

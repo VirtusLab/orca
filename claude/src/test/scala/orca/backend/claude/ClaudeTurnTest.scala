@@ -1,5 +1,6 @@
 package orca.backend.claude
 
+import orca.testkit.Effects.given
 import orca.agents.Model
 import orca.events.{TurnDebit, Usage}
 import orca.testkit.Usages.usage
@@ -277,7 +278,7 @@ class ClaudeTurnTest extends munit.FunSuite:
     live.cancel()
     live.awaitResult() match
       case Left(_: OrcaInteractiveCancelled) => ()
-      case other =>
+      case other                             =>
         fail(s"expected Left(OrcaInteractiveCancelled), got: $other")
     assertEquals(process.sigIntCount, 1)
 

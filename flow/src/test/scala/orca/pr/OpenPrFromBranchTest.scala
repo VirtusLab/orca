@@ -1,5 +1,6 @@
 package orca.pr
 
+import orca.testkit.Effects.given
 import munit.FunSuite
 import orca.{
   BoundedDiff,

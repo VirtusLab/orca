@@ -1,5 +1,6 @@
 package orca.backend.gemini
 
+import orca.testkit.Effects.given
 import orca.agents.{Model, WireSessionId}
 import orca.events.TurnDebit
 import orca.testkit.Usages.usage
@@ -544,7 +545,7 @@ class GeminiTurnTest extends munit.FunSuite:
     live.cancel()
     live.awaitResult() match
       case Left(_: OrcaInteractiveCancelled) => ()
-      case other =>
+      case other                             =>
         fail(s"expected Left(OrcaInteractiveCancelled), got: $other")
     assertEquals(process.sigIntCount, 1)
 

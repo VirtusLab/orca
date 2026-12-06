@@ -1,11 +1,12 @@
 package orca.pr
 
+import orca.effect.Host
 import orca.{FlowContext, FlowControl, OutsideStage, fail, gh, git, tracedStage}
 import orca.agents.Agent
 import orca.review.OpenFindings
 import orca.tools.{PrHandle, PrReadiness}
 
-import ox.either.orThrow
+import orca.safe.prelude.orThrow
 
 /** Push the current feature branch and open a PR for it, as three separate
   * [[stage]]s: push → summarise → create. Split because a stage commits only on
@@ -57,7 +58,7 @@ def openPrFromBranch(
     context: Option[String] = None,
     instructions: String = PrPrompts.Summarise,
     readiness: Option[PrReadiness] = None
-)(using FlowContext, FlowControl, OutsideStage): PrHandle =
+)(using FlowContext, FlowControl, OutsideStage, Host): PrHandle =
   summon[FlowControl].assertAtFlowBody("openPrFromBranch(...)")
   reportOpenFindings(openFindings)
   // A refusal throws inside its stage, so it is never recorded and a resume

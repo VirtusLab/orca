@@ -18,8 +18,7 @@ import orca.backend.{
   IdScheme,
   SessionSupport,
   SubprocessSpawn,
-  SystemPromptComposer,
-  TurnResources
+  SystemPromptComposer
 }
 import orca.subprocess.CliRunner
 import orca.backend.mcp.{
@@ -29,8 +28,11 @@ import orca.backend.mcp.{
   McpHost,
   RepoMcpServer
 }
-import orca.tools.{GitTool, OsGitHubTool, OsGitTool}
+import orca.effect.{Clock, FileSystem, Host, Network, Processes}
+import orca.tools.{GitTool, OsGitHubTool}
 import orca.backend.claude.streamjson.OutboundMessage
+import orca.concurrency.defaultBufferCapacity
+import orca.safe.prelude.given
 import ox.{Ox, ResourceScope}
 
 import scala.concurrent.duration.FiniteDuration
@@ -55,14 +57,18 @@ private[claude] final case class TurnMcp(
   */
 private[orca] class ClaudeBackend(
     cli: CliRunner,
-    private[claude] val projectsDir: os.Path = os.home / ".claude" / "projects",
-    /** Shared between the spawn path ([[open]]) and the existence probe (see
-      * [[sessions]]): claude writes a session's transcript under
-      * `<projectsDir>/<cwdSlug(workDir)>/<id>.jsonl`, so both sides reading the
-      * SAME field keeps the probe honest. The `os.pwd` default serves only
-      * bare/test construction; the runtime passes the flow's real `workDir`.
+    /** Builds the `GitTool` behind the repo-read MCP tools, given [[workDir]]:
+      * they read the repository the agent is looking at.
       */
-    override val workDir: os.Path = os.pwd
+    gitAt: os.Path -> GitTool,
+    /** [[ClaudeBackend.transcriptProbe]] in production. */
+    transcriptExists: (os.Path, String) -> FileSystem ?-> Boolean,
+    /** Shared between the spawn path ([[open]]) and the existence probe (see
+      * [[sessions]]): claude writes a session's transcript under a directory
+      * derived from its cwd, so both sides reading the SAME field keeps the
+      * probe honest.
+      */
+    override val workDir: os.Path
 ) extends AgentBackend[BackendTag.ClaudeCode.type]:
 
   /** Claude's sessions live on disk (`~/.claude/projects/.../<id>.jsonl`) and
@@ -75,13 +81,9 @@ private[orca] class ClaudeBackend(
     */
   val tag: BackendTag.ClaudeCode.type = BackendTag.ClaudeCode
 
-  /** Backs the repo-read MCP tools. Derived from `workDir` rather than injected
-    * so it cannot disagree with the directory claude is spawned in — the whole
-    * point of the tools is to read the repository the agent is looking at.
-    */
-  private val git: GitTool = new OsGitTool(workDir)
-
   export ClaudeArgs.enforcementCell
+
+  private val git: GitTool = gitAt(workDir)
 
   override def structuredOutputMode: StructuredOutputMode =
     StructuredOutputMode.Tool
@@ -96,10 +98,7 @@ private[orca] class ClaudeBackend(
   val sessions: SessionSupport[BackendTag.ClaudeCode.type] =
     SessionSupport.durable(
       IdScheme.ClientClaimed,
-      id =>
-        os.exists(
-          projectsDir / ClaudeBackend.cwdSlug(workDir) / s"$id.jsonl"
-        )
+      id => transcriptExists(workDir, id)
     )
 
   /** Spawn `claude` in stream-json mode, write the opening user message, close
@@ -119,7 +118,7 @@ private[orca] class ClaudeBackend(
     */
   override protected[orca] def open(
       turn: TurnRequest[BackendTag.ClaudeCode.type]
-  )(using Ox): LiveTurn[BackendTag.ClaudeCode.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.ClaudeCode.type] =
     import turn.*
     val askUser: Option[AskUserSession] =
       Option.when(mode.isInteractive)(AskUserSession.allocate())
@@ -168,7 +167,9 @@ private[orca] class ClaudeBackend(
     * only place a tier is mapped to a server. Everything else the turn derives
     * from a server maps over the returned list.
     */
-  private def turnServers(tools: ToolSet)(using Ox): List[TurnMcp] =
+  private def turnServers(
+      tools: ToolSet
+  )(using Ox, Clock, Network, Processes): List[TurnMcp] =
     // The read-only tiers drop `Bash` along with the write tools, so the host
     // serves the git reads back. `NoTools` gets no repo access at all.
     val readOnlyTier = tools match
@@ -212,14 +213,14 @@ private[orca] class ClaudeBackend(
   private def writeMcpConfig(
       askUser: Option[McpHost],
       servers: List[TurnMcp]
-  )(using ResourceScope): os.Path =
+  )(using scope: ResourceScope, fs: FileSystem): os.Path =
     val entries =
       askUser.map(host =>
         AskUserMcpServer.ServerName ->
           McpConfig.HttpServer(host.url, AskUserMcpServer.ToolTimeout)
       ) ++
         servers.map(s => s.name -> McpConfig.HttpServer(s.host.url, s.timeout))
-    TurnResources.tempFile(
+    fs.tempFile(
       McpConfig.render(entries.toMap),
       prefix = "orca-mcp-",
       suffix = ".json"
@@ -233,14 +234,23 @@ private[orca] class ClaudeBackend(
   private def writeSystemPrompt(
       config: AgentConfig,
       hints: List[String]
-  )(using ResourceScope): os.Path =
-    TurnResources.tempFile(
+  )(using scope: ResourceScope, fs: FileSystem): os.Path =
+    fs.tempFile(
       SystemPromptComposer.combine(config, hints.reduceOption(_ + "\n\n" + _)),
       prefix = "orca-system-prompt-",
       suffix = ".md"
     )
 
 object ClaudeBackend:
+
+  /** Whether claude has a transcript for session `id` started in `workDir`;
+    * `projectsDir` is claude's `~/.claude/projects`.
+    */
+  def transcriptProbe(
+      projectsDir: os.Path
+  ): (os.Path, String) -> FileSystem ?-> Boolean =
+    (workDir, id) =>
+      summon[FileSystem].exists(projectsDir / cwdSlug(workDir) / s"$id.jsonl")
 
   /** Derives the project-directory slug that claude uses under
     * `~/.claude/projects/`. E.g. `/home/foo/.bar` → `-home-foo--bar`.

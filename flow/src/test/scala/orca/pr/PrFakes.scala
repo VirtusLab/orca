@@ -2,12 +2,12 @@
 // into the real `stage` machinery over a seeded repo.
 package orca.pr
 
+import orca.effect.Processes
 import orca.{RunKey, TestFlowContext, TestFlowControl, TestRun, WorkspaceWrite}
 import orca.agents.{Agent, BackendTag}
 import orca.tools.{
   GitHubAvailability,
   NoDefaultBase,
-  OsGitTool,
   PrCreateFailed,
   PrHandle,
   PrReadiness,
@@ -17,6 +17,7 @@ import orca.tools.{
 import orca.progress.{BranchMode, ProgressHeader, ProgressStore}
 import orca.sessions.TestSessionStore
 import orca.testkit.{
+  Effects,
   GitRepo,
   PassthroughPrompts,
   PushlessGit,
@@ -26,6 +27,7 @@ import orca.testkit.{
   branchName,
   prHandle
 }
+import orca.testkit.Effects.given
 import orca.events.{EventDispatcher, OrcaListener}
 
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -49,7 +51,7 @@ private[pr] class RecordingGit(
     pushAnswer: => Either[PushFailure, Unit],
     base: => Either[NoDefaultBase, String]
 ) extends PushlessGit(underlying, branchDiff, pushAnswer, base):
-  override def push()(using WorkspaceWrite) =
+  override def push()(using WorkspaceWrite, Processes) =
     calls.add("push"): Unit
     super.push()
 
@@ -66,14 +68,17 @@ private[pr] class RecordingGh(
     bodies: ConcurrentLinkedQueue[String],
     readinesses: ConcurrentLinkedQueue[Option[PrReadiness]]
 ) extends StubGitHubTool:
-  override def availability(): GitHubAvailability =
+  override def availability()(using
+      orca.effect.Clock,
+      Processes
+  ): GitHubAvailability =
     calls.add("availability"): Unit
     availabilityAnswer
   override def createPr(
       title: String,
       body: String,
       readiness: Option[PrReadiness]
-  )(using WorkspaceWrite) =
+  )(using WorkspaceWrite, orca.effect.Clock, Processes) =
     calls.add("createPr"): Unit
     readinesses.add(readiness): Unit
     bodies.add(body): Unit
@@ -176,7 +181,7 @@ private[pr] def prRun(
       new EventDispatcher(List(listener)),
       "p",
       wiredGit = Some(
-        new RecordingGit(new OsGitTool(dir), calls, branchDiff, push, base)
+        new RecordingGit(Effects.gitTool(dir), calls, branchDiff, push, base)
       ),
       wiredGh = Some(
         new RecordingGh(calls, availability, createPr, prBodies, prReadinesses)

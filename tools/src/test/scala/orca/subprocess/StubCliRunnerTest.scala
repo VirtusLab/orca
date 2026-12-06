@@ -1,5 +1,6 @@
 package orca.subprocess
 
+import orca.testkit.Effects.given
 class StubCliRunnerTest extends munit.FunSuite:
   test("returns the canned response and records the call"):
     val canned = CliResult(exitCode = 0, stdout = "hi", stderr = "")

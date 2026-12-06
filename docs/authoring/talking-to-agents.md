@@ -126,14 +126,14 @@ summary instead of raw JSON; the library's `Plan` has one.
 
 | Call | Conversation | Survives crash/resume | Mode | Output | Needs | In a fork |
 |---|---|---|---|---|---|---|
-| `agent.run(prompt)` | new, one turn | no | autonomous | text | `InStage` | yes |
-| `agent.resultAs[O].{autonomous,interactive}.run(input)` | new, one turn | no | either, as called | `O` | `InStage` | yes* |
-| `agent.chat()` → `chat.run(prompt)` / `chat.resultAs[O]....run(input)` | new, then continued by every turn | no | either, as called | text or `O` | `InStage` | yes* |
-| `agent.session(name, seed)` → `session.run(prompt)` / `session.resultAs[O].run(input)` | named; resumed, or restarted from the seed if the harness lost it | yes | autonomous | text or `O` | `FlowContext`, `FlowControl`, `InStage`, `WorkspaceWrite` | no |
-| `session.chat` → as `Chat` | the session's | no (turns not recorded) | either, as called | text or `O` | `InStage` | yes* |
-| `Plan.{autonomous,interactive}.*` → `WithChat`; `.reviewed()`, `.chat` | new planning conversation | no | as named | `O` | `FlowContext`, `InStage` | yes* |
-| `reviewAndFixLoop` / `reviewThenFix` | new reviewer chats; continues `coderSession` | the coder session does | autonomous | findings | `FlowContext`, `FlowControl`, `InStage`, `WorkspaceWrite` | no |
-| `lint(commands, agent)` | new, or continues a `Lint.summariser` | no | autonomous | `ReviewResult` | `FlowContext`, `InStage` | yes |
+| `agent.run(prompt)` | new, one turn | no | autonomous | text | `InStage`, `Host` | yes |
+| `agent.resultAs[O].{autonomous,interactive}.run(input)` | new, one turn | no | either, as called | `O` | `InStage`, `Host` | yes* |
+| `agent.chat()` → `chat.run(prompt)` / `chat.resultAs[O]....run(input)` | new, then continued by every turn | no | either, as called | text or `O` | `InStage`, `Host` | yes* |
+| `agent.session(name, seed)` → `session.run(prompt)` / `session.resultAs[O].run(input)` | named; resumed, or restarted from the seed if the harness lost it | yes | autonomous | text or `O` | `FlowContext`, `FlowControl`, `InStage`, `WorkspaceWrite`, `Host` | no |
+| `session.chat` → as `Chat` | the session's | no (turns not recorded) | either, as called | text or `O` | `InStage`, `Host` | yes* |
+| `Plan.{autonomous,interactive}.*` → `WithChat`; `.reviewed()`, `.chat` | new planning conversation | no | as named | `O` | `FlowContext`, `InStage`, `Host` | yes* |
+| `reviewAndFixLoop` / `reviewThenFix` | new reviewer chats; continues `coderSession` | the coder session does | autonomous | findings | `FlowContext`, `FlowControl`, `InStage`, `WorkspaceWrite`, `Host` | no |
+| `lint(commands, agent)` | new, or continues a `Lint.summariser` | no | autonomous | `ReviewResult` | `FlowContext`, `InStage`, `Host` | yes |
 
 \* Interactive turns share your terminal: run them one at a time. The "Needs"
 column lists the [capabilities](capabilities.md) each call takes.

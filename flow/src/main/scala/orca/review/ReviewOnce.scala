@@ -2,6 +2,7 @@ package orca.review
 
 // Capture checked so the reviewer fan-out below is checked like the loop's
 // (see ReviewLoop.scala's header).
+import orca.effect.Host
 import language.experimental.captureChecking
 import language.experimental.separationChecking
 
@@ -24,9 +25,14 @@ def reviewOnce(
     diff: ReviewDiff,
     userRequest: Option[String] = None,
     reviewerSelection: ReviewerSelector = ReviewerSelector.agentDriven
-)(using ctx: FlowContext, ev: InStage, fc: FlowControl): ReviewReport =
+)(using
+    ctx: FlowContext,
+    ev: InStage,
+    fc: FlowControl,
+    host: Host
+): ReviewReport =
   val source = ReviewDiff.resolve(diff) match
-    case Right(s) => s
+    case Right(s)      => s
     case Left(skipped) =>
       throw new OrcaFlowException(s"cannot review: ${skipped.describe}")
   val sample = source.sample()

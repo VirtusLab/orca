@@ -3,16 +3,14 @@ package orca.tools
 import orca.{OrcaFlowException, WorkspaceWrite}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.gitref.{BranchName, CommitHash, Head}
-import orca.subprocess.{CappedResult, QuietProc}
-import ox.either
-import ox.either.ok
+import orca.effect.{FileSystem, Processes}
+import orca.subprocess.{CappedResult, CliResult}
 
-import java.nio.charset.StandardCharsets
-import scala.util.control.NonFatal
+import orca.safe.prelude.{*, given}
 
-/** `RuntimeGit` implementation that shells out to the `git` CLI via os-lib.
-  * Contract semantics are specified on the trait; this class handles the
-  * subprocess plumbing.
+/** `RuntimeGit` implementation that shells out to the `git` CLI. Contract
+  * semantics are specified on the trait; this class handles the subprocess
+  * plumbing.
   *
   * `events` publishes [[OrcaEvent.Step]]s for operations shown in the event log
   * (branch switches, commits, pushes), and [[OrcaEvent.Bookkeeping]] for the
@@ -20,7 +18,7 @@ import scala.util.control.NonFatal
   * `OrcaListener.noop`.
   */
 private[orca] class OsGitTool(
-    workDir: os.Path = os.pwd,
+    workDir: os.Path,
     events: OrcaListener = OrcaListener.noop
 ) extends RuntimeGit:
 
@@ -28,7 +26,8 @@ private[orca] class OsGitTool(
     events.onEvent(OrcaEvent.Step(message))
 
   def createBranch(name: BranchName)(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      procs: Processes
   ): Either[BranchAlreadyExists, Unit] =
     ws.check("git.createBranch")
     if branchExists(name) then Left(new BranchAlreadyExists(name))
@@ -39,7 +38,7 @@ private[orca] class OsGitTool(
 
   def checkout(
       name: BranchName
-  )(using ws: WorkspaceWrite): Either[BranchNotFound, Unit] =
+  )(using ws: WorkspaceWrite, procs: Processes): Either[BranchNotFound, Unit] =
     ws.check("git.checkout")
     if !branchExists(name) then Left(new BranchNotFound(name))
     else
@@ -48,15 +47,17 @@ private[orca] class OsGitTool(
       step(s"Switched to branch '${name.value}'")
       Right(())
 
-  def checkoutDetached(at: CommitHash)(using ws: WorkspaceWrite): Unit =
+  def checkoutDetached(
+      at: CommitHash
+  )(using ws: WorkspaceWrite, procs: Processes): Unit =
     ws.check("git.checkoutDetached")
     val _ = git("checkout", "--detach", at.value)
     step(s"Switched to detached HEAD at ${at.short}")
 
-  def branchExists(name: BranchName): Boolean =
+  def branchExists(name: BranchName)(using Processes): Boolean =
     git("branch", "--list", name.value).trim.nonEmpty
 
-  def dirtyPaths(): List[String] =
+  def dirtyPaths()(using Processes): List[String] =
     // The untracked mode is explicit because `status.showUntrackedFiles=no` in
     // a user's git config would otherwise hide untracked paths from every
     // consumer of this.
@@ -67,7 +68,9 @@ private[orca] class OsGitTool(
       .filter(_.nonEmpty)
       .toList
 
-  def ensureClean(stashMessage: String)(using ws: WorkspaceWrite): Unit =
+  def ensureClean(
+      stashMessage: String
+  )(using ws: WorkspaceWrite, procs: Processes): Unit =
     ws.check("git.ensureClean")
     if dirtyPaths().nonEmpty then
       val _ = git("stash", "push", "-u", "-m", stashMessage)
@@ -76,7 +79,8 @@ private[orca] class OsGitTool(
       )
 
   def commit(message: String)(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      procs: Processes
   ): Either[NothingToCommit, Unit] =
     ws.check("git.commit")
     val _ = gitWithDiagnostics("add", "-A")
@@ -87,14 +91,16 @@ private[orca] class OsGitTool(
       Right(())
 
   def commitOnly(path: os.Path, message: String)(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      procs: Processes
   ): Unit =
     ws.check("git.commitOnly")
     val _ = git("add", "--", path.toString)
     commitPathspec(path, message)
 
   def forceCommitOnly(path: os.Path, message: String)(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      procs: Processes
   ): Unit =
     ws.check("git.forceCommitOnly")
     val _ = git("add", "-f", path.toString)
@@ -103,11 +109,15 @@ private[orca] class OsGitTool(
   /** Commit the already-staged `path` and nothing else: the commit pathspec
     * keeps anything else staged or dirty out.
     */
-  private def commitPathspec(path: os.Path, message: String): Unit =
+  private def commitPathspec(path: os.Path, message: String)(using
+      Processes
+  ): Unit =
     val _ = git("commit", "-m", message, "--", path.toString)
     events.onEvent(OrcaEvent.Bookkeeping(s"Committed: $message"))
 
-  def forceAdd(path: os.Path)(using ws: WorkspaceWrite): Unit =
+  def forceAdd(
+      path: os.Path
+  )(using ws: WorkspaceWrite, procs: Processes): Unit =
     ws.check("git.forceAdd")
     val _ = git("add", "-f", path.toString)
 
@@ -116,14 +126,14 @@ private[orca] class OsGitTool(
     * by the commit path where a bare stderr line ("unable to read tree X") is
     * not enough to diagnose the actual repo state.
     */
-  private def gitWithDiagnostics(args: String*): String =
+  private def gitWithDiagnostics(args: String*)(using Processes): String =
     val result = gitProc("git" +: args)
-    if result.exitCode == 0 then result.out.text()
+    if result.exitCode == 0 then result.stdout
     else
       throw OrcaFlowException(
         OsGitTool.gitFailureMessage(
           args.mkString(" "),
-          result.err.text(),
+          result.stderr,
           gitDiagnostics()
         )
       )
@@ -133,18 +143,21 @@ private[orca] class OsGitTool(
     * sub-command is swallowed-and-tagged on failure rather than thrown, so a
     * broken repo can't shadow the original failure with a second one.
     */
-  private def gitDiagnostics(): OsGitTool.GitDiagnostics =
+  private def gitDiagnostics()(using Processes): OsGitTool.GitDiagnostics =
     def tryRun(args: String*): String =
       val r = gitProc("git" +: args)
-      if r.exitCode == 0 then r.out.text()
+      if r.exitCode == 0 then r.stdout
       else
-        s"<git ${args.mkString(" ")} failed (exit ${r.exitCode}): ${r.err.text().trim}>"
+        s"<git ${args.mkString(" ")} failed (exit ${r.exitCode}): ${r.stderr.trim}>"
     OsGitTool.GitDiagnostics(
       status = tryRun("status", "--porcelain"),
       fsck = tryRun("fsck", "--no-progress")
     )
 
-  def push()(using ws: WorkspaceWrite): Either[PushFailure, Unit] =
+  def push()(using
+      ws: WorkspaceWrite,
+      procs: Processes
+  ): Either[PushFailure, Unit] =
     ws.check("git.push")
     // Uses `gitProc` (returns the result) rather than `git` (throws on
     // non-zero) so failure stderr can be inspected to split the recoverable
@@ -156,7 +169,7 @@ private[orca] class OsGitTool(
       step("Pushed to origin")
       Right(())
     else
-      val stderr = result.err.text()
+      val stderr = result.stderr
       // Order isn't load-bearing: `push()` targets a single ref per call, so
       // its stderr carries at most one rejection reason (divergence vs. policy
       // decline are mutually exclusive for the same ref).
@@ -167,10 +180,10 @@ private[orca] class OsGitTool(
       else fail("git push", result)
 
   // `symbolic-ref --quiet` exits 1 exactly when HEAD is detached.
-  def head(): Head =
+  def head()(using Processes): Head =
     val result = gitProc(Seq("git", "symbolic-ref", "--quiet", "HEAD"))
     result.exitCode match
-      case 0 => Head.OnBranch(OsGitTool.branchOf(result.out.text().trim))
+      case 0 => Head.OnBranch(OsGitTool.branchOf(result.stdout.trim))
       case 1 =>
         Head.Detached(
           headCommit().getOrElse(
@@ -179,24 +192,24 @@ private[orca] class OsGitTool(
         )
       case _ => fail("git symbolic-ref HEAD", result)
 
-  def headCommit(): Option[CommitHash] =
+  def headCommit()(using Processes): Option[CommitHash] =
     revParse("HEAD").flatMap(CommitHash.from)
 
   // Exits 0 for an ancestor, 1 for a resolvable commit that isn't one, and 128
   // when `commit` doesn't resolve at all (a pruned object, a rebased-away
   // commit, a fresh clone) — only 0 is a usable base, so the rest collapse to
   // false.
-  def isAncestorOfHead(commit: CommitHash): Boolean =
+  def isAncestorOfHead(commit: CommitHash)(using Processes): Boolean =
     probeSucceeds("merge-base", "--is-ancestor", commit.value, "HEAD")
 
   /** The hash `ref` resolves to, `None` when it doesn't resolve. `--verify`
     * makes an unresolvable ref a non-zero exit rather than an echo of the ref
     * itself; `--quiet` keeps that off stderr.
     */
-  private def revParse(ref: String): Option[String] =
+  private def revParse(ref: String)(using Processes): Option[String] =
     probe("rev-parse", "--verify", "--quiet", ref)
 
-  def isIgnored(relPath: os.SubPath): Boolean =
+  def isIgnored(relPath: os.SubPath)(using Processes): Boolean =
     // check-ignore exits 0 when the path is ignored, 1 when it isn't, and 128
     // on error (e.g. not a git repo) — only 0 means ignored, so the error
     // cases collapse to false without special-casing.
@@ -205,22 +218,22 @@ private[orca] class OsGitTool(
   // `--quiet` makes an unset `origin/HEAD` exit 1 without a message, so any
   // other non-zero exit is git failing. The full ref rather than `--short`,
   // which prints `remotes/origin/<x>` when a local branch `origin/<x>` exists.
-  def defaultBranch(): Option[String] =
+  def defaultBranch()(using Processes): Option[String] =
     val result =
       gitProc(Seq("git", "symbolic-ref", "--quiet", OsGitTool.OriginHeadRef))
     result.exitCode match
       case 0 =>
-        Some(result.out.text().trim.stripPrefix(OsGitTool.OriginRefsPrefix))
+        Some(result.stdout.trim.stripPrefix(OsGitTool.OriginRefsPrefix))
       case 1 => None
       // Not `fail`: this refusal stops a run at preflight, so it names the fix.
       case exit =>
         throw OrcaFlowException(
           s"cannot read the default branch from origin/HEAD (exit $exit: " +
-            s"${result.err.text().trim}) — fix the repository, or reset " +
+            s"${result.stderr.trim}) — fix the repository, or reset " +
             "origin/HEAD with `git remote set-head origin -a`, and re-run"
         )
 
-  def upstreamHas(path: os.Path): Boolean =
+  def upstreamHas(path: os.Path)(using Processes): Boolean =
     // `cat-file -e <rev>:<path>` exits 0 only when that path resolves to an
     // object in the revision's tree. Both misses collapse to a non-zero exit:
     // `@{upstream}` failing to resolve (no upstream configured, no remote) and
@@ -235,7 +248,8 @@ private[orca] class OsGitTool(
     catch case NonFatal(_) => false
 
   def discardUncommitted(untracked: UntrackedFiles)(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      procs: Processes
   ): Unit =
     ws.check("git.discardUncommitted")
     val _ = git("reset", "--hard")
@@ -252,13 +266,14 @@ private[orca] class OsGitTool(
         )
 
   def snapshotUncommitted()(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      procs: Processes
   ): Either[SnapshotFailed, Option[UncommittedSnapshot]] =
     ws.check("git.snapshotUncommitted")
     val result = gitProc(Seq("git", "stash", "create"))
-    val out = result.out.text().trim
+    val out = result.stdout.trim
     if result.exitCode != 0 then
-      Left(SnapshotFailed(s"git stash create: ${result.err.text().trim}"))
+      Left(SnapshotFailed(s"git stash create: ${result.stderr.trim}"))
     // `stash create` prints nothing when no tracked file differs from HEAD.
     else if out.isEmpty then Right(None)
     else
@@ -271,17 +286,18 @@ private[orca] class OsGitTool(
           Left(SnapshotFailed("HEAD does not resolve to a commit"))
 
   def restoreSnapshot(snapshot: UncommittedSnapshot)(using
-      ws: WorkspaceWrite
+      ws: WorkspaceWrite,
+      procs: Processes
   ): Either[SnapshotFailed, Unit] =
     ws.check("git.restoreSnapshot")
     val result =
       gitProc(Seq("git", "stash", "apply", "--index", snapshot.commit.value))
     if result.exitCode == 0 then Right(())
-    else Left(SnapshotFailed(s"git stash apply: ${result.err.text().trim}"))
+    else Left(SnapshotFailed(s"git stash apply: ${result.stderr.trim}"))
 
-  def uncommittedDiff(): String = trackedDiff("HEAD")
+  def uncommittedDiff()(using Processes): String = trackedDiff("HEAD")
 
-  private def trackedDiff(since: String): String =
+  private def trackedDiff(since: String)(using Processes): String =
     marked(gitCapped(("diff" +: since +: OsGitTool.wholeRepoExceptOrca)*))
 
   /** `--stat` summary of the same change set as [[uncommittedDiff]]. */
@@ -289,18 +305,23 @@ private[orca] class OsGitTool(
   // — git's default width elides leading directories
   // (`.../orca/tools/GitTool.scala`), which defeats the point of naming files;
   // 200 clears any path this side of pathological.
-  private def diffStat(): String =
+  private def diffStat()(using Processes): String =
     git(("diff" +: "--stat=200" +: "HEAD" +: OsGitTool.wholeRepoExceptOrca)*)
 
-  def changedFiles(since: Option[CommitHash]): List[String] =
-    allFileStats(since, untrackedPaths()).map(_.path)
+  def changedFiles(since: Option[CommitHash])(using Processes): List[String] =
+    val prefix = workDirPrefix()
+    allFileStats(prefix, since, untrackedPaths(prefix)).map(_.path)
 
-  def trackedChangedFiles(since: CommitHash): List[String] =
-    allFileStats(Some(since), Nil).map(_.path)
+  def trackedChangedFiles(since: CommitHash)(using Processes): List[String] =
+    allFileStats(workDirPrefix(), Some(since), Nil).map(_.path)
 
-  def reviewChanges(since: Option[CommitHash]): ReviewSample =
-    val untracked = untrackedPaths()
-    val (tracked, bytesRead) = trackedSample(since)
+  def reviewChanges(since: Option[CommitHash])(using
+      FileSystem,
+      Processes
+  ): ReviewSample =
+    val prefix = workDirPrefix()
+    val untracked = untrackedPaths(prefix)
+    val (tracked, bytesRead) = trackedSample(prefix, since)
     val pieces = untrackedPieces(untracked, bytesRead)
     val trackedPaths = tracked.files.map(_.path).toSet
     // A path can be both: deleted from the index, and back on disk. Its new-file
@@ -319,7 +340,10 @@ private[orca] class OsGitTool(
   /** The tracked part of [[reviewChanges]], with stats and patch from one `git
     * diff` so the two describe the same change set, and the bytes read for it.
     */
-  private def trackedSample(since: Option[CommitHash]): (ReviewSample, Int) =
+  private def trackedSample(
+      prefix: String,
+      since: Option[CommitHash]
+  )(using Processes): (ReviewSample, Int) =
     val rev = since.fold("HEAD")(_.value)
     // `--no-color`, `--no-ext-diff` and `--submodule=short` pin the patch to
     // git's own one-part-per-file text whatever the user's config says, which
@@ -334,7 +358,8 @@ private[orca] class OsGitTool(
       else GitDiffOutput.Read.Whole
     GitDiffOutput.splitNumstatPatch(result.out) match
       case Some((numstat, patch)) =>
-        val files = workDirRelative(GitDiffOutput.parseNumstat(numstat))
+        val files =
+          workDirRelative(prefix, GitDiffOutput.parseNumstat(numstat))
         val sample = ReviewSample(
           diff = marked(result.copy(out = patch)),
           files = files,
@@ -346,7 +371,7 @@ private[orca] class OsGitTool(
       case None if result.truncated =>
         val diff = trackedDiff(rev)
         (
-          ReviewSample(diff, allFileStats(since, Nil), Map.empty),
+          ReviewSample(diff, allFileStats(prefix, since, Nil), Map.empty),
           utf8Size(diff)
         )
       case None => (ReviewSample("", Nil, Map.empty), 0)
@@ -371,19 +396,23 @@ private[orca] class OsGitTool(
   // them relative to `workDir` instead, and the translation then adds `../` hops
   // and names the wrong files.
   private def allFileStats(
+      prefix: String,
       since: Option[CommitHash],
       untracked: List[String]
-  ): List[ChangedFile] =
+  )(using Processes): List[ChangedFile] =
     val args =
       "diff" +: "--numstat" +: "-z" +: "--no-relative" +:
         since.fold("HEAD")(_.value) +: OsGitTool.wholeRepoExceptOrca
     withUntracked(
-      workDirRelative(GitDiffOutput.parseNumstat(git(args*))),
+      workDirRelative(prefix, GitDiffOutput.parseNumstat(git(args*))),
       untracked
     )
 
-  private def workDirRelative(files: List[ChangedFile]): List[ChangedFile] =
-    files.map(f => f.copy(path = asWorkDirRelative(f.path)))
+  private def workDirRelative(
+      prefix: String,
+      files: List[ChangedFile]
+  ): List[ChangedFile] =
+    files.map(f => f.copy(path = asWorkDirRelative(prefix, f.path)))
 
   private def withUntracked(
       tracked: List[ChangedFile],
@@ -392,8 +421,8 @@ private[orca] class OsGitTool(
     (tracked ++ untracked.map(ChangedFile(_, FileChange.New)))
       .distinctBy(_.path)
 
-  def pendingChanges(): PendingChanges =
-    val untracked = untrackedPaths()
+  def pendingChanges()(using FileSystem, Processes): PendingChanges =
+    val untracked = untrackedPaths(workDirPrefix())
     val tracked = trackedDiff("HEAD")
     PendingChanges(
       stat = diffStat(),
@@ -412,7 +441,7 @@ private[orca] class OsGitTool(
   private def untrackedPieces(
       untracked: List[String],
       sizeSoFar: Int
-  ): List[OsGitTool.UntrackedPiece] =
+  )(using FileSystem, Processes): List[OsGitTool.UntrackedPiece] =
     val budget = OsGitTool.MaxReadBytes
 
     @scala.annotation.tailrec
@@ -422,7 +451,7 @@ private[orca] class OsGitTool(
         acc: List[OsGitTool.UntrackedPiece]
     ): List[OsGitTool.UntrackedPiece] =
       remaining match
-        case Nil => acc.reverse
+        case Nil          => acc.reverse
         case path :: rest =>
           val piece =
             if size >= budget then
@@ -439,7 +468,7 @@ private[orca] class OsGitTool(
   // would let rendering continue past a cut and put the cut marker
   // mid-document.
   private def utf8Size(piece: String): Int =
-    piece.getBytes(StandardCharsets.UTF_8).length
+    piece.getBytes(UTF_8).length
 
   /** Untracked, non-`.orca/` paths anywhere in the repository, relative to
     * `workDir`. Untracked directories are recursed into, so an entry is
@@ -449,32 +478,30 @@ private[orca] class OsGitTool(
   // `--untracked-files=all` is what makes that recursion happen; the default
   // mode lists only the directory. `-z` NUL-delimits records so a path
   // containing a space or newline parses unambiguously.
-  private def untrackedPaths(): List[String] =
-    val orcaDir = s"$workDirPrefix${orca.OrcaDir.Name}"
+  private def untrackedPaths(prefix: String)(using Processes): List[String] =
+    val orcaDir = s"$prefix${orca.OrcaDir.Name}"
     git("status", "--porcelain", "--untracked-files=all", "-z")
       .split('\u0000')
       .toList
       .filter(_.startsWith("?? "))
       .map(_.stripPrefix("?? "))
       .filterNot(p => p == orcaDir || p.startsWith(s"$orcaDir/"))
-      .map(asWorkDirRelative)
+      .map(asWorkDirRelative(prefix, _))
 
   /** Where `workDir` sits relative to the repository root (`"sub/"`, or `""`
     * when it IS the root). `git status --porcelain` reports paths from the
     * root, while everything else here - the `.orca` exclusion, `--no-index`
     * arguments - is relative to `workDir`, so the two need translating between.
-    * Probed once per instance.
     */
-  private lazy val workDirPrefix: String =
+  private def workDirPrefix()(using Processes): String =
     probe("rev-parse", "--show-prefix").getOrElse("")
 
   /** A repo-root-relative path as `workDir` sees it: inside `workDir` the
     * prefix comes off, above it the path needs `..` hops back up.
     */
-  private def asWorkDirRelative(rootRelative: String): String =
-    if rootRelative.startsWith(workDirPrefix) then
-      rootRelative.drop(workDirPrefix.length)
-    else "../" * workDirPrefix.count(_ == '/') + rootRelative
+  private def asWorkDirRelative(prefix: String, rootRelative: String): String =
+    if rootRelative.startsWith(prefix) then rootRelative.drop(prefix.length)
+    else "../" * prefix.count(_ == '/') + rootRelative
 
   /** Render an untracked file as a new-file unified diff, without staging it
     * (`add -N` would mutate the index — this doesn't). `git diff --no-index`
@@ -490,7 +517,10 @@ private[orca] class OsGitTool(
     * background build removing its own temp file), and a sample missing one
     * file beats an aborted flow.
     */
-  private def untrackedFileDiff(relPath: String): OsGitTool.UntrackedPiece =
+  private def untrackedFileDiff(relPath: String)(using
+      FileSystem,
+      Processes
+  ): OsGitTool.UntrackedPiece =
     undiffableReason(relPath) match
       case Some(reason) =>
         OsGitTool.UntrackedPiece.Unsectioned(s"# skipped $relPath: $reason\n")
@@ -520,36 +550,43 @@ private[orca] class OsGitTool(
     * path inside (`error: Could not access 'x/null'`), which takes
     * [[untrackedFileDiff]]'s failure branch. A nested repository is recognised
     * by its `.git` entry — a directory in a clone, a file in a linked worktree,
-    * hence `os.exists` rather than `os.isDir`.
+    * hence `exists` rather than `isDir`.
     *
     * Symlinks to a file or to nothing are diffable, as mode 120000.
     */
-  private def undiffableReason(relPath: String): Option[String] =
-    val path = workDir / os.RelPath(relPath)
-    if os.isLink(path) && os.isDir(path) then Some("symlink to a directory")
-    else if os.exists(path / ".git") then Some("nested git repository")
-    else None
+  private def undiffableReason(relPath: String)(using
+      fs: FileSystem
+  ): Option[String] =
+    orca.safe.prelude.relPath(relPath).map(workDir / _) match
+      case None => Some("not a relative path")
+      case Some(path) if fs.isLink(path) && fs.isDir(path) =>
+        Some("symlink to a directory")
+      case Some(path) if fs.exists(path / ".git") =>
+        Some("nested git repository")
+      case Some(_) => None
 
   // `--end-of-options` so a `base` spelled like a flag is refused as a
   // revision rather than obeyed (`--output=<path>` would write a file).
-  def diffVsBase(base: String): String =
+  def diffVsBase(base: String)(using Processes): String =
     marked(gitCapped("diff", "--end-of-options", s"$base...HEAD"))
 
   // `--short` gives git's shortest unambiguous spelling of the target, which
   // `diff` accepts as is. A failed read falls through to the fallbacks: unlike
   // `defaultBranch`, which protects a branch, a wrong diff base is safe.
-  def defaultBase(): Either[NoDefaultBase, String] =
+  def defaultBase()(using Processes): Either[NoDefaultBase, String] =
     probe("symbolic-ref", "--short", OsGitTool.OriginHeadRef)
       .orElse(List("origin/main", "origin/master").find(refExists))
       .toRight(new NoDefaultBase)
 
-  private def refExists(ref: String): Boolean = revParse(ref).isDefined
+  private def refExists(ref: String)(using Processes): Boolean = revParse(
+    ref
+  ).isDefined
 
   def show(
       rev: String,
       paths: List[String],
       detail: ShowDetail
-  ): Either[GitReadFailed, String] = either:
+  )(using Processes): Either[GitReadFailed, String] = either:
     val checkedRev = GitRead.rev(rev).ok()
     val checkedPaths = paths.map(GitRead.path(_).ok())
     val pathspec =
@@ -590,13 +627,15 @@ private[orca] class OsGitTool(
   private def changesAnyPath(
       checkedRev: String,
       pathspec: Seq[String]
-  ): Either[GitReadFailed, Boolean] =
+  )(using Processes): Either[GitReadFailed, Boolean] =
     gitRead(
       Seq("show", "--name-only", "--format=", "--end-of-options", checkedRev)
         ++ pathspec
     ).map(_.out.nonEmpty)
 
-  def fileAt(rev: String, path: String): Either[GitReadFailed, String] = either:
+  def fileAt(rev: String, path: String)(using
+      Processes
+  ): Either[GitReadFailed, String] = either:
     val checkedRev = GitRead.rev(rev).ok()
     val checkedPath = GitRead.path(path).ok()
     val blob = s"$checkedRev:$checkedPath"
@@ -635,13 +674,17 @@ private[orca] class OsGitTool(
     * cut diff and carries on, while `fileAt` refuses, and only the caller knows
     * which its answer can survive.
     */
-  private def gitRead(args: Seq[String]): Either[GitReadFailed, CappedResult] =
+  private def gitRead(args: Seq[String])(using
+      Processes
+  ): Either[GitReadFailed, CappedResult] =
     val result = gitProcCapped("git" +: args)
     if result.exitCode != 0 then
       Left(new GitReadFailed.Refused(result.err.trim))
     else Right(result)
 
-  def deleteBranch(name: BranchName)(using ws: WorkspaceWrite): Unit =
+  def deleteBranch(
+      name: BranchName
+  )(using ws: WorkspaceWrite, procs: Processes): Unit =
     ws.check("git.deleteBranch")
     try
       if head() != Head.OnBranch(name) then
@@ -652,7 +695,7 @@ private[orca] class OsGitTool(
   def branchHasChangesExcludingOrca(
       since: CommitHash,
       featureBranch: BranchName
-  ): Boolean =
+  )(using Processes): Boolean =
     // Two-dot diff (direct) to see all changes the feature branch has vs
     // `since`, minus the orca bookkeeping directory, so only substantive code
     // changes count. `--quiet` answers on the exit code alone: 0 when the two
@@ -671,35 +714,37 @@ private[orca] class OsGitTool(
     * git (or ssh it spawns) can block the flow on an interactive credential or
     * passphrase prompt.
     */
-  private def gitProc(args: Seq[String]): os.CommandResult =
-    QuietProc.call(args, cwd = workDir, env = OsGitTool.nonInteractiveEnv)
+  private def gitProc(args: Seq[String])(using procs: Processes): CliResult =
+    procs.call(args, cwd = workDir, env = OsGitTool.nonInteractiveEnv)
 
   /** Trimmed stdout of a read-only git command that exited 0; `None` on a
     * non-zero exit, empty output, or a subprocess error — the shared shape of
     * this tool's best-effort reads, which answer "not known" rather than
     * aborting the flow.
     */
-  private def probe(args: String*): Option[String] =
+  private def probe(args: String*)(using Processes): Option[String] =
     probeStdout(args).map(_.trim).filter(_.nonEmpty)
 
   /** Whether a read-only git command exited 0, for the probes that answer on
     * their exit code alone and print nothing — which [[probe]] cannot tell from
     * a failure.
     */
-  private def probeSucceeds(args: String*): Boolean =
+  private def probeSucceeds(args: String*)(using Processes): Boolean =
     probeStdout(args).isDefined
 
-  private def probeStdout(args: Seq[String]): Option[String] =
+  private def probeStdout(args: Seq[String])(using Processes): Option[String] =
     try
       val result = gitProc("git" +: args)
-      if result.exitCode == 0 then Some(result.out.text()) else None
+      if result.exitCode == 0 then Some(result.stdout) else None
     catch case NonFatal(_) => None
 
   /** [[gitProc]] for a command whose output size is set by what it reads rather
     * than by its arguments, keeping at most [[OsGitTool.MaxReadBytes]] of it.
     */
-  private def gitProcCapped(args: Seq[String]): CappedResult =
-    QuietProc.callCapped(
+  private def gitProcCapped(
+      args: Seq[String]
+  )(using procs: Processes): CappedResult =
+    procs.callCapped(
       args,
       maxBytes = OsGitTool.MaxReadBytes,
       cwd = workDir,
@@ -710,26 +755,26 @@ private[orca] class OsGitTool(
     * unrecoverable git failure. Callers handle the EXPECTED non-zero exits
     * (rejected push, "already exists") as `Left`s before reaching here.
     */
-  private def fail(label: String, result: os.CommandResult): Nothing =
-    failWith(label, result.exitCode, result.err.text().trim)
+  private def fail(label: String, result: CliResult): Nothing =
+    failWith(label, result.exitCode, result.stderr.trim)
 
   private def failWith(label: String, exitCode: Int, stderr: String): Nothing =
     throw OrcaFlowException(s"$label failed (exit $exitCode): $stderr")
 
-  private def git(args: String*): String =
-    // Route through QuietProc so git's stderr ("Switched to a new branch",
+  private def git(args: String*)(using Processes): String =
+    // Route through `procs` so git's stderr ("Switched to a new branch",
     // etc.) is captured rather than leaked to the parent terminal, where it
     // would tear the renderer's status row. Branch-state changes surface in the
     // event log via the `step` calls in the public methods above.
     val result = gitProc("git" +: args)
     if result.exitCode != 0 then fail(s"git ${args.mkString(" ")}", result)
-    result.out.text()
+    result.stdout
 
   /** [[git]] for a command whose output is bounded only by what it reads.
     * [[marked]] stays outside rather than folded in, since
     * [[untrackedFileDiff]] marks a result whose exit code it checks itself.
     */
-  private def gitCapped(args: String*): CappedResult =
+  private def gitCapped(args: String*)(using Processes): CappedResult =
     val result = gitProcCapped("git" +: args)
     if result.exitCode != 0 then
       failWith(s"git ${args.mkString(" ")}", result.exitCode, result.err.trim)
@@ -837,7 +882,7 @@ private[orca] object OsGitTool:
     * a user's custom `GIT_SSH_COMMAND` is preserved.
     */
   private[tools] val nonInteractiveEnv: Map[String, String] =
-    val baseSsh = sys.env.getOrElse("GIT_SSH_COMMAND", "ssh")
+    val baseSsh = scala.util.Properties.envOrElse("GIT_SSH_COMMAND", "ssh")
     Map(
       "GIT_TERMINAL_PROMPT" -> "0",
       "GIT_SSH_COMMAND" -> s"$baseSsh -o BatchMode=yes"
