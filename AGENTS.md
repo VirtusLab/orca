@@ -112,22 +112,27 @@ capture checking. It ignores tapir's schema annotations, and the
 `*SchemaParityTest` suites pin its output to tapir's; `SchemaParityCoverageTest`
 fails when a derivation site has no parity entry.
 
-The prelude's `pipe` and `tap` are inline, and Scala 3.10.1 types an inline
-argument's proxy without its captures: on a value that captures a capability
-they can fail capture checking ("Found `X^{fs}`, Required `X`"). Use a named
-`val` there instead.
-
-In 3.10.1, `List.maxByOption` takes a pure function, so a key that uses a
-capability fails ("capability fs cannot flow into capture set {}"): `map` to
-`(value, key)` pairs first, then `maxByOption(_._2)`.
-
-Scala 3.10.1's `SafeRefs.checker` shares a mutable flag across compiler
-instances in one JVM, so concurrent safe-mode compiles report false "Cannot
-refer to ..." errors; `build.sbt` compiles one module at a time. The flag can
-stay stuck in a long-lived sbt server: if those errors appear, `sbt shutdown`.
-
 Migrating a module: sbt reports only 100 errors; `set ThisBuild / maxErrors
 := 2000` shows them all.
+
+#### Compiler workarounds
+
+Revisit on each Scala or library upgrade: undo a workaround, and keep the undo
+if the forced rebuild stays clean.
+
+| Issue (Scala 3.10.1) | Upstream | Workaround | Where |
+|---|---|---|---|
+| Concurrent safe-mode compiles in one JVM report false "Cannot refer to ... from safe code" (shared state in `SafeRefs.checker`); it can stick in a long-lived sbt server (`sbt shutdown`) | [#27737](https://github.com/scala/scala3/issues/27737) | one compile at a time | `build.sbt` `Tags.limit` |
+| `CaptureOps.boxDeeply` crashes on an inline by-name wrapper | [#26783](https://github.com/scala/scala3/issues/26783), fixed on main | non-inline facades | `orca.concurrency` (`useInScope`, `releaseAfterScope`) |
+| An inline argument's proxy loses its captures ("Found `X^{fs}`, Required `X`") | [#27736](https://github.com/scala/scala3/issues/27736) | `discard` is non-inline; on a capturing value use a named `val` instead of `pipe`/`tap` | `prelude` |
+| A zero-field case class pattern (`case A() =>`) fails capture checking | [#27735](https://github.com/scala/scala3/issues/27735) | type pattern `case _: (A[?] \| B[?])` | `DecodedTurn` |
+| `IArray` factories return `IArray^{any}` under separation checking (implied by safe mode) | [#27734](https://github.com/scala/scala3/issues/27734) | build `IArray`s in core | `prelude.utf8Bytes`, `FileSystem.read*`, `JsonCodec` |
+| Plain code naming an `@experimental` capability marker (`assumeSafe`, `ExclusiveCapability`) fails | by design | `captureChecking` import; `@experimental` test class | `exports.scala`, `FlowControl`, `InStage`, `WorkspaceWrite`, `NoTaintCanaryTest` |
+| `given f(using h: Host): X^{h}` doesn't parse | [#27733](https://github.com/scala/scala3/issues/27733) | parenthesize: `(X^{h})` | capability companions' `fromHost` |
+| An enum-case extractor binding a `Host`-taking function fails capture checking, depending on file order | [#27738](https://github.com/scala/scala3/issues/27738) | typed patterns | `AutonomousDrain` |
+| tapir's `Schema.derived` and `constValueTuple(...).toList` fail capture checking | — | own `SchemaDerivation` | `orca.json` |
+| tapir's `Schema.derived` inlines deprecated `Predef.ArrowAssoc` | — | `-Wconf` for tests | `build.sbt` |
+| `maxBy`/`maxByOption`/`minBy`/`minByOption` take a pure function (standard library) | by design | `map` to `(value, key)` pairs, then `maxByOption(_._2)` | `SetupPreflight` |
 
 ## The stage-bound runtime
 

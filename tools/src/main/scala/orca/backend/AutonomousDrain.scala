@@ -38,7 +38,8 @@ private[backend] object AutonomousDrain:
       autoApprove: AutoApprove,
       events: OrcaListener
   )(event: ChannelEvent)(using Host): Unit = event match
-    // Typed patterns: a `respond` bound by the extractor fails capture checking.
+    // Typed patterns: a `respond` bound by the extractor fails capture checking
+    // (scala/scala3#27738).
     case approval: ChannelEvent.ApproveTool =>
       val toolName = approval.toolName
       // The backend blocks waiting for our decision and autonomous mode has no

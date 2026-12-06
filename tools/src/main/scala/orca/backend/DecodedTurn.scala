@@ -131,6 +131,7 @@ private[backend] object DecodedTurn:
               if !cancelled then
                 progress = progress.phase match
                   case Phase.Done(_) => progress
+                  // Type pattern: `case X() | Y()` fails capture checking (scala/scala3#27735).
                   case _: (Phase.BetweenMessages[?] | Phase.InMessage[?]) =>
                     step(progress, line)
             None
@@ -233,6 +234,7 @@ private[backend] object DecodedTurn:
         case Phase.Done(Settled.Succeeded(result))      => Right(result)
         case Phase.Done(Settled.Failed(message, debit)) =>
           Left(new AgentTurnFailed(withContext(message), debit))
+        // Type pattern: `case X() | Y()` fails capture checking (scala/scala3#27735).
         case _: (Phase.BetweenMessages[?] | Phase.InMessage[?]) =>
           val debit = decoder.failedTurnDebit(progress.state)
           // A cancel's kill can make the in-flight read throw rather than EOF,

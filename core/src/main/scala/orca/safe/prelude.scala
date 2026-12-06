@@ -14,7 +14,8 @@ import scala.language.implicitConversions
 object prelude:
   extension [A](a: A)
     // Not inline: Scala 3.10.1 types an inline argument's proxy without its
-    // captures, so `.discard` on a capturing value fails capture checking.
+    // captures, so `.discard` on a capturing value fails capture checking
+    // (scala/scala3#27736).
     def discard: Unit = ()
     inline def pipe[B](inline f: A => B): B = f(a)
     inline def tap(inline f: A => Unit): A =

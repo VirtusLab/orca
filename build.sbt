@@ -20,7 +20,7 @@ javacOptions ++= Seq("--release", "21")
 
 // Scala 3.10.1's safe-mode checker (`SafeRefs.checker`) shares a mutable flag
 // across compiler instances in one JVM, so concurrent safe-mode compiles report
-// false "Cannot refer to ..." errors. Remove once fixed upstream.
+// false "Cannot refer to ..." errors (scala/scala3#27737).
 Global / concurrentRestrictions += Tags.limit(Tags.Compile, 1)
 
 // tapir's Magnolia `Schema.derived`, which the schema-parity tests compare
