@@ -49,12 +49,6 @@ class SafeModeExposureTest extends munit.FunSuite:
       "def f(): HttpClient = JdkHttpClient(\"http://127.0.0.1:1\", \"u\", \"p\")"
     ),
     (
-      "the local HTTP server implementation",
-      "LocalServer",
-      "orca.effect",
-      "def f()(using ox.Ox): Int = LocalServer.serve(Nil, scala.concurrent.duration.Duration(1, \"s\"))"
-    ),
-    (
       "os-lib directly",
       "read",
       "orca.fixture",

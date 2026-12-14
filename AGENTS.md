@@ -62,8 +62,8 @@ plain (wiring, terminal, logging, file locks). `core` is the trusted base, and t
   JsonCodec, JsonSchemas}`.
   Safe code uses `derives JsonCodec` where plain code uses `derives
   ConfiguredJsonValueCodec`.
-- Effect implementations (`QuietProc`, `OsPipedSubProcess`, `LocalServer`,
-  `JdkHttpClient`, `CookieScan`) are not `@assumeSafe`; safe code reaches them
+- Effect implementations (`QuietProc`, `OsPipedSubProcess`, `JdkHttpClient`,
+  `CookieScan`) are not `@assumeSafe`; safe code reaches them
   through a capability only (`SafeModeExposureTest`).
 
 The capability rule, in safe modules:
@@ -90,9 +90,13 @@ invisible (see "Waiting on Ox" below).
 
 Untracked by design: logging (diagnostics only), classpath resources
 (`PromptResource`, `resourceText`; part of the program), `currentThread`
-(reads only the calling thread), and events (`OrcaListener.onEvent`,
+(reads only the calling thread), events (`OrcaListener.onEvent`,
 `FlowContext.emit`: an in-process hand-off; listeners' effects run on actors
-and forks charged under rule 3).
+and forks charged under rule 3), and in-memory state in a `Ref` (a closure
+typed as pure may update one).
+
+Safe mode does not turn on separation checking; files that need it import
+`separationChecking`.
 
 `lifecycle` takes the PATH probe and the worktree file lock (`WorktreeLock`) as
 values from `flowEntry`. A backend's `*Agents` object, and its `*AgentsTest`,
@@ -126,7 +130,7 @@ if the forced rebuild stays clean.
 | `CaptureOps.boxDeeply` crashes on an inline by-name wrapper | [#26783](https://github.com/scala/scala3/issues/26783), fixed on main | non-inline facades | `orca.concurrency` (`useInScope`, `releaseAfterScope`) |
 | An inline argument's proxy loses its captures ("Found `X^{fs}`, Required `X`") | [#27736](https://github.com/scala/scala3/issues/27736) | `discard` is non-inline; on a capturing value use a named `val` instead of `pipe`/`tap` | `prelude` |
 | A zero-field case class pattern (`case A() =>`) fails capture checking | [#27735](https://github.com/scala/scala3/issues/27735) | type pattern `case _: (A[?] \| B[?])` | `DecodedTurn` |
-| `IArray` factories return `IArray^{any}` under separation checking (implied by safe mode) | [#27734](https://github.com/scala/scala3/issues/27734) | build `IArray`s in core | `prelude.utf8Bytes`, `FileSystem.read*`, `JsonCodec` |
+| `IArray` factories return `IArray^{any}` under strict mutability (on in safe mode and with separation checking) | [#27734](https://github.com/scala/scala3/issues/27734) | build `IArray`s in core | `prelude.utf8Bytes`, `FileSystem.read*`, `JsonCodec` |
 | Plain code naming an `@experimental` capability marker (`assumeSafe`, `ExclusiveCapability`) fails | by design | `captureChecking` import; `@experimental` test class | `exports.scala`, `FlowControl`, `InStage`, `WorkspaceWrite`, `NoTaintCanaryTest` |
 | `given f(using h: Host): X^{h}` doesn't parse | [#27733](https://github.com/scala/scala3/issues/27733) | parenthesize: `(X^{h})` | capability companions' `fromHost` |
 | An enum-case extractor binding a `Host`-taking function fails capture checking, depending on file order | [#27738](https://github.com/scala/scala3/issues/27738) | typed patterns | `AutonomousDrain` |
@@ -485,10 +489,13 @@ with a test pinning the observed wire shape.
   in an actor; other mutable state stays in method bodies, or, when shared
   across threads, in an `AtomicReference` over an immutable value updated by a
   pure function (`CostTracker`, `DeniedToolTracker`) — `orca.concurrency.Ref` in safe
-  modules. Safe mode rejects `var` fields, so there an actor's state, and
-  state confined to one thread (`StageFrames`), is a `Ref` too. Never `caps.SharedCapability` + `caps.Stateful` for it: that tracks
-  nothing. `@volatile` and `synchronized` still compile in safe mode, so review
-  is the gate.
+  modules. Safe mode rejects `var` fields outside `caps.Stateful`/`caps.Mutable`
+  classes, so there an actor's state, and state confined to one thread
+  (`StageFrames`), is a `Ref` too: a `Mutable` field would count as a stored
+  capability, and `Mutable` has no atomic update. Keeping safe code off
+  `java.util.concurrent` and mutable collections is review policy: safe mode
+  still accepts `@volatile`, `synchronized`, `AtomicReference(0)` (without
+  `new`) and `java.util.ArrayList()`.
 - Opaque-type aliases for domain string labels (e.g. `Title`, `SessionId`).
 - Recoverable failures return `Either[E, T]` where `E <: OrcaFlowException`;
   system failures throw. Use Ox's `.orThrow` at the call site when the

@@ -6,8 +6,9 @@ import caps.assumeSafe
 import ox.{Ox, ResourceScope}
 import sttp.shared.Identity
 import sttp.tapir.server.ServerEndpoint
+import sttp.tapir.server.netty.sync.NettySyncServer
 
-import scala.concurrent.duration.FiniteDuration
+import scala.concurrent.duration.{DurationInt, FiniteDuration}
 import scala.annotation.implicitNotFound
 
 /** Authority to open network connections and bind local servers. */
@@ -25,7 +26,17 @@ final class Network private () extends caps.SharedCapability:
       endpoints: List[ServerEndpoint[Any, Identity]],
       requestTimeout: FiniteDuration
   )(using Ox): Int =
-    LocalServer.serve(endpoints, requestTimeout)
+    NettySyncServer()
+      .host("127.0.0.1")
+      .port(0)
+      .modifyConfig(
+        // Netty requires the idle timeout to exceed the request timeout.
+        _.requestTimeout(requestTimeout)
+          .idleTimeout(requestTimeout + 1.minute)
+      )
+      .addEndpoints(endpoints)
+      .start()
+      .port
 
   /** An HTTP/1.1 client for the server at `baseUrl`, sending Basic auth
     * preemptively on every request. Shut down when the enclosing scope ends,
