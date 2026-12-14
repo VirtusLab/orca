@@ -14,7 +14,7 @@ import scala.util.NotGiven
 
 // The Ox operations, and the few JVM concurrency primitives, that safe code
 // uses. Ox's types (`Ox`, `Fork`, `Channel`, …) and their members need no
-// forwarder.
+// forwarder. Remove the forwarders once safe code may reference Ox.
 
 @assumeSafe
 inline def supervised[T](inline body: Ox ?=> T): T = ox.supervised(body)
@@ -87,6 +87,7 @@ def rendezvousChannel[T]: Channel[T] = Channel.rendezvous[T]
   */
 @assumeSafe
 def actor[T](logic: T^)(using Ox, BufferCapacity): ox.channels.ActorRef[T] =
+  // Drop `unsafeAssumePure` once Ox is capture-checked (softwaremill/ox#469).
   ox.channels.Actor.create[T](caps.unsafe.unsafeAssumePure(logic))
 
 /** What `source` delivers, read lazily until it is done or errored. Each `next`

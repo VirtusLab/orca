@@ -110,10 +110,7 @@ class McpHostTest extends munit.FunSuite:
       assert(message.contains("illegal number"), message)
       assert(!message.contains('\n'), message)
 
-  /** POST one JSON-RPC message to a running host. The client is closed rather
-    * than left to a finalizer: its idle keep-alive connection otherwise holds
-    * the binding open, and `stop()` waits ten seconds for it.
-    */
+  /** POST one JSON-RPC message to a running host. */
   private def call(url: String, rpc: String): HttpResponse[String] =
     val request = HttpRequest
       .newBuilder()

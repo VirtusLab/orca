@@ -14,8 +14,6 @@ class NetworkTest extends munit.FunSuite:
   private val ping =
     endpoint.get.in("ping").out(stringBody).handleSuccess(_ => "pong")
 
-  // Closed before the scope ends: an idle keep-alive connection makes the
-  // server's stop wait out its graceful-shutdown timeout.
   private def get(port: Int): String =
     val request =
       HttpRequest.newBuilder(URI.create(s"http://127.0.0.1:$port/ping")).build()

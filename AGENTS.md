@@ -86,7 +86,7 @@ The capability rule, in safe modules:
 
 Capture checking can't verify rule 3: Ox's `fork`/`actor` return a plain
 `Fork[T]`/`ActorRef[T]`, so a capture that outlives its start call is
-invisible.
+invisible (see "Waiting on Ox" below).
 
 Untracked by design: logging (diagnostics only), classpath resources
 (`PromptResource`, `resourceText`; part of the program), `currentThread`
@@ -133,6 +133,20 @@ if the forced rebuild stays clean.
 | tapir's `Schema.derived` and `constValueTuple(...).toList` fail capture checking | — | own `SchemaDerivation` | `orca.json` |
 | tapir's `Schema.derived` inlines deprecated `Predef.ArrowAssoc` | — | `-Wconf` for tests | `build.sbt` |
 | `maxBy`/`maxByOption`/`minBy`/`minByOption` take a pure function (standard library) | by design | `map` to `(value, key)` pairs, then `maxByOption(_._2)` | `SetupPreflight` |
+
+#### Waiting on Ox
+
+Revisit when Ox changes:
+
+- **Ox is capture-checked**
+  ([softwaremill/ox#469](https://github.com/softwaremill/ox/issues/469)):
+  delete `CheckedPar` and call Ox directly; drop `unsafeAssumePure` in
+  `concurrency.actor`; rule 3 becomes checkable, so revisit
+  `NoStoredCapabilityTest`'s `ProjectionOwner` exception.
+- **Safe code may reference Ox** (Ox compiled in safe mode, or its API
+  `@assumeSafe`): remove the forwarders in `orca.concurrency` and the
+  prelude's `either`, `catching`, `ok` and `orThrow`; `ox.either` brings back
+  the nesting check.
 
 ## The stage-bound runtime
 
@@ -183,7 +197,8 @@ most easily broken:
   the thread that minted it, and every gated write calls
   `WorkspaceWrite.check`, which throws off that thread (the `FlowControl`/`stage`
   surface has its own R12 owner-thread assert). A new gated write must call
-  `check` first. Ox itself is not yet capture-checked; once
+  `check` first. Ox itself is not yet capture-checked
+  ([softwaremill/ox#469](https://github.com/softwaremill/ox/issues/469)); once
   it is, rejection moves to `ox.fork` directly and `CheckedPar` is deleted.
 
 - **Progress log + recovery.** A run commits `.orca/runs/<key>.progress.json`

@@ -23,6 +23,7 @@ object prelude:
       a
 
   /** `ox.either`, without its compile-time check against nesting. */
+  // Remove, with the exports below, once safe code may reference Ox.
   // Not an export of `ox.either.apply`: `doc` can't resolve its scaladoc's
   // link to `boundary`.
   inline def either[E, A](

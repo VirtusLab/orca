@@ -25,7 +25,9 @@ class NoStoredCapabilityTest extends munit.FunSuite:
 
   private val usingClause = raw"\(\s*using\b".r
 
-  /** Actor logic built by a charged call, run only on that actor. */
+  /** Actor logic built by a charged call, run only on that actor. Revisit once
+    * Ox is capture-checked (softwaremill/ox#469).
+    */
   private val allowed: Set[String] = Set(
     "flow/src/main/scala/orca/runlog/RunEventLog.scala: clock: Clock"
   )

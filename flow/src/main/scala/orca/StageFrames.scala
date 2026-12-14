@@ -57,7 +57,7 @@ private[orca] enum SessionTurn:
   * dozens of signatures for no check the assert doesn't already make.
   * `ownerThread` (captured at construction) is asserted on every door that
   * touches the state, so a stray call from an `ox.fork` — always a fresh thread
-  * on the pinned ox 1.0.8 — throws instead of silently corrupting the frame
+  * on the pinned ox 1.1.2 — throws instead of silently corrupting the frame
   * stack / counters. Ox runs a `supervised:` block's own body on a fresh fork
   * too, so `stage(...)` from the direct body of a user-opened nested scope is
   * rejected just like an explicit `fork`. Production is unaffected: `runFlow`

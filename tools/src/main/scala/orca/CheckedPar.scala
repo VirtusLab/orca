@@ -18,11 +18,11 @@ import language.experimental.separationChecking
   * job is to keep fan-out call sites in that checked shape, and it is the
   * pinned pattern the negative-compile suite compiles fixtures against.
   *
-  * Raw Ox stays the unchecked escape hatch until Ox itself is capture-checked.
-  * These wrappers are a bridge for deletion: once `ox.fork`/`Flow` carry
-  * capture annotations, the rejection happens at the Ox call directly.
-  * Enforcement is per compilation unit — a call site is only checked if its own
-  * file carries the two language imports above.
+  * Raw Ox stays the unchecked escape hatch until Ox itself is capture-checked
+  * (softwaremill/ox#469). These wrappers are a bridge for deletion: once
+  * `ox.fork`/`Flow` carry capture annotations, the rejection happens at the Ox
+  * call directly. Enforcement is per compilation unit — a call site is only
+  * checked if its own file carries the two language imports above.
   *
   * The wrappers delegate 1:1 to Ox with no behavioral additions.
   */

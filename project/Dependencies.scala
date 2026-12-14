@@ -5,11 +5,11 @@ object Dependencies {
     val scala = "3.10.1"
     val osLib = "0.11.8"
     val jsoniter = "2.38.17"
-    // Tapir and sttp-apispec follow what V.chimp's chimp-server declares, so
-    // the classpath resolves to a single version of each; bump them together.
-    val tapir = "1.13.31"
-    val sttpApispec = "0.11.10"
-    val ox = "1.0.8"
+    // Newer than what V.chimp's chimp-server declares, so they win eviction;
+    // sttp-apispec and Ox match what V.tapir declares. Bump them together.
+    val tapir = "1.14.3"
+    val sttpApispec = "0.12.1"
+    val ox = "1.1.2"
     val mainargs = "0.7.6"
     val jline = "3.30.15"
     val fansi = "0.5.0"
