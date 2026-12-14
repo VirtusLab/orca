@@ -23,11 +23,6 @@ javacOptions ++= Seq("--release", "21")
 // false "Cannot refer to ..." errors (scala/scala3#27737).
 Global / concurrentRestrictions += Tags.limit(Tags.Compile, 1)
 
-// tapir's Magnolia `Schema.derived`, which the schema-parity tests compare
-// against, inlines `Predef.ArrowAssoc`, deprecated since Scala 3.10; `@nowarn`
-// can't reach a warning positioned in inlined code.
-Test / scalacOptions += "-Wconf:cat=deprecation&msg=ArrowAssoc:s"
-
 // Makes sbt-git answer its read-only queries with the `git` CLI instead of the
 // bundled JGit, which reads a linked worktree's `.git` *file* as a bare repo and
 // aborts project load with NoWorkTreeException — without this, sbt does not
