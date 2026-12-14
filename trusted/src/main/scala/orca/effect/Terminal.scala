@@ -29,12 +29,12 @@ object Terminal:
   @assumeSafe
   given fromHost(using h: Host): (Terminal^{h}) = h.terminal
 
-  /** For wiring and tests only: safe code cannot call this. Asks on stderr, so
-    * a question never lands in a redirected stdout, and reads stdin.
-    * Interactive when stdin and stderr are both terminals: a question on a
-    * redirected stderr would go unseen.
+  /** For wiring and tests only; safe code cannot call it. Asks on stderr, so a
+    * question never lands in a redirected stdout, and reads stdin. Interactive
+    * when stdin and stderr are both terminals: a question on a redirected
+    * stderr would go unseen.
     */
-  private[orca] def ambient: Terminal =
+  private[orca] def live: Terminal =
     new Terminal(
       () => TtyProbe.stdin() && TtyProbe.stderr(),
       question =>

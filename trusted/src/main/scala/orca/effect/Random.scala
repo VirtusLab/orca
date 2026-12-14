@@ -19,5 +19,5 @@ object Random:
   @assumeSafe
   given fromHost(using h: Host): (Random^{h}) = h.random
 
-  /** For wiring and tests only: safe code cannot call this. */
-  private[orca] def ambient: Random = new Random()
+  /** For wiring and tests only; safe code cannot call it. */
+  private[orca] def live: Random = new Random()

@@ -7,7 +7,7 @@ class FileSystemTest extends munit.FunSuite:
     teardown = os.remove.all(_)
   )
 
-  private val fs = FileSystem.ambient
+  private val fs = FileSystem.live
 
   dir.test("writeOver creates missing parent directories"): d =>
     fs.writeOver(d / "a" / "b" / "f.txt", "x")

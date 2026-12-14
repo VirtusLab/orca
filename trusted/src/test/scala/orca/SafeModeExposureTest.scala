@@ -55,46 +55,46 @@ class SafeModeExposureTest extends munit.FunSuite:
       "def f(p: os.Path): String = os.read(p)"
     ),
     (
-      "FileSystem.ambient",
-      "ambient",
+      "FileSystem.live",
+      "live",
       "orca.fixture",
-      "def f(): orca.effect.FileSystem = orca.effect.FileSystem.ambient"
+      "def f(): orca.effect.FileSystem = orca.effect.FileSystem.live"
     ),
     (
-      "Processes.ambient",
-      "ambient",
+      "Processes.live",
+      "live",
       "orca.fixture",
-      "def f(): orca.effect.Processes = orca.effect.Processes.ambient"
+      "def f(): orca.effect.Processes = orca.effect.Processes.live"
     ),
     (
-      "Network.ambient",
-      "ambient",
+      "Network.live",
+      "live",
       "orca.fixture",
-      "def f(): orca.effect.Network = orca.effect.Network.ambient"
+      "def f(): orca.effect.Network = orca.effect.Network.live"
     ),
     (
-      "Clock.ambient",
-      "ambient",
+      "Clock.live",
+      "live",
       "orca.fixture",
-      "def f(): orca.effect.Clock = orca.effect.Clock.ambient"
+      "def f(): orca.effect.Clock = orca.effect.Clock.live"
     ),
     (
-      "Random.ambient",
-      "ambient",
+      "Random.live",
+      "live",
       "orca.fixture",
-      "def f(): orca.effect.Random = orca.effect.Random.ambient"
+      "def f(): orca.effect.Random = orca.effect.Random.live"
     ),
     (
-      "Terminal.ambient",
-      "ambient",
+      "Terminal.live",
+      "live",
       "orca.fixture",
-      "def f(): orca.effect.Terminal = orca.effect.Terminal.ambient"
+      "def f(): orca.effect.Terminal = orca.effect.Terminal.live"
     ),
     (
-      "Host.ambient",
-      "ambient",
+      "Host.live",
+      "live",
       "orca.fixture",
-      "def f(): orca.effect.Host = orca.effect.Host.ambient"
+      "def f(): orca.effect.Host = orca.effect.Host.live"
     ),
     (
       "the terminal probe",

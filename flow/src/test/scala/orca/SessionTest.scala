@@ -1,5 +1,6 @@
 package orca
 
+import orca.tools.OsGitTool
 import orca.testkit.Effects.given
 import munit.FunSuite
 import orca.events.{EventDispatcher, OrcaEvent, OrcaListener}
@@ -7,7 +8,7 @@ import orca.agents.{Agent, BackendTag, SessionId, WireSessionId}
 import orca.backend.{Dispatch, IdScheme, ResumeOrigin, SessionSupport}
 import orca.runlog.TestRunLog
 import orca.sessions.SessionRecord
-import orca.testkit.{Effects, ScriptedBackend, TempDirs, TestAgent}
+import orca.testkit.{ScriptedBackend, TempDirs, TestAgent}
 
 /** Tests for `agent.session(name, seed)` get-or-create, keyed by the name and
   * the stage that minted it (ADR 0018 §2.6).
@@ -62,7 +63,7 @@ class SessionTest extends FunSuite:
         new TestFlowContext(
           new EventDispatcher(listeners),
           "p",
-          wiredGit = Some(Effects.gitTool(dir))
+          wiredGit = Some(OsGitTool(dir))
         ),
         new TestFlowControl(
           orca.progress.ProgressStore
@@ -496,8 +497,7 @@ class SessionTest extends FunSuite:
           agent.session("planner", seed = "brief").chat.id.value
         stage[String]("Implement", commitMessage):
           throw new RuntimeException(mint())
-    Effects
-      .gitTool(run.dir)
+    OsGitTool(run.dir)
       .discardUncommitted(orca.tools.UntrackedFiles.Remove)(using
         WorkspaceWrite.unsafe
       )
@@ -517,8 +517,7 @@ class SessionTest extends FunSuite:
     val minted =
       inRun(run.dir)(agent.session("implementer", seed = "brief").chat.id.value)
     os.write.over(run.dir / "dirty.txt", "uncommitted")
-    Effects
-      .gitTool(run.dir)
+    OsGitTool(run.dir)
       .ensureClean("orca: pre-resume")(using
         WorkspaceWrite.unsafe
       )

@@ -27,7 +27,7 @@ object TestRunLog:
 
   /** Starts a log in the enclosing scope; the caller calls `finish`. */
   def start(dir: os.Path, key: RunKey)(using Ox): RunEventLog =
-    given Clock = Clock.ambient
+    given Clock = Clock.live
     RunEventLog.start(
       dir,
       key,

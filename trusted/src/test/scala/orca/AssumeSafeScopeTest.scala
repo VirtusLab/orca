@@ -3,7 +3,7 @@ package orca
 import orca.testkit.RepoRoot
 
 /** `@assumeSafe` exempts code from safe-mode checking, so it stays in a fixed
-  * set of `core` files, reviewed as the trusted base.
+  * set of `trusted` files, reviewed as the trusted base.
   */
 class AssumeSafeScopeTest extends munit.FunSuite:
 
@@ -14,21 +14,21 @@ class AssumeSafeScopeTest extends munit.FunSuite:
 
   /** Capabilities and pure facades: the only files that may use it. */
   private val allowed: Set[String] = Set(
-    "core/src/main/scala/orca/concurrency/concurrency.scala",
-    "core/src/main/scala/orca/concurrency/Ref.scala",
-    "core/src/main/scala/orca/effect/Clock.scala",
-    "core/src/main/scala/orca/effect/FileSystem.scala",
-    "core/src/main/scala/orca/effect/Host.scala",
-    "core/src/main/scala/orca/effect/Network.scala",
-    "core/src/main/scala/orca/effect/Processes.scala",
-    "core/src/main/scala/orca/effect/Random.scala",
-    "core/src/main/scala/orca/effect/Terminal.scala",
-    "core/src/main/scala/orca/json/JsonCodec.scala",
-    "core/src/main/scala/orca/json/JsonData.scala",
-    "core/src/main/scala/orca/json/JsonSchemas.scala",
-    "core/src/main/scala/orca/mcp/mcp.scala",
-    "core/src/main/scala/orca/safe/Logger.scala",
-    "core/src/main/scala/orca/safe/prelude.scala"
+    "trusted/src/main/scala/orca/concurrency/concurrency.scala",
+    "trusted/src/main/scala/orca/concurrency/Ref.scala",
+    "trusted/src/main/scala/orca/effect/Clock.scala",
+    "trusted/src/main/scala/orca/effect/FileSystem.scala",
+    "trusted/src/main/scala/orca/effect/Host.scala",
+    "trusted/src/main/scala/orca/effect/Network.scala",
+    "trusted/src/main/scala/orca/effect/Processes.scala",
+    "trusted/src/main/scala/orca/effect/Random.scala",
+    "trusted/src/main/scala/orca/effect/Terminal.scala",
+    "trusted/src/main/scala/orca/json/JsonCodec.scala",
+    "trusted/src/main/scala/orca/json/JsonData.scala",
+    "trusted/src/main/scala/orca/json/JsonSchemas.scala",
+    "trusted/src/main/scala/orca/mcp/mcp.scala",
+    "trusted/src/main/scala/orca/safe/Logger.scala",
+    "trusted/src/main/scala/orca/safe/prelude.scala"
   )
 
   /** Every module's main sources, plus the flow scripts and examples. */
@@ -50,7 +50,7 @@ class AssumeSafeScopeTest extends munit.FunSuite:
     )
     assertEquals(spellings.filterNot(use.findFirstIn(_).isDefined), Nil)
 
-  test("@assumeSafe appears only in the allowed core files"):
+  test("@assumeSafe appears only in the allowed trusted files"):
     val root = RepoRoot.dir
     val users = sourceRoots(root)
       .flatMap(os.walk(_))

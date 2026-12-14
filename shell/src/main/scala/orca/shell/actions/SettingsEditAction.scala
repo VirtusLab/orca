@@ -13,7 +13,7 @@ import ox.discard
   * editor spawn is [[EditAction.editInPlace]], shared with "Edit a flow".
   */
 private[shell] object SettingsEditAction:
-  private given FileSystem = FileSystem.ambient
+  private given FileSystem = FileSystem.live
 
   /** A fresh project settings file's full starter content:
     * [[SettingsFile.Header]] (documenting `off` and the re-discovery trigger)

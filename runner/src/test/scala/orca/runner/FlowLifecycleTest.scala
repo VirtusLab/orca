@@ -63,7 +63,6 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 import orca.testkit.{
-  Effects,
   GitRepo,
   PushlessGit,
   ScriptedBackend,
@@ -256,7 +255,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // and a newly created untracked one from a second stage. Then apply failure
     // teardown.
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val prompt = "lifecycle-failure"
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
@@ -338,7 +337,7 @@ class FlowLifecycleTest extends munit.FunSuite:
 
     given WorkspaceWrite = WorkspaceWrite.unsafe
 
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val _ = git.createBranch(branchName("feat/lifecycle-resume"))
     store.writeHeader(
       ProgressHeader(
@@ -410,7 +409,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val prompt = "crash-feature"
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val startBranch = git.currentBranch()
 
     // The body failure escapes `runFlow` wrapped in `ReportedFailure` (it
@@ -447,7 +446,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // successful second run returns to the start branch.
     val workDir = GitRepo.seeded()
     val prompt = "resume-feature"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val startBranch = git.currentBranch()
     val stageOneRuns = new AtomicInteger(0)
 
@@ -622,7 +621,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val prompt = "merged-hazard"
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
 
     given WorkspaceWrite = WorkspaceWrite.unsafe
     // Commit the log on `main` (HEAD) while it names a different feature branch.
@@ -668,7 +667,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val prompt = "corrupt-log-fresh"
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val startBranch = git.currentBranch()
 
     os.makeDir.all(store.path / os.up)
@@ -708,7 +707,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // directory at the log's path is unreadable for any user, root included.
     val workDir = GitRepo.seeded()
     val prompt = "unreadable-log"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
     os.makeDir.all(store.path)
@@ -775,7 +774,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     "setup: a FRESH run refuses to start on a branch another run's log claims"
   ):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val startBranch = git.currentBranch()
     val _ = writeForeignLog(workDir, branch = startBranch)
     // Dirty on purpose: the refusal must land before the cleanliness policy,
@@ -801,7 +800,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // The check sits ahead of every mode decision; skip-branch would otherwise
     // bind straight onto the branch the interrupted run is using.
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     assert(git.createBranch(branchName("my-work")).isRight)
     val _ = writeForeignLog(workDir, branch = "my-work")
@@ -825,7 +824,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // not reach the terminal, a multi-line task must not break the message
     // apart, and a long one must not bury the guidance after it.
     val workDir = GitRepo.seeded()
-    val startBranch = Effects.gitTool(workDir).currentBranch()
+    val startBranch = OsGitTool(workDir).currentBranch()
     val esc = 27.toChar
     val _ = writeForeignLog(
       workDir,
@@ -851,7 +850,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // the one they'd actually resume — newest by mtime, as the shell's resume
     // offer picks.
     val workDir = GitRepo.seeded()
-    val startBranch = Effects.gitTool(workDir).currentBranch()
+    val startBranch = OsGitTool(workDir).currentBranch()
     val older = writeForeignLog(
       workDir,
       startBranch,
@@ -890,13 +889,13 @@ class FlowLifecycleTest extends munit.FunSuite:
 
   test("setup: a log naming a DIFFERENT branch leaves a fresh run alone"):
     val workDir = GitRepo.seeded()
-    val startBranch = Effects.gitTool(workDir).currentBranch()
+    val startBranch = OsGitTool(workDir).currentBranch()
     val _ = writeForeignLog(workDir, branch = "feat/elsewhere")
     assertNotEquals(setupFresh(workDir).featureBranch.value, startBranch)
 
   test("setup: a CORRUPT foreign log never refuses — it claims no branch"):
     val workDir = GitRepo.seeded()
-    val startBranch = Effects.gitTool(workDir).currentBranch()
+    val startBranch = OsGitTool(workDir).currentBranch()
     val foreign = writeForeignLog(workDir, branch = startBranch)
     os.write.over(foreign.path, "not json {{{")
     assertNotEquals(setupFresh(workDir).featureBranch.value, startBranch)
@@ -908,7 +907,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // case, not a conflict — and a second log naming that branch doesn't turn
     // it into one.
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val prompt = "resume-me"
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val startBranch = git.currentBranch()
@@ -938,7 +937,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // Read at the binding point, so the run's own header commit — which moves
     // HEAD — is inside the range a whole-run review sees, not before it.
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val boundAt = git.headCommit()
     val setup = setupFresh(workDir)
     assertEquals(setup.startingCommit, boundAt)
@@ -951,7 +950,7 @@ class FlowLifecycleTest extends munit.FunSuite:
   test("setup: skip-branch mode records the commit it bound at too"):
     // No branch is created here, so nothing else would capture the commit.
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     assert(git.createBranch(branchName("my-work")).isRight)
     val boundAt = git.headCommit()
@@ -974,7 +973,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // This attempt's HEAD has moved on by everything the interrupted one
     // committed, and a whole-run review must still see those changes.
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val boundAt = git.headCommit()
     val _ = setupFresh(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
@@ -987,7 +986,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // names nothing HEAD descends from, so diffing against it would widen the
     // review to unrelated history. Losing the base is the designed outcome.
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val prompt = "resume-unreachable-commit"
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val startBranch = git.currentBranch()
@@ -1036,7 +1035,7 @@ class FlowLifecycleTest extends munit.FunSuite:
 
   test("setup: skip-branch mode emits the current branch as the bound one"):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     assert(git.createBranch(branchName("my-work")).isRight)
     val prompt = "skip-branch bound event"
@@ -1080,14 +1079,14 @@ class FlowLifecycleTest extends munit.FunSuite:
 
   test("setup: --branch wins over the branch naming strategy"):
     val workDir = GitRepo.seeded()
-    val setup = setupWithBranch(workDir, "feat/x", Effects.gitTool(workDir))
+    val setup = setupWithBranch(workDir, "feat/x", OsGitTool(workDir))
     assertEquals(setup.featureBranch.value, "feat/x")
 
   test(
     "setup: an existing --branch is refused with the --skip-branch hint, before anything is stashed"
   ):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     assert(git.createBranch(branchName("feat/x")).isRight)
     assert(git.checkout(branchName("main")).isRight)
@@ -1104,7 +1103,7 @@ class FlowLifecycleTest extends munit.FunSuite:
 
   test("setup: --branch differing from the resumed run's branch is refused"):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val _ = setupWithBranch(workDir, "feat/x", git)
     val thrown = intercept[orca.OrcaFlowException]:
       setupWithBranch(workDir, "feat/y", git)
@@ -1115,7 +1114,7 @@ class FlowLifecycleTest extends munit.FunSuite:
 
   test("setup: --branch equal to the resumed run's branch resumes"):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val _ = setupWithBranch(workDir, "feat/x", git)
     assertEquals(
       setupWithBranch(workDir, "feat/x", git).featureBranch.value,
@@ -1172,7 +1171,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // a flow body actually reads when it asks for the whole-run diff base.
     val workDir = GitRepo.seeded()
     val prompt = "starting-commit-threading"
-    val boundAt = Effects.gitTool(workDir).headCommit()
+    val boundAt = OsGitTool(workDir).headCommit()
     var seen: Option[CommitHash] = None
     runFlowForTest(workDir, prompt):
       seen = summon[orca.FlowControl].startingCommit
@@ -1195,7 +1194,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       prompt: String
   ): List[String] =
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     gitignore.foreach: body =>
       given WorkspaceWrite = WorkspaceWrite.unsafe
       os.write(workDir / ".gitignore", body)
@@ -1277,7 +1276,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     FlowLifecycle.setup(
       args = args.getOrElse(OrcaArgs(prompt)).setupRequest,
       agent = agent,
-      git = git.getOrElse(Effects.gitTool(workDir)),
+      git = git.getOrElse(OsGitTool(workDir)),
       workDir = workDir,
       branchNaming = None,
       resolution = FlowLifecycle
@@ -1293,11 +1292,11 @@ class FlowLifecycleTest extends munit.FunSuite:
       emit = emit,
       worktree = None,
       onPath = PathProbe.resolves(_, _)
-    )(using Host.ambient(terminal))
+    )(using Host.live(terminal))
 
   test("setup: a committed settings file resolves into FlowSetup"):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     os.write(
       OrcaDir.settingsPath(workDir),
@@ -1319,7 +1318,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     "setup: a fresh run's header records userPrompt and the given flow source"
   ):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     os.write(
       OrcaDir.settingsPath(workDir),
@@ -1384,7 +1383,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     "setup: a malformed settings file aborts BEFORE ensureClean — no stash, branch unchanged"
   ):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     os.write(
       OrcaDir.settingsPath(workDir),
       "not-a-key = cargo fmt\n",
@@ -1421,7 +1420,7 @@ class FlowLifecycleTest extends munit.FunSuite:
 
   test("setup: an explicit override wins over a present file, file untouched"):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val fileContent = "format = cargo fmt\n"
     os.write(OrcaDir.settingsPath(workDir), fileContent, createFolders = true)
@@ -1500,7 +1499,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     )
     setup.startingTree match
       case StartingTree.Kept(Some(snapshot)) =>
-        assertEquals(Some(snapshot.base), Effects.gitTool(workDir).headCommit())
+        assertEquals(Some(snapshot.base), OsGitTool(workDir).headCommit())
       case other => fail(s"expected a kept snapshot, got $other")
 
   test(
@@ -1612,7 +1611,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val prompt = "discover-resume"
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     // The delete-to-rediscover fixture: feature branch, committed header — and
     // NO settings file when the run resumes.
@@ -1663,7 +1662,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     "discovery: legacy-ignored repo — file written, no dedicated commit, stays untracked, ignored-warning fires"
   ):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     locally:
       given WorkspaceWrite = WorkspaceWrite.unsafe
       os.write(workDir / ".gitignore", ".orca/\n")
@@ -1926,7 +1925,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // the branch should be gone.
     val workDir = GitRepo.seeded()
     val prompt = "throwaway-flow"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     supervised:
       val interaction = TerminalInteraction.start(
         out = new PrintStream(new ByteArrayOutputStream()),
@@ -1960,7 +1959,7 @@ class FlowLifecycleTest extends munit.FunSuite:
   ):
     val workDir = GitRepo.seeded()
     val prompt = "code-flow"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     var featureBranchName = ""
     supervised:
       val interaction = TerminalInteraction.start(
@@ -2041,14 +2040,14 @@ class FlowLifecycleTest extends munit.FunSuite:
   /** A run that writes a file and then calls [[openPrIfGitHub]] on GitHub. */
   private def handoffRun(workDir: os.Path = GitRepo.seeded()): HandoffRun =
     val prompt = "pr-handoff"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     var featureBranch = ""
     runFlowForTest(
       workDir,
       prompt,
       claude = summarisingClaude,
       gh = Some(new StubGh),
-      git = Some(new PushlessGit(Effects.gitTool(workDir)))
+      git = Some(new PushlessGit(OsGitTool(workDir)))
     ):
       featureBranch = summon[FlowContext].git.currentBranch()
       val _ = stage("write code"):
@@ -2158,7 +2157,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // A flow that crashes must NOT delete the branch — it needs to stay for resume.
     val workDir = GitRepo.seeded()
     val prompt = "failure-keeps-branch"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     var featureBranchName = ""
     val _ = intercept[ReportedFailure]:
       runFlowForTest(workDir, prompt):
@@ -2221,7 +2220,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // a protecting Step.
     val workDir = GitRepo.seeded()
     val prompt = "fresh-protected"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val listener = new RecordingListener
     var featureBranchName = ""
     supervised:
@@ -2271,7 +2270,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // name: it must fall back and leave the pre-existing branch untouched.
     val workDir = GitRepo.seeded()
     val prompt = "adoption-hazard"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val listener = new RecordingListener
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("taken-name"))
@@ -2343,7 +2342,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // resolving to "main".
     val workDir = GitRepo.seeded()
     val prompt = "fallback-collision-hazard"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val expectedFallback = BranchNamingStrategy.flowFallbackName(prompt)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName(expectedFallback))
@@ -2394,7 +2393,7 @@ class FlowLifecycleTest extends munit.FunSuite:
   ):
     val workDir = GitRepo.seeded()
     val prompt = "skip-branch-reuse"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("my-work"))
     val branchesBefore = branchNames(workDir)
@@ -2443,7 +2442,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // output. Teardown's untracked removal must therefore be off here.
     val workDir = GitRepo.seeded()
     val prompt = "skip-branch-dirty-teardown"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("my-work"))
     os.write(workDir / "handoff.md", "the plan")
@@ -2493,7 +2492,7 @@ class FlowLifecycleTest extends munit.FunSuite:
   test("skip-branch mode refuses to bind to a protected branch"):
     val workDir = GitRepo.seeded() // starts on "main"
     val prompt = "skip-branch-protected"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val listener = new RecordingListener
     val thrown = intercept[ReportedFailure]:
       supervised:
@@ -2580,7 +2579,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       val _ = stage("stage-two")("two-done")
     assertEquals(stageOneRuns.get(), 1, "stage one must replay, not re-run")
     // Nothing but orca's log landed on the branch, so it is deleted.
-    assertEquals(Effects.gitTool(workDir).head(), Head.Detached(start))
+    assertEquals(OsGitTool(workDir).head(), Head.Detached(start))
     assert(!branchNames(workDir).contains(featureBranch), branchNames(workDir))
 
   /** `git stash list`, one entry per line, for asserting no/some stash was
@@ -2601,7 +2600,7 @@ class FlowLifecycleTest extends munit.FunSuite:
   ):
     val workDir = GitRepo.seeded() // commits "seed.txt"
     val prompt = "skip-branch-dirty-modified"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("my-work"))
     os.write.over(workDir / "seed.txt", "modified in place")
@@ -2668,7 +2667,7 @@ class FlowLifecycleTest extends munit.FunSuite:
   ):
     val workDir = GitRepo.seeded()
     val prompt = "skip-branch-dirty-untracked"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("my-work"))
     os.write(workDir / "docs" / "plan.md", "plan notes", createFolders = true)
@@ -2732,7 +2731,7 @@ class FlowLifecycleTest extends munit.FunSuite:
   ):
     val workDir = GitRepo.seeded()
     val prompt = "skip-branch-dirty-mixed"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("my-work"))
     os.write.over(workDir / "seed.txt", "modified in place")
@@ -2775,7 +2774,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val prompt = "skip-branch-corrupt-log"
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("my-work"))
     os.write(store.path, "not json {{{", createFolders = true)
@@ -2815,7 +2814,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val prompt = "skip-branch-resume-dirty"
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("my-work"))
     // A committed header, as if a prior run got this far before being killed.
@@ -2874,7 +2873,7 @@ class FlowLifecycleTest extends munit.FunSuite:
   ):
     val workDir = GitRepo.seeded() // commits "seed.txt"
     val prompt = "keep-changes-fresh"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     os.write.over(workDir / "seed.txt", "modified in place")
     os.write(workDir / "docs" / "plan.md", "plan notes", createFolders = true)
     val listener = new RecordingListener
@@ -2942,7 +2941,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val prompt = "keep-changes-resume"
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("feat/keep-changes-resume"))
     // A committed header, as if a prior run got this far before being killed.
@@ -3154,7 +3153,7 @@ class FlowLifecycleTest extends munit.FunSuite:
           os.write.over(workDir / "seed.txt", "edited elsewhere")
           throw new RuntimeException("boom body")
     assertEquals(
-      Effects.gitTool(workDir).head(),
+      OsGitTool(workDir).head(),
       Head.OnBranch(branchName("elsewhere"))
     )
     assertEquals(os.read(workDir / "seed.txt"), "edited elsewhere")
@@ -3172,7 +3171,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // must not sweep the file in.
     val workDir = GitRepo.seeded()
     val prompt = "keep-changes-no-stage"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     os.write(workDir / "handoff.md", "the plan")
     supervised:
       val interaction = TerminalInteraction.start(
@@ -3211,7 +3210,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // `ThrowawayBranch` never treats as throwaway.
     val workDir = GitRepo.seeded()
     val prompt = "skip-branch-throwaway"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("my-empty-work"))
     supervised:
@@ -3243,7 +3242,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // (skip-branch mode) must block the delete regardless of what
     // `startingCommit` claims.
     val workDir = GitRepo.seeded() // "main"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val startedAt = git.headCommit()
     val store = ProgressStore.default(workDir, RunKey.of("gated-delete"))
     given WorkspaceWrite = WorkspaceWrite.unsafe
@@ -3284,7 +3283,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       withCode: Boolean
   ): (OsGitTool, os.Path, FlowLifecycle.FlowSetup) =
     val workDir = GitRepo.seeded() // "main"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val startedAt = git.headCommit()
     val store =
       ProgressStore.default(workDir, RunKey.of("handoff"))
@@ -3410,7 +3409,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     */
   private def teardownPushFixture(): TeardownPushRepo =
     val workDir = GitRepo.seeded() // "main"
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val store = ProgressStore.default(workDir, RunKey.of("teardown-push"))
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName(TeardownPushBranch))
@@ -3545,7 +3544,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // The default path: the branch the count was taken on is the one the user
     // is left on, so `git diff <base>` there already shows the work.
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val base = git.headCommit().get
     val _ = git.createBranch(branchName("closing-stay"))
@@ -3577,7 +3576,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     // The published line is the only difference from the unpublished runs
     // below.
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val base = git.headCommit().get
     val _ = git.createBranch(branchName("closing-work"))
@@ -3605,7 +3604,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     "closing summary: a throwaway branch is deleted first, so the block names the branch the user is left on"
   ):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val base = git.headCommit().get
     val _ =
@@ -3624,7 +3623,7 @@ class FlowLifecycleTest extends munit.FunSuite:
 
   test("closing summary: no recorded starting commit omits the file count"):
     val workDir = GitRepo.seeded()
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("closing-no-base"))
     os.write(workDir / "a.txt", "one")
@@ -3648,7 +3647,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val prompt = "resume-announcement"
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val base = git.headCommit().get
     val _ = git.createBranch(branchName("resumed-work"))
@@ -3715,7 +3714,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       ProgressStore.default(workDir, RunKey.of(prompt))
     val invocations = new AtomicInteger(0)
     given WorkspaceWrite = WorkspaceWrite.unsafe
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val _ = git.createBranch(branchName("Feature/JIRA-123"))
     store.writeHeader(
       ProgressHeader(
@@ -3781,7 +3780,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       ProgressStore.default(workDir, RunKey.of(prompt))
     val invocations = new AtomicInteger(0)
     given WorkspaceWrite = WorkspaceWrite.unsafe
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val _ = git.createBranch(branchName("feat/resume-dirty-json-break"))
     store.writeHeader(
       ProgressHeader(
@@ -3845,7 +3844,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       ProgressStore.default(workDir, RunKey.of(prompt))
     val invocations = new AtomicInteger(0)
     given WorkspaceWrite = WorkspaceWrite.unsafe
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     val _ = git.createBranch(branchName("feat/keep-changes-dirty-json-break"))
     store.writeHeader(
       ProgressHeader(
@@ -3904,7 +3903,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val prompt = "surfaced-tampered"
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("feat/surfaced-tampered"))
     store.writeHeader(
@@ -3951,7 +3950,7 @@ class FlowLifecycleTest extends munit.FunSuite:
     val prompt = "resume-protected-branch"
     val store =
       ProgressStore.default(workDir, RunKey.of(prompt))
-    val git = Effects.gitTool(workDir)
+    val git = OsGitTool(workDir)
     given WorkspaceWrite = WorkspaceWrite.unsafe
     val _ = git.createBranch(branchName("feat/resume-protected-branch"))
     store.writeHeader(

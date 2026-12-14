@@ -20,7 +20,7 @@ import scala.util.control.NonFatal
   * produces `selection` lives in `ShellMenu.continueSession`.
   */
 private[shell] object SessionAction:
-  private given FileSystem = FileSystem.ambient
+  private given FileSystem = FileSystem.live
 
   /** The resolved session's identity, printed immediately before [[resume]]
     * execs its harness child (security fold-in, ADR 0021 §10), by both the

@@ -12,7 +12,7 @@ private[shell] enum Tier:
   case Project, Global
 
 private[shell] object Tier:
-  private given FileSystem = FileSystem.ambient
+  private given FileSystem = FileSystem.live
 
   extension (tier: Tier)
     /** The tier's flows directory, created if absent: `.orca/flows/` under

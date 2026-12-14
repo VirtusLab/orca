@@ -51,5 +51,5 @@ object Network:
   @assumeSafe
   given fromHost(using h: Host): (Network^{h}) = h.net
 
-  /** For wiring and tests only: safe code cannot call this. */
-  private[orca] def ambient: Network = new Network()
+  /** For wiring and tests only; safe code cannot call it. */
+  private[orca] def live: Network = new Network()

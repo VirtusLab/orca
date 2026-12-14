@@ -165,5 +165,5 @@ object FileSystem:
 
   private val log = org.slf4j.LoggerFactory.getLogger("orca.effect")
 
-  /** For wiring and tests only: safe code cannot call this. */
-  private[orca] def ambient: FileSystem = new FileSystem()
+  /** For wiring and tests only; safe code cannot call it. */
+  private[orca] def live: FileSystem = new FileSystem()

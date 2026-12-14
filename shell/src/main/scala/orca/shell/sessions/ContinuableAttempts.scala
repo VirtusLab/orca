@@ -32,7 +32,7 @@ private[shell] case class AttemptListing(
   * 0025).
   */
 private[shell] object ContinuableAttempts:
-  private given FileSystem = FileSystem.ambient
+  private given FileSystem = FileSystem.live
 
   /** Newest-first by `startedAt` across `own` and every directory in
     * `otherWorktrees` — a `--worktree` run keeps its event log in its own tree,

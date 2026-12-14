@@ -31,7 +31,7 @@ import orca.shell.ui.{ShellOutput, ShellUi}
   * tier. `launch` is [[FlowLauncher.runAnnounced]] in production.
   */
 private[shell] object AuthorAction:
-  private given FileSystem = FileSystem.ambient
+  private given FileSystem = FileSystem.live
 
   /** The built-in flow every authoring session runs — resolved straight from
     * the built-in tier ([[BuiltInFlows.extracted]]), bypassing project/global

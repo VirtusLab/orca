@@ -25,7 +25,7 @@ class EventLogRoundTripTest extends munit.FunSuite:
       SessionKey(name = "coder", stage = StagePath.FlowBody.child("Task 2", 0))
     supervised:
       given BufferCapacity = BufferCapacity(8)
-      given Clock = Clock.ambient
+      given Clock = Clock.live
       val log = RunEventLog.start(
         workDir,
         RunKey.of("a prompt"),

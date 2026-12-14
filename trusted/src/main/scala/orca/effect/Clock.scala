@@ -31,8 +31,8 @@ object Clock:
   @assumeSafe
   given fromHost(using h: Host): (Clock^{h}) = h.clock
 
-  /** For wiring and tests only: safe code cannot call this. */
-  private[orca] def ambient: Clock = new Clock(() => Instant.now())
+  /** For wiring and tests only; safe code cannot call it. */
+  private[orca] def live: Clock = new Clock(() => Instant.now())
 
   /** A clock whose [[Clock.now]] is always `at`, for tests. It sleeps and
     * measures elapsed time for real.

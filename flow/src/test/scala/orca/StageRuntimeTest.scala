@@ -1,7 +1,8 @@
 package orca
 
+import orca.tools.OsGitTool
 import orca.testkit.Effects.given
-import orca.testkit.{Effects, TextReplyingAgent}
+import orca.testkit.TextReplyingAgent
 import orca.json.RawJson
 
 import orca.events.{EventDispatcher, OrcaEvent, OrcaListener, StageOutcome}
@@ -473,7 +474,7 @@ class StageRuntimeTest extends munit.FunSuite:
       dir: os.Path,
       listener: OrcaListener
   ): TestRun =
-    val git = orca.testkit.Effects.gitTool(dir)
+    val git = OsGitTool(dir)
     val store = orca.progress.ProgressStore.default(dir, RunKey.of("p"))
     TestRun(
       new TestFlowControl(store, new orca.sessions.TestSessionStore),

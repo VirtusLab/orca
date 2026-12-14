@@ -32,7 +32,7 @@ private[menu] case class InterruptedRun(
   * signal. No exit-code bookkeeping needed.
   */
 private[menu] object ResumeDetector:
-  private given FileSystem = FileSystem.ambient
+  private given FileSystem = FileSystem.live
 
   /** The newest unfinished progress log's flow+prompt, or `None` when there is
     * nothing to offer: nothing found by the scan (see

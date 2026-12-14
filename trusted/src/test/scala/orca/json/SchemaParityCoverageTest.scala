@@ -91,7 +91,7 @@ class SchemaParityCoverageTest extends munit.FunSuite:
   // The derivation's own generic givens; SchemaDerivationTest covers them.
   private def isDerivation(p: os.Path): Boolean =
     p.startsWith(
-      RepoRoot.dir / "core" / "src" / "main" / "scala" / "orca" / "json"
+      RepoRoot.dir / "trusted" / "src" / "main" / "scala" / "orca" / "json"
     )
 
   private lazy val derivationSites: Set[String] =

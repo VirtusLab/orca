@@ -14,14 +14,14 @@ architecture decision records.
 Orca is written in Scala 3. It uses [Ox](https://ox.softwaremill.com/) for
 structured concurrency, [tapir](https://tapir.softwaremill.com/)'s schema
 model to describe and render JSON Schema (derived by orca's own
-`SchemaDerivation`, in `core`) and
+`SchemaDerivation`, in `trusted`) and
 [jsoniter-scala](https://github.com/plokhotnyuk/jsoniter-scala) for codecs.
 
 The repository is organised into these modules:
 
 ```
 orca/
-├── core/       # effect capabilities and their implementations, facades for safe-mode code, JsonData
+├── trusted/    # effect capabilities and their implementations, facades for safe-mode code, JsonData
 ├── tools/      # tool traits + os-lib-backed impls (git/gh/fs), LLM SPI, session durability, InStage, events, subprocess runner
 ├── flow/       # stage/display/fail, FlowContext/FlowControl; orca.{plan,review,pr,progress}
 ├── claude/ codex/ gemini/ opencode/ pi/   # one module per coding-agent backend
@@ -36,8 +36,8 @@ The modules depend on each other as follows. Each is published as
 `orca-<module>`, except `runner`, published as `orca`.
 
 ```
-core    (standalone)
-tools                               → core
+trusted (standalone)
+tools                               → trusted
   ├── flow                          → tools
   │     └── lifecycle               → tools + flow
   ├── claude / codex / gemini /
@@ -52,6 +52,31 @@ module adds `orca.plan`, `orca.review` and `orca.pr`. The stage-bound runtime
 is specified in [ADR
 0018](https://github.com/VirtusLab/orca/blob/master/adr/0018-stage-bound-flow-runtime.md);
 read it before touching `stage`, the progress log or sessions.
+
+## Safe mode
+
+[Safe mode](https://docs.scala-lang.org/scala3/reference/experimental/capture-checking/safe.html)
+is a restricted subset of Scala built on capture checking: code may only use
+definitions that are themselves safe or explicitly marked `@assumeSafe`.
+
+The main sources of `tools`, `flow`, `lifecycle` and the five backends compile
+in safe mode. `trusted` does not: it defines the capabilities and the
+`@assumeSafe` facades, and is reviewed by hand; its capability and facade
+files are capture-checked. `runner`, `shell`, all tests and flow scripts are
+plain Scala.
+
+What this does and does not guarantee is in
+[AGENTS.md, "What safe mode guarantees"](https://github.com/VirtusLab/orca/blob/master/AGENTS.md#safe-mode).
+
+To add a library that safe code needs: safe code may use the library's types
+and call methods on values it already holds, but it can't call the library's
+entry points (objects, static methods, constructors). Add a capability or an
+`@assumeSafe` facade for those in `trusted`, and have it reviewed. A library
+used only by `runner` or `shell` needs nothing.
+
+Known compiler issues and their workarounds are listed in AGENTS.md under
+[Compiler workarounds](https://github.com/VirtusLab/orca/blob/master/AGENTS.md#compiler-workarounds)
+and [Waiting on Ox](https://github.com/VirtusLab/orca/blob/master/AGENTS.md#waiting-on-ox).
 
 ## Build and test
 

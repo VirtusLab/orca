@@ -24,16 +24,16 @@ final class Host private (
 ) extends caps.SharedCapability
 
 object Host:
-  /** For wiring and tests only: safe code cannot call this. */
-  private[orca] def ambient: Host = ambient(Terminal.ambient)
+  /** For wiring and tests only; safe code cannot call it. */
+  private[orca] def live: Host = live(Terminal.live)
 
-  /** [[ambient]], asking the user through `terminal`. */
-  private[orca] def ambient(terminal: Terminal): Host =
+  /** [[live]], asking the user through `terminal`. */
+  private[orca] def live(terminal: Terminal): Host =
     new Host(
-      FileSystem.ambient,
-      Processes.ambient,
-      Network.ambient,
-      Clock.ambient,
-      Random.ambient,
+      FileSystem.live,
+      Processes.live,
+      Network.live,
+      Clock.live,
+      Random.live,
       terminal
     )

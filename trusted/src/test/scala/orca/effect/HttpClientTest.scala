@@ -13,7 +13,7 @@ import scala.concurrent.duration.DurationInt
 
 class HttpClientTest extends munit.FunSuite:
 
-  private given net: Network = Network.ambient
+  private given net: Network = Network.live
 
   private val whoami =
     endpoint.get

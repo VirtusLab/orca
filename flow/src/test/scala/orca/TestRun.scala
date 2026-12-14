@@ -1,13 +1,13 @@
 package orca
 
-import orca.tools.PrReadiness
+import orca.tools.{OsGitTool, PrReadiness}
 
 import orca.agents.{Agent, BackendTag}
 import orca.events.EventDispatcher
 import orca.progress.{BranchMode, ProgressHeader, ProgressStore}
 import orca.review.ReviewerCatalog
 import orca.sessions.TestSessionStore
-import orca.testkit.{Effects, GitRepo}
+import orca.testkit.GitRepo
 import orca.testkit.Effects.given
 
 /** A test run's control and context, provided as givens by `import run.given`,
@@ -36,7 +36,7 @@ object TestRun:
       startingCommitUsable: Boolean = true
   ): TestRun =
     val dir = GitRepo.seeded()
-    val git = Effects.gitTool(dir)
+    val git = OsGitTool(dir)
     val runKey = RunKey.of(userPrompt)
     val store = ProgressStore.default(dir, runKey)
     given WorkspaceWrite = WorkspaceWrite.unsafe

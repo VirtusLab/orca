@@ -61,7 +61,7 @@ private[orca] object OrcaLog:
     * trace.
     */
   def start(workDir: os.Path, key: RunKey, id: AttemptId): OrcaLog =
-    val _ = OrcaDir.ensureRunDir(workDir, key)(using FileSystem.ambient)
+    val _ = OrcaDir.ensureRunDir(workDir, key)(using FileSystem.live)
     val file = OrcaDir.traceLogPath(workDir, key, id)
     loggerContext() match
       case Some(ctx) =>

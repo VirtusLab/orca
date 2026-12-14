@@ -59,7 +59,7 @@ private[shell] object WorktreeScan:
     ScanDirs(
       workDir,
       Worktrees
-        .list(workDir)(using Processes.ambient)
+        .list(workDir)(using Processes.live)
         .filter(_ / os.up == root)
         // Decorate-sort-undecorate: `sortBy` re-evaluates its key on every
         // comparison, and this key is a syscall per call.

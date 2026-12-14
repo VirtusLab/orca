@@ -26,11 +26,11 @@ class NetworkTest extends munit.FunSuite:
 
   test("serveLocal serves the endpoints on a loopback port"):
     supervised:
-      val port = Network.ambient.serveLocal(List(ping), 5.seconds)
+      val port = Network.live.serveLocal(List(ping), 5.seconds)
       assertEquals(get(port), "pong")
 
   test("serveLocal stops serving when the scope ends"):
-    val port = supervised(Network.ambient.serveLocal(List(ping), 5.seconds))
+    val port = supervised(Network.live.serveLocal(List(ping), 5.seconds))
     Using.resource(new Socket()): socket =>
       intercept[ConnectException](
         socket.connect(new InetSocketAddress("127.0.0.1", port), 1000)
@@ -38,7 +38,7 @@ class NetworkTest extends munit.FunSuite:
 
   test("serveLocal leaves no Netty threads running when the scope ends"):
     supervised:
-      get(Network.ambient.serveLocal(List(ping), 5.seconds)): Unit
+      get(Network.live.serveLocal(List(ping), 5.seconds)): Unit
     val netty = Thread.getAllStackTraces.keySet.asScala.toList
       .filter(t => nettyThreadPrefixes.exists(t.getName.startsWith))
     // A terminated executor's thread may still be finishing its exit.

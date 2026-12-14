@@ -42,8 +42,8 @@ Two things are checked at compile time:
   compiled under capture and separation checking. A change that captured a
   `WorkspaceWrite` into that fan-out would not compile, and a compile-time
   test suite pins this.
-- **Opt-in, in your script.** Add two language imports to have the compiler
-  check your code too. Today this checks, for example, that a custom
+- **Opt-in, in your script.** Scripts compile as plain Scala; add two
+  language imports to have the compiler check your code too. Today this checks, for example, that a custom
   [`ReviewerSelector`](review.md#selecting-reviewers-per-round)'s per-round
   function stays pure:
 

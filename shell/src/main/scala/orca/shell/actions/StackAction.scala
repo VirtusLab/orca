@@ -21,7 +21,7 @@ private[shell] enum StackStatus:
   * `SettingsMenu.rediscoverStack`.
   */
 private[shell] object StackAction:
-  private given FileSystem = FileSystem.ambient
+  private given FileSystem = FileSystem.live
 
   /** Reads and guards the project settings file: a symlink guard
     * ([[OrcaDir.assertNoOrcaSymlinks]]) so this never creates `.orca`, then an

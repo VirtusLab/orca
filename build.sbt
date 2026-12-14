@@ -104,9 +104,9 @@ lazy val safeMode = Seq(
 // The trusted base: effect capabilities, their implementations and facades
 // over libraries safe code cannot reference. The only module where
 // `@assumeSafe` may appear (`AssumeSafeScopeTest`).
-lazy val core = (project in file("core"))
+lazy val trusted = (project in file("trusted"))
   .settings(
-    name := "orca-core",
+    name := "orca-trusted",
     // NetworkTest asserts no Netty threads outlive its server, so no other
     // suite may run one at the same time.
     Test / parallelExecution := false,
@@ -128,7 +128,7 @@ lazy val core = (project in file("core"))
   )
 
 lazy val tools = (project in file("tools"))
-  .dependsOn(core, core % "test->test")
+  .dependsOn(trusted, trusted % "test->test")
   .settings(safeMode*)
   .settings(
     name := "orca-tools",
@@ -420,4 +420,4 @@ lazy val orcaRoot = rootProject
         )
     }
   )
-  .aggregate(core, tools, flow, lifecycle, claude, codex, opencode, pi, gemini, runner, shell)
+  .aggregate(trusted, tools, flow, lifecycle, claude, codex, opencode, pi, gemini, runner, shell)

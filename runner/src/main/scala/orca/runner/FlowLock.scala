@@ -57,7 +57,7 @@ private[orca] object FlowLock extends WorktreeLock:
     * process holds it.
     */
   def workdirLocked[T](workDir: os.Path)(op: => T): T =
-    OrcaDir.ensureCache(workDir)(using FileSystem.ambient).discard
+    OrcaDir.ensureCache(workDir)(using FileSystem.live).discard
     locked(OrcaDir.flowLockPath(workDir), "in this working tree")(op)
 
   /** Runs `op` holding the OS lock on `lockPath`; throws when another process

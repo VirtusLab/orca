@@ -8,6 +8,7 @@ import orca.agents.{Agent, BackendTag}
 import orca.tools.{
   GitHubAvailability,
   NoDefaultBase,
+  OsGitTool,
   PrCreateFailed,
   PrHandle,
   PrReadiness,
@@ -17,7 +18,6 @@ import orca.tools.{
 import orca.progress.{BranchMode, ProgressHeader, ProgressStore}
 import orca.sessions.TestSessionStore
 import orca.testkit.{
-  Effects,
   GitRepo,
   PassthroughPrompts,
   PushlessGit,
@@ -181,7 +181,7 @@ private[pr] def prRun(
       new EventDispatcher(List(listener)),
       "p",
       wiredGit = Some(
-        new RecordingGit(Effects.gitTool(dir), calls, branchDiff, push, base)
+        new RecordingGit(OsGitTool(dir), calls, branchDiff, push, base)
       ),
       wiredGh = Some(
         new RecordingGh(calls, availability, createPr, prBodies, prReadinesses)

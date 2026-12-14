@@ -10,7 +10,7 @@ class TerminalTest extends munit.FunSuite:
     val answer = Console.withIn(StringReader("yes\n")):
       Console.withOut(out):
         Console.withErr(err):
-          Terminal.ambient.ask("go? ")
+          Terminal.live.ask("go? ")
     assertEquals(answer, Some("yes"))
     assertEquals(err.toString("UTF-8"), "go? ")
     assertEquals(out.toString("UTF-8"), "")
@@ -18,5 +18,5 @@ class TerminalTest extends munit.FunSuite:
   test("ask answers None at the end of input"):
     val answer = Console.withIn(StringReader("")):
       Console.withErr(ByteArrayOutputStream()):
-        Terminal.ambient.ask("go? ")
+        Terminal.live.ask("go? ")
     assertEquals(answer, None)

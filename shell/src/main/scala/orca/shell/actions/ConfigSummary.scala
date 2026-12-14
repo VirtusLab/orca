@@ -58,7 +58,7 @@ private[shell] object ConfigSummary:
   def branchLine(workDir: os.Path): Option[String] =
     scala.util
       .Try(
-        new OsGitTool(workDir).head()(using Processes.ambient)
+        new OsGitTool(workDir).head()(using Processes.live)
       )
       .toOption
       .map:

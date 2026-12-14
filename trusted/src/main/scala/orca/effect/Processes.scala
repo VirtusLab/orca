@@ -65,5 +65,5 @@ object Processes:
 
   private val log = org.slf4j.LoggerFactory.getLogger("orca.proc")
 
-  /** For wiring and tests only: safe code cannot call this. */
-  private[orca] def ambient: Processes = new Processes()
+  /** For wiring and tests only; safe code cannot call it. */
+  private[orca] def live: Processes = new Processes()
