@@ -38,7 +38,7 @@ abstract class Tool[I](val name: String, val description: String)(using
   /** This tool with each call's result computed by `f`, which receives the
     * original call.
     */
-  def around(f: (() => Result) => Result): Tool[I]^{this, f} =
+  private[orca] def around(f: (() => Result) => Result): Tool[I]^{this, f} =
     new Tool[I](name, description):
       def handle(in: I): Result = f(() => Tool.this.handle(in))
 
@@ -78,7 +78,10 @@ val endpointPath: String = "mcp"
   * [[orca.effect.Network.serveLocal]] does, and returns the port.
   */
 @assumeSafe
-def serve[C^](tools: List[Tool[?]^{C}], requestTimeout: FiniteDuration)(using
+private[orca] def serve[C^](
+    tools: List[Tool[?]^{C}],
+    requestTimeout: FiniteDuration
+)(using
     Ox,
     Network
 ): Int =

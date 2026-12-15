@@ -97,6 +97,39 @@ class McpHostTest extends munit.FunSuite:
       assert(message.contains("illegal number"), message)
       assert(!message.contains('\n'), message)
 
+  test("tools/list advertises a tool's name, description and input schema"):
+    supervised:
+      val probe =
+        mcp.tool[Probe]("probe", "Echoes text.")(p => mcp.text(p.text))
+      val host = McpHost.start(List(probe), 10.seconds)
+      val response = call(
+        host.url,
+        """{"jsonrpc":"2.0","id":1,"method":"tools/list"}"""
+      )
+      assertEquals(response.statusCode(), 200, response.body())
+      val tool = parse(response.body()).toOption.get.hcursor
+        .downField("result")
+        .downField("tools")
+        .downArray
+      assertEquals(tool.get[String]("name"), Right("probe"), response.body())
+      assertEquals(
+        tool.get[String]("description"),
+        Right("Echoes text."),
+        response.body()
+      )
+      val schema = tool.downField("inputSchema")
+      assertEquals(schema.get[String]("type"), Right("object"), response.body())
+      assertEquals(
+        schema.downField("properties").downField("text").get[String]("type"),
+        Right("string"),
+        response.body()
+      )
+      assertEquals(
+        schema.get[List[String]]("required"),
+        Right(List("text")),
+        response.body()
+      )
+
   /** POST one JSON-RPC message to a running host. */
   private def call(url: String, rpc: String): HttpResponse[String] =
     val request = HttpRequest

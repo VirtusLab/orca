@@ -184,7 +184,6 @@ lazy val flow = (project in file("flow"))
     // override runner's own logback.xml in runner's tests.
     Test / javaOptions += "-Dlogback.configurationFile=flow-logback-test.xml",
     libraryDependencies ++= Seq(
-      jsonSchemaValidator,
       munitScalacheck,
       // Lets tests capture what orca logs.
       logback % Test
@@ -249,24 +248,15 @@ lazy val runner = (project in file("runner"))
       mainargs,
       jline,
       logback,
-      fansi,
-      munitScalacheck
+      fansi
     )
   )
 
 lazy val shell = (project in file("shell"))
-  // `lifecycle`, `pi` and `gemini` are already on the classpath transitively
-  // via `runner`, but declared explicitly since shell uses them directly:
-  // lifecycle's `RoleAgents` and `RunTarget`, and pi's session store
-  // (`PiSessionStore`) and gemini's session listing (`GeminiSessionList`) to
-  // build the resume argv for a recorded chat (ADR 0021 §8).
   .dependsOn(runner, lifecycle, pi, gemini, tools % "test->test")
   .settings(
     name := "orca-shell",
     Compile / mainClass := Some("orca.shell.Main"),
-    // mainargs backs the non-interactive CLI subcommands (ADR 0021 §10,
-    // cli/Cli.scala); already on the classpath transitively via `runner`, but
-    // declared explicitly since shell uses it directly.
     libraryDependencies ++= Seq(
       jline,
       jlineConsoleUi,

@@ -138,5 +138,5 @@ class HttpClientTest extends munit.FunSuite:
     withClient(List(streaming(hanging))): client =>
       try
         val lines = supervised(client.openLines("/stream"))
-        intercept[IOException](lines.lines.next()): Unit
+        timeout(5.seconds)(intercept[IOException](lines.lines.next())): Unit
       finally hanging.release()

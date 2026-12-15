@@ -10,10 +10,8 @@ import scala.annotation.tailrec
   * Scans the main sources of the safe modules for a name typed as a capability
   * (`FileSystem`, `Processes`, `Network`, `Clock`, `Random`, `Terminal`,
   * `Host`) outside a `(using ...)` clause: a field, a constructor parameter or
-  * a plain parameter. Any match not in [[allowed]] fails. Capture checking
-  * would track a stored capability; the rule keeps every effect in the
-  * signature of the method that performs it, and `^` out of class types (see
-  * docs/development.md, "Safe mode"). On a failure, take the capability as
+  * a plain parameter. Any match not in [[allowed]] fails. Why: see
+  * docs/development.md, "Safe mode". On a failure, take the capability as
   * `(using ...)` on the method that uses it, or make a probe a context
   * function. Add to [[allowed]] only actor logic built by a call that takes the
   * capability (rule 3).
