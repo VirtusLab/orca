@@ -56,6 +56,9 @@ class HttpClientTest extends munit.FunSuite:
 
     def read(): Int = throw UnsupportedOperationException()
 
+  private def streaming(body: HangingBody): ServerEndpoint[Any, Identity] =
+    endpoint.get.in("stream").out(inputStreamBody).handleSuccess(_ => body)
+
   private def withClient[T](endpoints: List[ServerEndpoint[Any, Identity]])(
       body: Ox ?=> HttpClient => T
   ): T =
@@ -88,9 +91,7 @@ class HttpClientTest extends munit.FunSuite:
       ]
   ): Either[Throwable, Boolean] =
     val hanging = new HangingBody
-    val stream =
-      endpoint.get.in("stream").out(inputStreamBody).handleSuccess(_ => hanging)
-    withClient(List(stream)): client =>
+    withClient(List(streaming(hanging))): client =>
       val lines = client.openLines("/stream")
       try
         // Completing never parks the reader, so its next park is the read.
@@ -131,3 +132,11 @@ class HttpClientTest extends munit.FunSuite:
       outcome.left.exists(_.getCause.isInstanceOf[InterruptedException]),
       outcome
     )
+
+  test("openLines: a stream is closed when its scope ends"):
+    val hanging = new HangingBody
+    withClient(List(streaming(hanging))): client =>
+      try
+        val lines = supervised(client.openLines("/stream"))
+        intercept[IOException](lines.lines.next()): Unit
+      finally hanging.release()

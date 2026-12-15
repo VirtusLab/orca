@@ -14,7 +14,7 @@ import orca.backend.{
   TurnEventConformance,
   StreamSource
 }
-import ox.{Ox, supervised}
+import ox.{Ox, ResourceScope, supervised}
 
 class OpencodeTurnTest extends munit.FunSuite:
 
@@ -33,7 +33,7 @@ class OpencodeTurnTest extends munit.FunSuite:
     var posts: List[(String, String)] = Nil
     def postJson(path: String, body: String)(using Network): String =
       posts = posts :+ (path -> body); ""
-    def events()(using Network): StreamSource = empty
+    def events()(using Network, ResourceScope): StreamSource = empty
 
   private def empty: StreamSource = new StreamSource:
     def lines(using Host): Iterator[String] = Iterator.empty

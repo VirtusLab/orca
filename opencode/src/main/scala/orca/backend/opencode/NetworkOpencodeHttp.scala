@@ -73,7 +73,7 @@ private[opencode] final class NetworkOpencodeHttp(client: HttpClient)
     try client.get(path, RequestTimeout).status
     catch case NonFatal(_) => 0
 
-  def events()(using Network): StreamSource =
+  def events()(using Network, ResourceScope): StreamSource =
     val stream = client.openLines("/event")
     new StreamSource:
       // h.net, not events()'s Network: this object must not capture that one.

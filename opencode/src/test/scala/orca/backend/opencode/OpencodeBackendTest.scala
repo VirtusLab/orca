@@ -14,7 +14,7 @@ import orca.agents.{
   StructuredOutputMode,
   WireSessionId
 }
-import ox.supervised
+import ox.{ResourceScope, supervised}
 
 class OpencodeBackendTest extends munit.FunSuite:
 
@@ -30,7 +30,7 @@ class OpencodeBackendTest extends munit.FunSuite:
     def postJson(path: String, body: String)(using Network): String =
       posts = posts :+ (path -> body)
       if path == "/session" then """{"id":"ses_server1"}""" else ""
-    def events()(using Network): StreamSource = new StreamSource:
+    def events()(using Network, ResourceScope): StreamSource = new StreamSource:
       def lines(using Host): Iterator[String] = sse.iterator
       def errorLines(using Host): Iterator[String] = Iterator.empty
       def interrupt()(using Host): Unit = ()
@@ -300,7 +300,7 @@ class OpencodeBackendTest extends munit.FunSuite:
     supervised:
       var eventsOpened = false
       val http = new FakeHttp(Nil):
-        override def events()(using Network): StreamSource =
+        override def events()(using Network, ResourceScope): StreamSource =
           eventsOpened = true
           super.events()
         override def postJson(path: String, body: String)(using

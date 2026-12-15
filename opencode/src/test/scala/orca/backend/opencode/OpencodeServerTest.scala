@@ -14,7 +14,7 @@ import orca.subprocess.{
 }
 import orca.backend.SweepFixtures
 import orca.testkit.TempDirs
-import ox.{fork, releaseAfterScope, supervised, timeout}
+import ox.{ResourceScope, fork, releaseAfterScope, supervised, timeout}
 import ox.channels.ChannelClosedException
 
 import java.util.concurrent.atomic.AtomicBoolean
@@ -40,7 +40,7 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
 
   private val stubHttp: OpencodeHttp = new OpencodeHttp:
     def postJson(path: String, body: String)(using Network): String = "ok"
-    def events()(using Network): StreamSource =
+    def events()(using Network, ResourceScope): StreamSource =
       throw new UnsupportedOperationException
 
   test("the first call spawns serve and builds a client for its URL"):

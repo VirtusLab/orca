@@ -2,6 +2,9 @@ package orca.effect
 
 import language.experimental.captureChecking
 
+import orca.concurrency.useInScope
+import ox.ResourceScope
+
 import java.io.{BufferedReader, InputStreamReader}
 import java.net.URI
 import java.net.http.{
@@ -27,8 +30,8 @@ trait HttpLines:
     */
   def lines(using Network): Iterator[String]
 
-  /** Unblocks a thread reading [[lines]]. Callable from any thread, more than
-    * once.
+  /** Closes the stream before its scope ends, unblocking a thread reading
+    * [[lines]]. Callable from any thread, more than once.
     */
   def close()(using Network): Unit
 
@@ -42,9 +45,9 @@ trait HttpClient:
   ): HttpResponse
 
   /** Returns once headers arrive, whatever the status; no timeout bounds the
-    * body.
+    * body. The stream is closed when the enclosing scope ends, if not before.
     */
-  def openLines(path: String)(using Network): HttpLines
+  def openLines(path: String)(using Network, ResourceScope): HttpLines
 
 /** The `java.net.http` binding behind [[Network.httpClient]]. */
 private[effect] final class JdkHttpClient(
@@ -78,14 +81,16 @@ private[effect] final class JdkHttpClient(
         .build()
     )
 
-  def openLines(path: String)(using Network): HttpLines =
+  def openLines(path: String)(using Network, ResourceScope): HttpLines =
     // A request timeout would also bound reading the body on newer JDKs.
-    val body = client
-      .send(
-        request(path).GET().build(),
-        JHttpResponse.BodyHandlers.ofInputStream()
-      )
-      .body()
+    val body = useInScope(
+      client
+        .send(
+          request(path).GET().build(),
+          JHttpResponse.BodyHandlers.ofInputStream()
+        )
+        .body()
+    )(_.close())
     val reader =
       new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8))
     new HttpLines:
@@ -95,8 +100,7 @@ private[effect] final class JdkHttpClient(
       // `ofLines` stream does not.
       def close()(using Network): Unit = body.close()
 
-  /** Abandons in-flight requests: an open line stream may outlive its reader.
-    */
+  /** Abandons in-flight requests. */
   def shutdown(): Unit = client.shutdownNow()
 
   private def send(req: HttpRequest): HttpResponse =

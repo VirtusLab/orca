@@ -3,6 +3,7 @@ package orca.backend.opencode
 import orca.testkit.Effects.given
 import orca.OrcaFlowException
 import orca.effect.{HttpClient, HttpLines, HttpResponse, Network}
+import ox.{ResourceScope, supervised}
 
 import java.io.IOException
 import scala.concurrent.duration.FiniteDuration
@@ -30,7 +31,10 @@ class NetworkOpencodeHttpTest extends munit.FunSuite:
         timeout: FiniteDuration
     )(using Network): HttpResponse =
       post
-    def openLines(path: String)(using Network): HttpLines = new HttpLines:
+    def openLines(path: String)(using
+        Network,
+        ResourceScope
+    ): HttpLines = new HttpLines:
       def lines(using Network): Iterator[String] = Iterator("data: x")
       def close()(using Network): Unit = closed = true
 
@@ -67,6 +71,6 @@ class NetworkOpencodeHttpTest extends munit.FunSuite:
 
   test("interrupting the event stream closes it"):
     val client = new FakeClient(List(healthy))
-    val events = NetworkOpencodeHttp.connect(client, "http://x").events()
-    events.interrupt()
+    supervised:
+      NetworkOpencodeHttp.connect(client, "http://x").events().interrupt()
     assert(client.closed)

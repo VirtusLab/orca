@@ -154,7 +154,8 @@ private[orca] class OpencodeBackend(
     * `try`/`catch` is defense-in-depth for any throw between the stream opening
     * and [[openTurn]] handing it to the owning [[OpencodeTurn]] (whose own
     * `catch` only covers the later `prompt_async` POST). The turn owns its
-    * stream: it interrupts on the terminal event or `cancel`.
+    * stream: it interrupts on the terminal event or `cancel`. The stream closes
+    * at the end of the turn's scope at the latest.
     */
   override protected[orca] def open(
       turn: TurnRequest[BackendTag.Opencode.type]

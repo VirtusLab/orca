@@ -2,6 +2,7 @@ package orca.backend.opencode
 
 import orca.backend.StreamSource
 import orca.effect.Network
+import ox.ResourceScope
 
 /** The OpenCode HTTP server as the backend consumes it (ADR 0014): a JSON POST
   * (session create, prompt, ask_user/permission replies) and the `GET /event`
@@ -20,9 +21,10 @@ private[opencode] trait OpencodeHttp:
 
   /** Open `GET /event` as a source of raw SSE lines. This is the whole server's
     * firehose; the decoder filters it to its own session id (the endpoint
-    * offers no session-precise narrowing).
+    * offers no session-precise narrowing). The stream closes when the enclosing
+    * scope ends, if not interrupted before.
     */
-  def events()(using Network): StreamSource
+  def events()(using Network, ResourceScope): StreamSource
 
   /** GET `path` (relative to the server base) and return the HTTP status code.
     * Returns 0 when the server is unreachable or the request fails for any
