@@ -2,7 +2,7 @@ package orca.agents
 
 import orca.concurrency
 import ox.scheduling.Schedule
-import orca.safe.prelude.DurationInt
+import orca.prelude.DurationInt
 
 case class AgentConfig(
     model: Option[Model] = None,

@@ -1,7 +1,7 @@
 package orca
 
 import orca.effect.FileSystem
-import orca.safe.prelude.{*, given}
+import orca.prelude.{*, given}
 import orca.util.AtomicFile
 
 /** Creates and guards the `.orca/` directory (ADR 0019): committed project

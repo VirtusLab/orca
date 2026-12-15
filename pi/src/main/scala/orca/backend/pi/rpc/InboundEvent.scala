@@ -3,7 +3,7 @@ package orca.backend.pi.rpc
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import orca.events.Usage
 import orca.json.{JsonCodec, RawJson}
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 /** One JSONL message read from `pi --mode rpc` stdout. The decoder models only
   * fields needed by Orca and collapses protocol additions to [[Unknown]].

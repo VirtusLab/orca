@@ -2,7 +2,7 @@ package orca.backend.codex.jsonl
 
 import orca.events.{Usage}
 import orca.json.{JsonCodec, RawJson}
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 /** One event parsed off codex's stdout when it runs with `exec --json`.
   *

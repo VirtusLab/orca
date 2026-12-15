@@ -24,7 +24,7 @@ import orca.backend.{
   SystemPromptComposer
 }
 import orca.subprocess.CliRunner
-import orca.safe.prelude.given
+import orca.prelude.given
 
 import ox.{Ox, ResourceScope}
 

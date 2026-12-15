@@ -2,7 +2,7 @@ package orca.backend
 
 import orca.effect.Host
 import orca.subprocess.PipedCliProcess
-import orca.safe.prelude.discard
+import orca.prelude.discard
 
 /** The line-oriented source a [[orca.backend.DecodedTurn]] drives: a primary
   * line stream, an optional secondary diagnostic stream, a way to stop it, and

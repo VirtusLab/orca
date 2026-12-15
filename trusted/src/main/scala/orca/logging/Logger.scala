@@ -1,4 +1,4 @@
-package orca.safe
+package orca.logging
 
 import language.experimental.captureChecking
 

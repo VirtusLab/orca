@@ -5,7 +5,7 @@ import orca.json.JsonData
 import orca.mcp
 import orca.tools.{GitReadFailed, GitTool, ShowDetail}
 import ox.Ox
-import orca.safe.prelude.DurationInt
+import orca.prelude.DurationInt
 
 import scala.concurrent.duration.FiniteDuration
 

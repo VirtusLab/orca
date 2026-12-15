@@ -3,7 +3,7 @@ package orca.tools
 import orca.effect.{FileSystem, Processes}
 import orca.gitref.BranchName
 import orca.subprocess.CliResult
-import orca.safe.prelude.{*, given}
+import orca.prelude.{*, given}
 
 /** Why [[Worktrees.add]] refused. `NoCommitsYet` is a case of its own because
   * the caller reports it in orca's own words; for anything else git's message

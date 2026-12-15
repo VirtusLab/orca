@@ -159,7 +159,7 @@ class SafeModeExposureTest extends munit.FunSuite:
       safeFixture(
         """import orca.effect.*
           |import orca.concurrency.supervised
-          |import orca.safe.prelude.{*, given}
+          |import orca.prelude.{*, given}
           |def head(cwd: os.Path)(using procs: Processes): String =
           |  procs.call(Seq("git", "rev-parse", "HEAD"), cwd).stdout
           |def log(cwd: os.Path)(using procs: Processes): String =
@@ -199,9 +199,9 @@ class SafeModeExposureTest extends munit.FunSuite:
     val errors = Dotc.errorsOf(
       safeFixture(
         """import orca.json.{JsonCodec, JsonData, given}
-          |import orca.safe.Logger
+          |import orca.logging.Logger
           |import orca.concurrency.*
-          |import orca.safe.prelude.{*, given}
+          |import orca.prelude.{*, given}
           |
           |case class Wire(n: Int, tags: List[String]) derives JsonCodec
           |enum Shape:

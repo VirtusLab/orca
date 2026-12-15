@@ -1,6 +1,6 @@
 package orca
 
-import orca.safe.prelude.{absolutePath, given}
+import orca.prelude.{absolutePath, given}
 
 /** The per-user base directories of the XDG Base Directory spec. A relative,
   * empty, or root-climbing variable is ignored and falls back like an unset

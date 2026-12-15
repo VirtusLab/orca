@@ -3,7 +3,7 @@ package orca.review
 import orca.{FlowContext, OrcaFlowException}
 import orca.agents.{BackendTag, Agent}
 
-import orca.safe.prelude.{either, ok}
+import orca.prelude.{either, ok}
 
 import scala.util.matching.Regex
 

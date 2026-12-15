@@ -3,7 +3,7 @@ package orca.backend.mcp
 import orca.effect.Network
 import orca.mcp
 import ox.Ox
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 import scala.concurrent.duration.FiniteDuration
 

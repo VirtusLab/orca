@@ -4,7 +4,7 @@ import orca.effect.Network
 import orca.json.JsonData
 import orca.mcp
 import ox.Ox
-import orca.safe.prelude.DurationInt
+import orca.prelude.DurationInt
 
 import scala.concurrent.duration.FiniteDuration
 

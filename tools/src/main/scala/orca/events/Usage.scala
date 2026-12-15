@@ -1,6 +1,6 @@
 package orca.events
 
-import orca.safe.Logger
+import orca.logging.Logger
 
 /** Token + cost accounting for one or more LLM calls.
   *

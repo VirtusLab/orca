@@ -29,7 +29,7 @@ import orca.backend.opencode.OpencodeApi.{
 import orca.effect.{Host, Network}
 import ox.Ox
 
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 /** Decodes one OpenCode turn off its `GET /event` SSE stream (ADR 0014): SSE
   * frame → [[OpencodeEvent]] → `TurnEvent`, deriving the [[AgentResult]] from

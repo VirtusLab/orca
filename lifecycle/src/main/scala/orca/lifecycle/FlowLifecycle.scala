@@ -34,8 +34,8 @@ import orca.progress.{
 }
 import orca.settings.{AgentSettings, SettingsFile, SettingsScope}
 import orca.tools.{PrReadiness, RuntimeGit, UntrackedFiles}
-import orca.safe.Logger
-import orca.safe.prelude.{NonFatal, orThrow}
+import orca.logging.Logger
+import orca.prelude.{NonFatal, orThrow}
 
 /** Flow setup/teardown/recovery lifecycle (ADR 0018 §2.4/§2.5). Owns the
   * privileged, outside-any-user-stage git and progress-store mutations that

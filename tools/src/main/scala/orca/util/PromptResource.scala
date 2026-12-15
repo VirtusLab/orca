@@ -1,6 +1,6 @@
 package orca.util
 
-import orca.safe.prelude.resourceText
+import orca.prelude.resourceText
 
 /** Loads prompt templates from classpath resources, one `.md` file per template
   * under `src/main/resources/<pkg>/prompts/<name>.md`.

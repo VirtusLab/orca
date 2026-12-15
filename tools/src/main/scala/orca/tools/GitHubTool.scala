@@ -9,7 +9,7 @@ import orca.concurrency
 import orca.effect.{Clock, Processes}
 import ox.resilience.RetryConfig
 import ox.scheduling.Schedule
-import orca.safe.prelude.{DurationInt, NonFatal}
+import orca.prelude.{DurationInt, NonFatal}
 
 import scala.concurrent.duration.FiniteDuration
 

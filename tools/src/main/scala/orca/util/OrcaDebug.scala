@@ -1,6 +1,6 @@
 package orca.util
 
-import orca.safe.Logger
+import orca.logging.Logger
 
 import scala.util.Properties.envOrNone
 

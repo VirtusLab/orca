@@ -1,9 +1,9 @@
 package orca.events
 
-import orca.safe.Logger
+import orca.logging.Logger
 import orca.concurrency.Ref
 
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 /** Synchronously forwards every `OrcaEvent` to a fixed list of listeners in
   * registration order. Implements `OrcaListener` itself, so it can be passed

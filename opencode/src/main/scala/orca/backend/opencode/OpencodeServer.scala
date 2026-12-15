@@ -5,7 +5,7 @@ import orca.effect.{Clock, Network, Processes, Random}
 import orca.events.OrcaListener
 import orca.subprocess.{CliRunner, PipedCliProcess}
 import orca.backend.EnvCookieSweep
-import orca.safe.Logger
+import orca.logging.Logger
 import orca.concurrency.{
   bufferedChannel,
   fork,
@@ -16,7 +16,7 @@ import orca.concurrency.{
   rendezvousChannel,
   supervised
 }
-import orca.safe.prelude.{NonFatal, catching, orThrow}
+import orca.prelude.{NonFatal, catching, orThrow}
 import ox.{Fork, Ox, ResourceScope}
 import ox.channels.{Sink, Source}
 

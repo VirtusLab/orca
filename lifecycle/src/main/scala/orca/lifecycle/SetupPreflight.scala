@@ -13,7 +13,7 @@ import orca.progress.{
 }
 import orca.lifecycle.FlowLifecycle.SettingsResolution
 import orca.tools.RuntimeGit
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 import orca.util.TextUtil
 
 /** What [[SetupPreflight.run]] established. `peeked` is this run's own log as

@@ -1,7 +1,7 @@
 package orca.backend.pi
 
 import orca.effect.FileSystem
-import orca.safe.prelude.given
+import orca.prelude.given
 import orca.util.PromptResource
 import ox.ResourceScope
 

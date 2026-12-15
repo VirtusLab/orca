@@ -4,8 +4,8 @@ import orca.OrcaDir
 import orca.effect.FileSystem
 import orca.agents.SessionId
 import orca.json.JsonCodec
-import orca.safe.Logger
-import orca.safe.prelude.{NonFatal, resolvePath, utf8String, given}
+import orca.logging.Logger
+import orca.prelude.{NonFatal, resolvePath, utf8String, given}
 
 import java.time.Instant
 

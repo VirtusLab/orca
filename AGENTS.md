@@ -57,9 +57,9 @@ where `@assumeSafe` appears (`AssumeSafeScopeTest`):
   `@assumeSafe`, so only wiring and tests create one. `Host` bundles all six;
   each capability's companion derives it from a `Host` in scope. A flow body
   gets a `Host` from `flow(...)`.
-- Facades over libraries safe code can't reference: `orca.safe.{prelude,
-  Logger}`, `orca.concurrency` (with `Ref`), `orca.mcp`, `orca.json.{JsonData,
-  JsonCodec, JsonSchemas}`.
+- Facades over libraries safe code can't reference: `orca.prelude`,
+  `orca.logging.Logger`, `orca.concurrency` (with `Ref`), `orca.mcp`,
+  `orca.json.{JsonData, JsonCodec, JsonSchemas}`.
   Safe code uses `derives JsonCodec` where plain code uses `derives
   ConfiguredJsonValueCodec`.
 - Effect implementations (`QuietProc`, `OsPipedSubProcess`, `JdkHttpClient`,

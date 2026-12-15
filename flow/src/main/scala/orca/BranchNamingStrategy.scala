@@ -4,7 +4,7 @@ import orca.effect.Host
 import orca.agents.Agent
 import orca.tools.IssueHandle
 
-import orca.safe.prelude.{UTF_8, sha256}
+import orca.prelude.{UTF_8, sha256}
 
 /** Strategy that produces a git-ref-safe feature-branch name. Resolved once per
   * flow run, inside a stage (the `InStage` token gates the call).

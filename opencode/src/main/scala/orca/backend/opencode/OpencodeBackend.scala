@@ -29,7 +29,7 @@ import orca.subprocess.CliRunner
 import orca.backend.opencode.OpencodeApi.{SessionCreateBody, SessionCreated}
 import ox.Ox
 
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 /** Seam between the backend and the shared `opencode serve` owner — lets tests
   * substitute a fake without a real process. `http` may spawn on first call.

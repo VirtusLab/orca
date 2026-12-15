@@ -1,6 +1,6 @@
 package orca
 
-import orca.safe.prelude.{UTF_8, sha256}
+import orca.prelude.{UTF_8, sha256}
 
 /** The key of a run — one prompt's flow execution across every process that
   * resumes it: the first 12 hex chars of SHA-256(prompt). Names the run's

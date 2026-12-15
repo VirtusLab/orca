@@ -2,8 +2,8 @@ package orca.backend.claude.streamjson
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import orca.json.{JsonCodec, RawJson}
-import orca.safe.Logger
-import orca.safe.prelude.NonFatal
+import orca.logging.Logger
+import orca.prelude.NonFatal
 import orca.util.OrcaDebug
 
 /** A single block inside an assistant or user message's `content` array.

@@ -6,7 +6,7 @@ import orca.gitref.{BranchName, CommitHash, Head}
 import orca.effect.{FileSystem, Processes}
 import orca.subprocess.{CappedResult, CliResult}
 
-import orca.safe.prelude.{*, given}
+import orca.prelude.{*, given}
 
 /** `RuntimeGit` implementation that shells out to the `git` CLI. Contract
   * semantics are specified on the trait; this class handles the subprocess
@@ -557,7 +557,7 @@ private[orca] class OsGitTool(
   private def undiffableReason(relPath: String)(using
       fs: FileSystem
   ): Option[String] =
-    orca.safe.prelude.relPath(relPath).map(workDir / _) match
+    orca.prelude.relPath(relPath).map(workDir / _) match
       case None => Some("not a relative path")
       case Some(path) if fs.isLink(path) && fs.isDir(path) =>
         Some("symlink to a directory")

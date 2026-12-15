@@ -3,7 +3,7 @@ package orca.json
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import orca.OrcaDir
 import orca.effect.FileSystem
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 /** Whole-file JSON documents that a later process reads back. Each is rewritten
   * whole on every change, so [[write]] replaces it atomically — a plain

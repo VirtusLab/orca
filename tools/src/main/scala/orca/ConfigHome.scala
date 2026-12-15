@@ -1,6 +1,6 @@
 package orca
 
-import orca.safe.prelude.given
+import orca.prelude.given
 
 /** The user-global config home: `$XDG_CONFIG_HOME/orca/`, defaulting to
   * `~/.config/orca/` (XDG Base Directory spec). `root` is that directory; each

@@ -2,7 +2,7 @@ package orca.tools
 
 import orca.{OrcaDir, OrcaFlowException, WorkspaceWrite}
 import orca.effect.FileSystem
-import orca.safe.prelude.{*, given}
+import orca.prelude.{*, given}
 
 /** Filesystem adapter usable from flow scripts — the handle behind the `fs`
   * accessor. Reads, writes, and globs files against the flow's working

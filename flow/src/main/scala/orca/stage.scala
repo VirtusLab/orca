@@ -7,9 +7,9 @@ import orca.gitref.CommitHash
 import orca.json.{JsonData, RawJson}
 import orca.progress.{StageEntry, StageStart}
 import orca.util.TextUtil
-import orca.safe.Logger
+import orca.logging.Logger
 
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 private val log = Logger("orca.flow")
 

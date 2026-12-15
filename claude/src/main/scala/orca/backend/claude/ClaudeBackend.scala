@@ -32,7 +32,7 @@ import orca.effect.{Clock, FileSystem, Host, Network, Processes}
 import orca.tools.{GitTool, OsGitHubTool}
 import orca.backend.claude.streamjson.OutboundMessage
 import orca.concurrency.defaultBufferCapacity
-import orca.safe.prelude.given
+import orca.prelude.given
 import ox.{Ox, ResourceScope}
 
 import scala.concurrent.duration.FiniteDuration

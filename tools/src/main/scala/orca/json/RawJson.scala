@@ -5,7 +5,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
   JsonValueCodec,
   JsonWriter
 }
-import orca.safe.prelude.UTF_8
+import orca.prelude.UTF_8
 
 /** Opaque wrapper for a JSON subtree held in its serialized form. Used for
   * message fields whose shape varies too much to model (tool inputs, MCP

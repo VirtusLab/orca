@@ -1,4 +1,4 @@
-package orca.safe
+package orca
 
 import language.experimental.captureChecking
 
@@ -8,7 +8,7 @@ import java.nio.file.FileSystems
 import scala.language.implicitConversions
 
 /** Pure stand-ins for library entry points safe code can't reference, grouped
-  * by library. Import with `import orca.safe.prelude.{*, given}`.
+  * by library. Import with `import orca.prelude.{*, given}`.
   */
 @assumeSafe
 object prelude:

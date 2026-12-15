@@ -5,7 +5,7 @@ import orca.effect.{Clock, FileSystem}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.gitref.BranchName
 import orca.sessions.{SessionRecord, SessionStore}
-import orca.safe.Logger
+import orca.logging.Logger
 import orca.concurrency
 import orca.concurrency.Ref
 import ox.Ox
@@ -13,7 +13,7 @@ import ox.Fork
 import ox.channels.{ActorRef, BufferCapacity, Channel}
 
 import java.time.Instant
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 /** The attempt's writer of its run's event log,
   * `.orca/cache/runs/<key>/events.jsonl` (ADR 0025), and the run's

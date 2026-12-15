@@ -3,7 +3,7 @@ package orca.lifecycle
 import orca.{OrcaDir, RunKey}
 import orca.effect.{FileSystem, Processes}
 import orca.gitref.BranchName
-import orca.safe.prelude.{up, given}
+import orca.prelude.{up, given}
 import orca.tools.{
   MainCheckoutFailure,
   StartBranchFailure,

@@ -6,7 +6,7 @@ import orca.agents.{Agent, Announce, PromptEvent}
 import orca.events.OrcaEvent
 import orca.json.{JsonData, given}
 import orca.settings.{SettingsEntry, StackCommand, StackKey, StackValue}
-import orca.safe.prelude.{subPath, given}
+import orca.prelude.{subPath, given}
 import orca.util.{PromptResource, TextUtil}
 
 /** One command the discovery agent proposes for a gate, with the repo-relative

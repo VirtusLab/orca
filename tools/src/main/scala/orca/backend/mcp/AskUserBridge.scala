@@ -1,7 +1,7 @@
 package orca.backend.mcp
 
 import orca.concurrency
-import orca.safe.prelude.discard
+import orca.prelude.discard
 import ox.channels.{BufferCapacity, Channel}
 
 /** Synchronous rendezvous between the MCP `ask_user` tool handler (which needs

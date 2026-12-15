@@ -4,9 +4,9 @@ import orca.AgentTurnFailed
 import orca.events.TurnDebit
 import orca.agents.{BackendTag, SessionId, TurnDispatch, WireSessionId, onWire}
 import orca.effect.Host
-import orca.safe.Logger
+import orca.logging.Logger
 import orca.concurrency.Ref
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 /** What the next turn against a client id does with the backend's conversation
   * — the one answer both the prompt side (re-seed or not) and the wire side

@@ -19,7 +19,7 @@ import orca.review.OpenFindings
 import orca.tools.{GitHubAvailability, NoDefaultBase, PrHandle, PrReadiness}
 import orca.util.TextUtil
 
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 /** [[openPrFromBranch]] where a PR can be opened, one reported line where it
   * can't — for a flow that should finish its work either way. Returns the

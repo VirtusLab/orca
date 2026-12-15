@@ -5,7 +5,7 @@ import orca.backend.TurnResources
 import orca.backend.mcp.{AskUserMcpServer, McpHost}
 import orca.effect.FileSystem
 import orca.json.{JsonCodec, RawJson}
-import orca.safe.prelude.given
+import orca.prelude.given
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import ox.ResourceScope

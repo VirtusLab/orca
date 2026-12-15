@@ -6,8 +6,8 @@ import orca.backend.{AgentBackend, AgentResult, Interaction}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.json.JsonData
 import orca.util.TextUtil
-import orca.safe.Logger
-import orca.safe.prelude.{NonFatal, tap}
+import orca.logging.Logger
+import orca.prelude.{NonFatal, tap}
 
 private val log = Logger("orca.agents")
 

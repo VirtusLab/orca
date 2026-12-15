@@ -3,7 +3,7 @@ package orca.backend
 import orca.agents.BackendTag
 import orca.effect.Host
 import orca.events.{OrcaEvent, OrcaListener}
-import orca.safe.prelude.orThrow
+import orca.prelude.orThrow
 
 /** A [[LiveTurn]] whose display events go to an [[orca.events.OrcaListener]],
   * on both the autonomous and the interactive path, leaving the consumer only

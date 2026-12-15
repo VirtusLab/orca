@@ -1,7 +1,7 @@
 package orca.util
 
 import orca.effect.FileSystem
-import orca.safe.prelude.*
+import orca.prelude.*
 
 /** Whole-file replacement that a kill cannot tear: the content goes to a temp
   * file, is flushed to disk, then renamed over the target. A reader sees the

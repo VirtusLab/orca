@@ -2,7 +2,7 @@ package orca.review
 
 import orca.agents.AgentInput
 import orca.review.diff.{DiffMessage, LastSent, ReReviewChanges}
-import orca.safe.Logger
+import orca.logging.Logger
 
 /** Records what each review turn was actually sent, at DEBUG.
   *

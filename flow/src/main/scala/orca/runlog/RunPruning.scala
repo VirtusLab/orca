@@ -2,9 +2,9 @@ package orca.runlog
 
 import orca.{OrcaDir, RunKey}
 import orca.effect.FileSystem
-import orca.safe.prelude.given
+import orca.prelude.given
 
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 
 /** Bounds `.orca/cache/runs/` by run count and by trace count, and removes the
   * cache files older versions wrote (ADR 0025). Runs at attempt start. Each

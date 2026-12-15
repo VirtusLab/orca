@@ -1,8 +1,8 @@
 package orca.backend
 
-import orca.safe.Logger
+import orca.logging.Logger
 import orca.concurrency.useInScope
-import orca.safe.prelude.NonFatal
+import orca.prelude.NonFatal
 import ox.ResourceScope
 
 /** Registers what one turn allocates — temp files, MCP bindings, config edits —

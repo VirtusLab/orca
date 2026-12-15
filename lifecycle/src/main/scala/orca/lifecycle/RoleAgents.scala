@@ -5,7 +5,7 @@ import orca.agents.Agent
 import orca.review.ReviewerPrompts
 import orca.settings.{AgentSettings, AgentSpec}
 import orca.concurrency.releaseAfterScope
-import orca.safe.prelude.tap
+import orca.prelude.tap
 import ox.ResourceScope
 
 /** The three role agents resolved for one run — every field an existentially

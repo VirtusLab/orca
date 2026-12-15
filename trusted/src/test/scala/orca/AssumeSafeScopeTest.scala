@@ -27,8 +27,8 @@ class AssumeSafeScopeTest extends munit.FunSuite:
     "trusted/src/main/scala/orca/json/JsonData.scala",
     "trusted/src/main/scala/orca/json/JsonSchemas.scala",
     "trusted/src/main/scala/orca/mcp/mcp.scala",
-    "trusted/src/main/scala/orca/safe/Logger.scala",
-    "trusted/src/main/scala/orca/safe/prelude.scala"
+    "trusted/src/main/scala/orca/logging/Logger.scala",
+    "trusted/src/main/scala/orca/prelude.scala"
   )
 
   /** Every module's main sources, plus the flow scripts and examples. */
