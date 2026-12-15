@@ -50,19 +50,20 @@ private[orca] enum SessionTurn:
   *     and misattribute a stale or wrong-typed record.
   *
   * Thread-affine: reached only through [[FlowControl]], single-threaded per
-  * top-level `flow(...)` (R12, ADR 0018 §2.2). The state lives in [[Ref]]s only
-  * because safe mode rejects `var` fields; the owner-thread assert, not the
-  * `Ref`, is what keeps it consistent. An actor would move every stage call
-  * onto another thread, and `caps.Stateful` would make `FlowControl^` reach
-  * dozens of signatures for no check the assert doesn't already make.
-  * `ownerThread` (captured at construction) is asserted on every door that
-  * touches the state, so a stray call from an `ox.fork` — always a fresh thread
-  * on the pinned ox 1.1.2 — throws instead of silently corrupting the frame
-  * stack / counters. Ox runs a `supervised:` block's own body on a fresh fork
-  * too, so `stage(...)` from the direct body of a user-opened nested scope is
-  * rejected just like an explicit `fork`. Production is unaffected: `runFlow`
-  * constructs the context inside the same `supervised:` body that runs the
-  * flow, so owner and body thread coincide.
+  * top-level `flow(...)` (R12, ADR 0018 §2.2). Its state is not shared across
+  * threads. It lives in [[Ref]]s only because safe mode rejects `var` fields
+  * and a `caps.Mutable` field would be a stored capability (AGENTS.md, rule 2),
+  * not for atomicity: the owner-thread assert is what keeps it consistent. An
+  * actor would move every stage call onto another thread, and `caps.Stateful`
+  * would make `FlowControl^` reach dozens of signatures for no check the assert
+  * doesn't already make. `ownerThread` (captured at construction) is asserted
+  * on every door that touches the state, so a stray call from an `ox.fork` —
+  * always a fresh thread on the pinned ox 1.1.2 — throws instead of silently
+  * corrupting the frame stack / counters. Ox runs a `supervised:` block's own
+  * body on a fresh fork too, so `stage(...)` from the direct body of a
+  * user-opened nested scope is rejected just like an explicit `fork`.
+  * Production is unaffected: `runFlow` constructs the context inside the same
+  * `supervised:` body that runs the flow, so owner and body thread coincide.
   *
   * '''This is the only enforcement of R12 for user flow scripts.''' The
   * capture/separation checking enforcement (ADR 0018 §6) catches a
