@@ -71,9 +71,9 @@ The capability rule, in safe modules:
 1. A method that performs an effect on the caller's thread, including waiting
    on a handle's own I/O, takes the capability as `(using ...)`.
 2. No field or constructor parameter holds a capability
-   (`NoStoredCapabilityTest`). A probe is a context function (`... ->
-   FileSystem ?-> Boolean`, `onPath: (String, os.Path) -> Processes ?->
-   Boolean`).
+   (`NoStoredCapabilityTest`; why: docs/development.md, "Safe mode"). A probe
+   is a context function (`... -> FileSystem ?-> Boolean`, `onPath: (String,
+   os.Path) -> Processes ?-> Boolean`).
 3. Work that runs later on forks, actors or finalizers is charged at the call
    that starts it, which takes the capability beside the `Ox`/`ResourceScope`
    bounding that work (a turn's reader at `open`, MCP tool handlers at

@@ -68,6 +68,18 @@ plain Scala.
 What this does and does not guarantee is in
 [AGENTS.md, "What safe mode guarantees"](https://github.com/VirtusLab/orca/blob/master/AGENTS.md#safe-mode).
 
+Safe code takes a capability only as a `using` parameter; no field holds one.
+Capture checking alone would track a stored one (`class GitTool(fs:
+FileSystem)` is typed `GitTool^{fs}`), so this rule is a design choice, not
+needed for soundness. It keeps each effect in the signature of the method that
+performs it (`status()(using FileSystem, Processes)`), rather than hidden in
+the receiver's type, which is usually inferred. That is what makes a method's
+`using` clause name the capabilities it uses, and a value typed as pure hold
+none. It also keeps `^` out of class types: an object holding a capability has
+a capture set, so does anything holding that object, and so on up. The costs:
+`using` clauses threaded through call chains, probes written as context
+functions, and an exception for actor logic built by the call that starts it.
+
 To add a library that safe code needs: safe code may use the library's types
 and call methods on values it already holds, but it can't call the library's
 entry points (objects, static methods, constructors). Add a capability or an
