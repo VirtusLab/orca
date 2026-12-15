@@ -2,8 +2,14 @@ package orca
 
 import orca.testkit.RepoRoot
 
-/** `@assumeSafe` exempts code from safe-mode checking, so it stays in a fixed
-  * set of `trusted` files, reviewed as the trusted base.
+/** Pins which files use `@assumeSafe`, safe mode's escape hatch.
+  *
+  * Code marked `@assumeSafe` is not checked, so the files using it are the
+  * trusted base: reviewed, not checked. The test scans every module's main
+  * sources plus `flows/` and `examples/` (not test sources), and the files
+  * using it must equal [[allowed]] exactly. A new use outside the list fails:
+  * review it, then add the file. A listed file that stops using it fails too:
+  * remove it, so the list stays current.
   */
 class AssumeSafeScopeTest extends munit.FunSuite:
 
@@ -12,7 +18,8 @@ class AssumeSafeScopeTest extends munit.FunSuite:
   private val use =
     raw"(?m)^\s*(@[\w.]+(\([^)\n]*\))?\s+)*@(scala\.)?(caps\.)?assumeSafe\b|\bimport\s+(scala\.)?caps\.(assumeSafe\b|\{[^}]*\bassumeSafe\b)".r
 
-  /** Capabilities and pure facades: the only files that may use it. */
+  /** The capabilities and the facades over libraries safe code can't reference.
+    */
   private val allowed: Set[String] = Set(
     "trusted/src/main/scala/orca/concurrency/concurrency.scala",
     "trusted/src/main/scala/orca/concurrency/Ref.scala",

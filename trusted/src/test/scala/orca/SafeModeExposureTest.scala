@@ -2,8 +2,20 @@ package orca
 
 import orca.testkit.Dotc
 
-/** What safe-mode code may reach: capabilities and the `@assumeSafe` facades,
-  * but neither an effect implementation nor the mint of a capability.
+/** Pins the boundary of safe mode: safe code affects the outside world only
+  * through a capability it was given.
+  *
+  * Compiles fixtures in safe mode with the real compiler. Each NEGATIVE fixture
+  * must fail: referencing an effect implementation, os-lib directly or a
+  * capability's `live` mint fails with a safe-mode error naming the symbol, and
+  * a `Ref` update or an MCP tool whose handler captures a capability, typed as
+  * pure, fails capture checking. The POSITIVE fixtures, using the capabilities
+  * and facades as safe code does, must compile cleanly.
+  *
+  * A NEGATIVE fixture that compiles means safe code can now reach an effect
+  * unchecked: fix the code that exposed it, not the test. A POSITIVE fixture
+  * that fails means a capability or facade no longer works from safe code: fix
+  * it, or update the fixture if the API changed on purpose.
   *
   * Fixtures sit in `package orca.fixture`, so a `private[orca]` symbol fails
   * for being unsafe, not for being inaccessible.
