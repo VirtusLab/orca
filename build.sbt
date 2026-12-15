@@ -132,15 +132,7 @@ lazy val tools = (project in file("tools"))
   .settings(safeMode*)
   .settings(
     name := "orca-tools",
-    libraryDependencies ++= Seq(
-      osLib,
-      jsoniter,
-      jsoniterMacros,
-      ox,
-      jsonSchemaValidator,
-      // `McpHostTest` calls a chimp tool's logic directly.
-      chimp % Test
-    )
+    libraryDependencies += jsonSchemaValidator
   )
 
 lazy val claude = (project in file("claude"))
@@ -148,29 +140,22 @@ lazy val claude = (project in file("claude"))
   .settings(safeMode*)
   .settings(
     name := "orca-claude",
-    libraryDependencies ++= Seq(
-      osLib,
-      jsoniter,
-      jsoniterMacros,
-      // Binds chimp/tapir/netty's SLF4J calls in the MCP-server tests.
-      logback % Test
-    )
+    // Binds chimp/tapir/netty's SLF4J calls in the MCP-server tests.
+    libraryDependencies += logback % Test
   )
 
 lazy val codex = (project in file("codex"))
   .dependsOn(tools, tools % "test->test")
   .settings(safeMode*)
   .settings(
-    name := "orca-codex",
-    libraryDependencies ++= Seq(osLib, jsoniter, jsoniterMacros)
+    name := "orca-codex"
   )
 
 lazy val pi = (project in file("pi"))
   .dependsOn(tools, tools % "test->test")
   .settings(safeMode*)
   .settings(
-    name := "orca-pi",
-    libraryDependencies ++= Seq(osLib, jsoniter, jsoniterMacros)
+    name := "orca-pi"
   )
 
 // The OpenCode backend talks HTTP+SSE to a headless `opencode serve` (ADR
@@ -179,16 +164,14 @@ lazy val opencode = (project in file("opencode"))
   .dependsOn(tools, tools % "test->test")
   .settings(safeMode*)
   .settings(
-    name := "orca-opencode",
-    libraryDependencies ++= Seq(osLib, jsoniter, jsoniterMacros)
+    name := "orca-opencode"
   )
 
 lazy val gemini = (project in file("gemini"))
   .dependsOn(tools, tools % "test->test")
   .settings(safeMode*)
   .settings(
-    name := "orca-gemini",
-    libraryDependencies ++= Seq(osLib, jsoniter, jsoniterMacros)
+    name := "orca-gemini"
   )
 
 lazy val flow = (project in file("flow"))
@@ -201,10 +184,7 @@ lazy val flow = (project in file("flow"))
     // override runner's own logback.xml in runner's tests.
     Test / javaOptions += "-Dlogback.configurationFile=flow-logback-test.xml",
     libraryDependencies ++= Seq(
-      ox,
-      jsoniterMacros,
       jsonSchemaValidator,
-      scala3Compiler,
       munitScalacheck,
       // Lets tests capture what orca logs.
       logback % Test
@@ -216,8 +196,7 @@ lazy val lifecycle = (project in file("lifecycle"))
   .dependsOn(tools, tools % "test->test", flow)
   .settings(safeMode*)
   .settings(
-    name := "orca-lifecycle",
-    libraryDependencies ++= Seq(osLib, jsoniter, jsoniterMacros, ox)
+    name := "orca-lifecycle"
   )
 
 lazy val runner = (project in file("runner"))
@@ -267,12 +246,10 @@ lazy val runner = (project in file("runner"))
       "XDG_CONFIG_HOME" -> configHome.getAbsolutePath
     },
     libraryDependencies ++= Seq(
-      ox,
       mainargs,
       jline,
       logback,
       fansi,
-      jsoniterMacros,
       munitScalacheck
     )
   )
@@ -291,10 +268,6 @@ lazy val shell = (project in file("shell"))
     // cli/Cli.scala); already on the classpath transitively via `runner`, but
     // declared explicitly since shell uses it directly.
     libraryDependencies ++= Seq(
-      osLib,
-      jsoniter,
-      jsoniterMacros,
-      ox,
       jline,
       jlineConsoleUi,
       fansi,
