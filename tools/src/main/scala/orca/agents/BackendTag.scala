@@ -1,6 +1,5 @@
 package orca.agents
 
-import com.github.plokhotnyuk.jsoniter_scala.macros.ConfiguredJsonValueCodec
 import orca.json.JsonCodec
 import orca.effect.Random
 
@@ -26,7 +25,7 @@ enum BackendTag:
     case Gemini     => "gemini"
 
 object BackendTag:
-  given codec: ConfiguredJsonValueCodec[BackendTag] =
+  given codec: JsonCodec[BackendTag] =
     JsonCodec.derived[BackendTag](using
       JsonCodec.config.withDiscriminatorFieldName(None)
     )

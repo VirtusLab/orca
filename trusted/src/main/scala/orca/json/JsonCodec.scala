@@ -14,15 +14,13 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
 }
 import com.github.plokhotnyuk.jsoniter_scala.macros.{
   CodecMakerConfig,
-  ConfiguredJsonValueCodec,
   JsonCodecMaker
 }
 
 /** A jsoniter-scala codec that safe code can derive: `derives JsonCodec`, or
   * `JsonCodec.derived(using JsonCodec.config.with…)` for a non-default config.
   */
-@assumeSafe
-trait JsonCodec[A] extends ConfiguredJsonValueCodec[A]
+trait JsonCodec[A] extends JsonValueCodec[A]
 
 @assumeSafe
 object JsonCodec:
