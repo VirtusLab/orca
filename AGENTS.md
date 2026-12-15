@@ -144,6 +144,7 @@ if the forced rebuild stays clean.
 | `IArray` factories return `IArray^{any}` under strict mutability (on in safe mode and with separation checking) | [#27734](https://github.com/scala/scala3/issues/27734) | build `IArray`s in `trusted` | `prelude.utf8Bytes`, `FileSystem.read*`, `JsonCodec` |
 | Plain code naming an `@experimental` capability marker (`assumeSafe`, `ExclusiveCapability`) fails | by design | `captureChecking` import; `@experimental` test class | `exports.scala`, `FlowControl`, `InStage`, `WorkspaceWrite`, `NoTaintCanaryTest` |
 | `given f(using h: Host): X^{h}` doesn't parse | [#27733](https://github.com/scala/scala3/issues/27733) | parenthesize: `(X^{h})` | capability companions' `fromHost` |
+| `summon` (an inline `x.type` identity) of a given whose result type is a bare capability returns a pure value | [#27832](https://github.com/scala/scala3/issues/27832) | declare a capability given's capture set (`X^{h}`) | capability companions' `fromHost` |
 | An enum-case extractor binding a `Host`-taking function fails capture checking, depending on file order | [#27738](https://github.com/scala/scala3/issues/27738) | typed patterns | `AutonomousDrain` |
 | tapir's `Schema.derived` and `constValueTuple(...).toList` fail capture checking | — | own `SchemaDerivation` | `orca.json` |
 | tapir's `Schema.derived` inlines deprecated `Predef.ArrowAssoc` | — | `-Wconf` for tests | `build.sbt` |
