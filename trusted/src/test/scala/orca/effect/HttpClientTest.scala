@@ -65,16 +65,16 @@ class HttpClientTest extends munit.FunSuite:
 
   test("get returns the status and body, sending Basic auth"):
     val reply = withClient(List(whoami))(_.get("/whoami", 5.seconds))
-    assertEquals(reply, HttpReply(200, "Basic dXNlcjpzZWNyZXQ="))
+    assertEquals(reply, HttpResponse(200, "Basic dXNlcjpzZWNyZXQ="))
 
   test("postJson sends the body as JSON"):
     val reply =
       withClient(List(echo))(_.postJson("/echo", """{"a":1}""", 5.seconds))
-    assertEquals(reply, HttpReply(200, """application/json {"a":1}"""))
+    assertEquals(reply, HttpResponse(200, """application/json {"a":1}"""))
 
   test("a non-2xx status is returned, not thrown"):
     val reply = withClient(List(down))(_.get("/down", 5.seconds))
-    assertEquals(reply, HttpReply(503, "down"))
+    assertEquals(reply, HttpResponse(503, "down"))
     assert(!reply.isSuccess)
 
   /** Opens a hanging stream, reads its first line in a fork, waits until that

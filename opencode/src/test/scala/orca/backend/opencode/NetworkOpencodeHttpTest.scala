@@ -2,7 +2,7 @@ package orca.backend.opencode
 
 import orca.testkit.Effects.given
 import orca.OrcaFlowException
-import orca.effect.{HttpClient, HttpLines, HttpReply, Network}
+import orca.effect.{HttpClient, HttpLines, HttpResponse, Network}
 
 import java.io.IOException
 import scala.concurrent.duration.FiniteDuration
@@ -11,13 +11,15 @@ class NetworkOpencodeHttpTest extends munit.FunSuite:
 
   /** Answers each GET with the next of `gets`, and every POST with `post`. */
   private class FakeClient(
-      gets: List[() => HttpReply],
-      post: HttpReply = HttpReply(200, "")
+      gets: List[() => HttpResponse],
+      post: HttpResponse = HttpResponse(200, "")
   ) extends HttpClient:
     private var remaining = gets
     var getPaths: List[String] = Nil
     var closed = false
-    def get(path: String, timeout: FiniteDuration)(using Network): HttpReply =
+    def get(path: String, timeout: FiniteDuration)(using
+        Network
+    ): HttpResponse =
       getPaths = getPaths :+ path
       val next = remaining.head
       remaining = remaining.tail
@@ -26,19 +28,19 @@ class NetworkOpencodeHttpTest extends munit.FunSuite:
         path: String,
         json: String,
         timeout: FiniteDuration
-    )(using Network): HttpReply =
+    )(using Network): HttpResponse =
       post
     def openLines(path: String)(using Network): HttpLines = new HttpLines:
       def lines(using Network): Iterator[String] = Iterator("data: x")
       def close()(using Network): Unit = closed = true
 
-  private val healthy: () => HttpReply = () => HttpReply(200, "")
+  private val healthy: () => HttpResponse = () => HttpResponse(200, "")
 
   test("connect polls /doc until the server answers 200"):
     val client = new FakeClient(
       List(
         () => throw IOException("refused"),
-        () => HttpReply(503, ""),
+        () => HttpResponse(503, ""),
         healthy
       )
     )
@@ -46,12 +48,12 @@ class NetworkOpencodeHttpTest extends munit.FunSuite:
     assertEquals(client.getPaths, List("/doc", "/doc", "/doc"))
 
   test("postJson returns the body of a 2xx reply"):
-    val client = new FakeClient(List(healthy), post = HttpReply(201, "made"))
+    val client = new FakeClient(List(healthy), post = HttpResponse(201, "made"))
     val http = NetworkOpencodeHttp.connect(client, "http://x")
     assertEquals(http.postJson("/session", "{}"), "made")
 
   test("postJson throws on a non-2xx reply, naming the status"):
-    val client = new FakeClient(List(healthy), post = HttpReply(500, "boom"))
+    val client = new FakeClient(List(healthy), post = HttpResponse(500, "boom"))
     val http = NetworkOpencodeHttp.connect(client, "http://x")
     val e = intercept[OrcaFlowException](http.postJson("/session", "{}"))
     assert(e.getMessage.contains("500 boom"), e.getMessage)

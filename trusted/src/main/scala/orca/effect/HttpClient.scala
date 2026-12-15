@@ -4,7 +4,11 @@ import language.experimental.captureChecking
 
 import java.io.{BufferedReader, InputStreamReader}
 import java.net.URI
-import java.net.http.{HttpClient as JHttpClient, HttpRequest, HttpResponse}
+import java.net.http.{
+  HttpClient as JHttpClient,
+  HttpRequest,
+  HttpResponse as JHttpResponse
+}
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import scala.concurrent.duration.FiniteDuration
@@ -13,7 +17,7 @@ import scala.jdk.DurationConverters.*
 /** A status and the body, decoded with the Content-Type charset (UTF-8 when
   * absent or unsupported).
   */
-final case class HttpReply(status: Int, body: String):
+final case class HttpResponse(status: Int, body: String):
   def isSuccess: Boolean = status / 100 == 2
 
 /** An open response body read as lines, e.g. a server-sent-event stream. */
@@ -32,10 +36,10 @@ trait HttpLines:
   * the base URL. Transport failures and timeouts throw `java.io.IOException`.
   */
 trait HttpClient:
-  def get(path: String, timeout: FiniteDuration)(using Network): HttpReply
+  def get(path: String, timeout: FiniteDuration)(using Network): HttpResponse
   def postJson(path: String, json: String, timeout: FiniteDuration)(using
       Network
-  ): HttpReply
+  ): HttpResponse
 
   /** Returns once headers arrive, whatever the status; no timeout bounds the
     * body.
@@ -60,12 +64,12 @@ private[effect] final class JdkHttpClient(
       s"$user:$password".getBytes(StandardCharsets.UTF_8)
     )
 
-  def get(path: String, timeout: FiniteDuration)(using Network): HttpReply =
+  def get(path: String, timeout: FiniteDuration)(using Network): HttpResponse =
     send(request(path).timeout(timeout.toJava).GET().build())
 
   def postJson(path: String, json: String, timeout: FiniteDuration)(using
       Network
-  ): HttpReply =
+  ): HttpResponse =
     send(
       request(path)
         .timeout(timeout.toJava)
@@ -79,7 +83,7 @@ private[effect] final class JdkHttpClient(
     val body = client
       .send(
         request(path).GET().build(),
-        HttpResponse.BodyHandlers.ofInputStream()
+        JHttpResponse.BodyHandlers.ofInputStream()
       )
       .body()
     val reader =
@@ -95,9 +99,9 @@ private[effect] final class JdkHttpClient(
     */
   def shutdown(): Unit = client.shutdownNow()
 
-  private def send(req: HttpRequest): HttpReply =
-    val resp = client.send(req, HttpResponse.BodyHandlers.ofString())
-    HttpReply(resp.statusCode(), resp.body())
+  private def send(req: HttpRequest): HttpResponse =
+    val resp = client.send(req, JHttpResponse.BodyHandlers.ofString())
+    HttpResponse(resp.statusCode(), resp.body())
 
   private def request(path: String): HttpRequest.Builder =
     HttpRequest
