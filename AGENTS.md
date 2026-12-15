@@ -66,49 +66,18 @@ where `@assumeSafe` appears (`AssumeSafeScopeTest`):
   `CookieScan`) are not `@assumeSafe`; safe code reaches them
   through a capability only (`SafeModeExposureTest`).
 
-The capability rule, in safe modules:
+The capability rules, in safe modules ([ADR
+0026](adr/0026-safe-mode-and-effect-capabilities.md) has the reasons, what is
+untracked by design, and what safe mode does and does not guarantee):
 
-1. A method that performs an effect on the caller's thread, including waiting
-   on a handle's own I/O, takes the capability as `(using ...)`.
+1. A method that performs an effect on the caller's thread takes the
+   capability as `(using ...)`.
 2. A capability arrives only as a `using` parameter; no field or other
-   parameter holds one (`NoStoredCapabilityTest`; why: docs/development.md,
-   "Safe mode"). A probe is a context function (`... -> FileSystem ?->
-   Boolean`, `onPath: (String, os.Path) -> Processes ?-> Boolean`).
+   parameter holds one (`NoStoredCapabilityTest`).
 3. Work that runs later on forks, actors or finalizers is charged at the call
-   that starts it, which takes the capability beside the `Ox`/`ResourceScope`
-   bounding that work (a turn's reader at `open`, MCP tool handlers at
-   `start`, the run-log writer at `RunEventLog.start`). Only those bodies
-   capture it; actor logic built there may hold it (`RunEventLog`'s
-   `ProjectionOwner`). A method that only hands work
-   to them, or waits on them, takes nothing.
-4. Leaf code names its exact capabilities. Code that runs an agent or starts a
+   that starts it.
+4. Leaf code names its exact capabilities; code that runs an agent or starts a
    stage, and flow-script surface, takes `Host`.
-
-Capture checking can't verify rule 3: Ox's `fork`/`actor` return a plain
-`Fork[T]`/`ActorRef[T]`, so a capture that outlives its start call is
-invisible (see "Waiting on Ox" below). An `mcp.Tool`'s type carries its
-handler's captures up to `start`, so a tool can't hide a capability on the way
-there; after `start` they are untracked like any fork's.
-
-Untracked by design: logging (diagnostics only), classpath resources
-(`PromptResource`, `resourceText`; part of the program), `currentThread`
-(reads only the calling thread), events (`OrcaListener.onEvent`,
-`FlowContext.emit`: an in-process hand-off; listeners' effects run on actors
-and forks charged under rule 3), and in-memory state in a `Ref` (a closure
-typed as pure may update one).
-
-**What safe mode guarantees.** In safe modules, code affects the outside world
-(files, processes, network, time, randomness, the terminal) only through a
-capability it was given: a method's `using` clause names the capabilities it
-uses, and a value typed as pure holds none. Not covered: the untracked items
-above; Ox fork and actor captures (rule 3, above); `@assumeSafe` definitions
-and the effect implementations in `trusted`, which are reviewed, not checked;
-methods called on library values safe code already holds; and the
-standard-library effects safe mode accepts (`scala.util.Random`,
-`java.time.Instant.now()`, `scala.util.Properties.envOrNone`), which safe code
-avoids except for reading environment variables (`OrcaDebug`,
-`EnvCookieSweep`, `GIT_SSH_COMMAND` in `OsGitTool`). It stops effects reached
-by accident; it is not a sandbox.
 
 Safe mode does not turn on separation checking; files that need it import
 `separationChecking`.

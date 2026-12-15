@@ -52,7 +52,7 @@ private[orca] enum SessionTurn:
   * Thread-affine: reached only through [[FlowControl]], single-threaded per
   * top-level `flow(...)` (R12, ADR 0018 §2.2). It lives in [[Ref]]s only
   * because safe mode rejects `var` fields and a `caps.Mutable` field would be a
-  * stored capability (AGENTS.md, rule 2), not for atomicity: the owner-thread
+  * stored capability (ADR 0026, rule 2), not for atomicity: the owner-thread
   * assert is what keeps it consistent. An actor would move every stage call
   * onto another thread, and `caps.Stateful` would make `FlowControl^` reach
   * dozens of signatures for no check the assert doesn't already make.

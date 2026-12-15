@@ -4,17 +4,16 @@ import orca.testkit.RepoRoot
 
 import scala.annotation.tailrec
 
-/** Pins that safe code takes a capability only as a `using` parameter
-  * (AGENTS.md, "Safe mode", rule 2).
+/** Pins that safe code takes a capability only as a `using` parameter (ADR
+  * 0026, rule 2, which says why).
   *
   * Scans the main sources of the safe modules for a name typed as a capability
   * (`FileSystem`, `Processes`, `Network`, `Clock`, `Random`, `Terminal`,
   * `Host`) outside a `(using ...)` clause: a field, a constructor parameter or
-  * a plain parameter. Any match not in [[allowed]] fails. Why: see
-  * docs/development.md, "Safe mode". On a failure, take the capability as
-  * `(using ...)` on the method that uses it, or make a probe a context
-  * function. Add to [[allowed]] only actor logic built by a call that takes the
-  * capability (rule 3).
+  * a plain parameter. Any match not in [[allowed]] fails. On a failure, take
+  * the capability as `(using ...)` on the method that uses it, or make a probe
+  * a context function. Add to [[allowed]] only actor logic built by a call that
+  * takes the capability (rule 3).
   */
 class NoStoredCapabilityTest extends munit.FunSuite:
 
