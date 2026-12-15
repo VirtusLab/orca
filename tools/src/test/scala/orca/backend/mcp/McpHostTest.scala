@@ -1,24 +1,17 @@
 package orca.backend.mcp
 
 import chimp.protocol.ToolContent
-import chimp.server.{NoStructuredOutput, ServerContext, ToolResult, tool}
-import io.circe.Codec
 import io.circe.parser.parse
 import orca.testkit.Effects.given
-import orca.json.{JsonData, SchemaDerivation}
+import orca.json.JsonData
 import orca.mcp
 import ox.supervised
-import sttp.shared.Identity
-import sttp.tapir.Schema
 
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import scala.concurrent.duration.DurationInt
 
-private case class Probe(text: String) derives Codec
-
-private object Probe:
-  given Schema[Probe] = SchemaDerivation.derived
+private case class Probe(text: String) derives JsonData
 
 private case class Count(n: Int) derives JsonData
 
@@ -27,34 +20,30 @@ class McpHostTest extends munit.FunSuite:
   /** What a tool with this logic returns once bound through [[McpHost]] — the
     * guard, not the handler, is what these tests are about.
     */
-  private def resultOf(
-      logic: Probe => ToolResult[NoStructuredOutput]
-  ): ToolResult[NoStructuredOutput] =
-    McpHost
-      .guarded(tool("probe").input[Probe].handle(logic))
-      .logic(Probe(""), ServerContext.noop[Identity], Nil)
+  private def resultOf(logic: Probe => mcp.Result): mcp.Result =
+    McpHost.guarded(mcp.tool("probe", "")(logic)).handle(Probe(""))
 
-  private def texts(result: ToolResult[?]): List[String] =
+  private def texts(result: mcp.Result): List[String] =
     result.content.collect:
       case t: ToolContent.Text => t.text
 
   test("a result of exactly the cap passes through whole"):
     val text = "x" * McpHost.MaxOutputChars
-    val result = resultOf(_ => ToolResult.text(text))
+    val result = resultOf(_ => mcp.text(text))
     assert(!result.isError)
     assertEquals(texts(result), List(text))
 
   test("a result one char over the cap is cut, and names the cut"):
     val out =
       texts(
-        resultOf(_ => ToolResult.text("x" * (McpHost.MaxOutputChars + 1)))
+        resultOf(_ => mcp.text("x" * (McpHost.MaxOutputChars + 1)))
       ).head
     assert(out.startsWith("x" * McpHost.MaxOutputChars), out.take(80))
     assert(out.endsWith("characters — narrow the request]"), out.takeRight(80))
 
   test("an error over the cap is cut too: it costs the same tokens"):
     val result =
-      resultOf(_ => ToolResult.error("x" * (McpHost.MaxOutputChars + 1)))
+      resultOf(_ => mcp.error("x" * (McpHost.MaxOutputChars + 1)))
     assert(result.isError)
     val out = texts(result).head
     assert(out.endsWith("characters — narrow the request]"), out.takeRight(80))
@@ -73,9 +62,7 @@ class McpHostTest extends munit.FunSuite:
     supervised:
       val message = "gh exploded " + "x" * McpHost.MaxOutputChars
       val throwing =
-        tool("probe")
-          .input[Probe]
-          .handle(_ => throw new RuntimeException(message))
+        mcp.tool[Probe]("probe", "")(_ => throw new RuntimeException(message))
       val host = McpHost.start(List(throwing), 10.seconds)
       val response = call(
         host.url,

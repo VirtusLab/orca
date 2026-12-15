@@ -135,6 +135,25 @@ class SafeModeExposureTest extends munit.FunSuite:
       s"expected the capture of fs rejected, got: $errors"
     )
 
+  test("NEGATIVE: an MCP tool whose handler captures a capability is not pure"):
+    val errors = Dotc.errorsOf(
+      safeFixture(
+        """import orca.effect.FileSystem
+          |import orca.json.JsonData
+          |import orca.mcp
+          |case class In(path: String) derives JsonData
+          |def mk(using fs: FileSystem): mcp.Tool[In] =
+          |  mcp.tool[In]("t", "d")(in => mcp.text(fs.toString))
+          |""".stripMargin
+      )
+    )
+    assert(
+      errors.exists(
+        _.contains("capability `fs` cannot flow into capture set {}")
+      ),
+      s"expected the capture of fs rejected, got: $errors"
+    )
+
   test("POSITIVE: safe code uses effects through capabilities"):
     val errors = Dotc.errorsOf(
       safeFixture(

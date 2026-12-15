@@ -86,7 +86,8 @@ The capability rule, in safe modules:
 
 Capture checking can't verify rule 3: Ox's `fork`/`actor` return a plain
 `Fork[T]`/`ActorRef[T]`, so a capture that outlives its start call is
-invisible (see "Waiting on Ox" below).
+invisible (see "Waiting on Ox" below). MCP tool handlers are the exception:
+an `mcp.Tool` captures what its handler captures.
 
 Untracked by design: logging (diagnostics only), classpath resources
 (`PromptResource`, `resourceText`; part of the program), `currentThread`

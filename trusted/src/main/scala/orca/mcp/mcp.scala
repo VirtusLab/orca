@@ -16,31 +16,42 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
   readFromString
 }
 import io.circe.Decoder
+import orca.effect.Network
 import orca.json.JsonData
-import sttp.shared.Identity
+import ox.Ox
 import ox.either.catching
-import sttp.tapir.server.ServerEndpoint
+import sttp.shared.Identity
+
+import scala.concurrent.duration.FiniteDuration
 
 // The chimp MCP-server operations safe code uses.
 
+/** An MCP tool whose input is decoded through its [[orca.json.JsonData]] codec.
+  * A tool captures what its handler captures.
+  */
 @assumeSafe
-type Tool[I] =
-  ServerTool[I, NoStructuredOutput, Identity, ServerContext[Identity]]
+abstract class Tool[I](val name: String, val description: String)(using
+    val input: JsonData[I]
+):
+  def handle(in: I): Result
+
+  /** This tool with each call's result computed by `f`, which receives the
+    * original call.
+    */
+  def around(f: (() => Result) => Result): Tool[I]^{this, f} =
+    new Tool[I](name, description):
+      def handle(in: I): Result = f(() => Tool.this.handle(in))
 
 /** What a [[Tool]] call returns: text contents, flagged as an error or not. */
 @assumeSafe
 type Result = ToolResult[NoStructuredOutput]
 
-/** A tool whose input is decoded through its [[orca.json.JsonData]] codec. */
 @assumeSafe
 def tool[I](name: String, description: String)(
-    handle: I => Result
-)(using jd: JsonData[I]): Tool[I] =
-  chimp.server
-    .tool(name)
-    .description(description)
-    .input[I](using jd.schema, decoder(jd))
-    .handle(handle)
+    handler: I => Result
+)(using JsonData[I]): Tool[I]^{handler} =
+  new Tool[I](name, description):
+    def handle(in: I): Result = handler(in)
 
 @assumeSafe
 def text(text: String): Result =
@@ -59,16 +70,30 @@ def mapText(result: Result)(f: String => String): Result =
     case t: ToolContent.Text => t.copy(text = f(t.text))
     case other               => other)
 
-/** The path [[endpoint]] serves at. */
+/** The path [[serve]] serves at. */
 @assumeSafe
 val endpointPath: String = "mcp"
 
-/** An endpoint serving `tools` over MCP's HTTP transport at
-  * `/`[[endpointPath]].
+/** Serves `tools` over MCP's HTTP transport at `/`[[endpointPath]], as
+  * [[orca.effect.Network.serveLocal]] does, and returns the port.
   */
 @assumeSafe
-def endpoint(tools: List[Tool[?]]): ServerEndpoint[Any, Identity] =
-  McpServer(tools = tools).endpoint(List(endpointPath))
+def serve[C^](tools: List[Tool[?]^{C}], requestTimeout: FiniteDuration)(using
+    Ox,
+    Network
+): Int =
+  val endpoint =
+    McpServer(tools = tools.map(serverTool(_))).endpoint(List(endpointPath))
+  summon[Network].serveLocal(List(endpoint), requestTimeout)
+
+private def serverTool[I](
+    t: Tool[I]^
+): ServerTool[I, NoStructuredOutput, Identity, ServerContext[Identity]] =
+  chimp.server
+    .tool(t.name)
+    .description(t.description)
+    .input[I](using t.input.schema, decoder(t.input))
+    .handle(t.handle)
 
 // jsoniter appends a multi-line buffer dump to its messages; the agent gets
 // the first line.

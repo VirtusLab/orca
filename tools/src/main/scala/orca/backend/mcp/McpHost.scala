@@ -64,25 +64,17 @@ private[backend] object McpHost:
 
   /** Put a tool's logic behind [[guardedResult]]. [[start]] applies this to
     * every tool it binds, so the guard is not something a tool opts into.
-    *
-    * The `NoStructuredOutput` bound in [[mcp.Tool]] keeps a second, unbounded
-    * channel out of reach: `withStructured` moves the type parameter, and
-    * `ServerTool` is invariant in it, so a tool built that way no longer fits
-    * [[start]]'s list.
     */
-  private[mcp] def guarded[I](t: mcp.Tool[I]): mcp.Tool[I] =
-    t.copy(logic =
-      (in, ctx, headers) => guardedResult(t.logic(in, ctx, headers))
-    )
+  private[mcp] def guarded[I](t: mcp.Tool[I]^): mcp.Tool[I]^{t} =
+    t.around(call => guardedResult(call()))
 
   /** Bind `tools` on a fresh port in the enclosing scope, each [[guarded]].
     *
     * `toolTimeout` becomes the request timeout, raising it from the framework
     * default so a slow tool doesn't have its connection closed mid-call.
     */
-  private[mcp] def start(
-      tools: List[mcp.Tool[?]],
+  private[mcp] def start[C^](
+      tools: List[mcp.Tool[?]^{C}],
       toolTimeout: FiniteDuration
   )(using Ox, Network): McpHost =
-    val endpoint = mcp.endpoint(tools.map(t => guarded(t)))
-    new McpHost(summon[Network].serveLocal(List(endpoint), toolTimeout))
+    new McpHost(mcp.serve(tools.map(t => guarded(t)), toolTimeout))
