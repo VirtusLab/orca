@@ -253,16 +253,11 @@ lazy val runner = (project in file("runner"))
   )
 
 lazy val shell = (project in file("shell"))
-  .dependsOn(runner, lifecycle, pi, gemini, tools % "test->test")
+  .dependsOn(runner, tools % "test->test")
   .settings(
     name := "orca-shell",
     Compile / mainClass := Some("orca.shell.Main"),
-    libraryDependencies ++= Seq(
-      jline,
-      jlineConsoleUi,
-      fansi,
-      mainargs
-    ),
+    libraryDependencies += jlineConsoleUi,
     // ChildTerminal's SIGINT test mutates process-global JVM signal state
     // (`sun.misc.Signal.handle` on INT). The fork in the common settings keeps
     // that state out of the sbt/Bloop daemon's own JVM; serialize so no
