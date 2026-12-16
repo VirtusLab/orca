@@ -14,11 +14,13 @@ class OpencodeEventTest extends munit.FunSuite:
   test("malformed JSON throws"):
     intercept[Exception](OpencodeEvent.parse("not json"))
 
-  test("a question form belongs to the session named on the form"):
-    val event = OpencodeEvent.parse(
-      """{"type":"form.created","data":{"form":{"id":"frm_1","sessionID":"ses_A","title":"Questions","metadata":{"kind":"question"},"fields":[{"key":"q0","title":"Colour?"}]}}}"""
+  test("a tool announced without a name → Ignored"):
+    assertEquals(
+      OpencodeEvent.parse(
+        """{"type":"session.tool.input.started","data":{"sessionID":"ses_A","id":"call_1"}}"""
+      ),
+      OpencodeEvent.Ignored
     )
-    assertEquals(event.sessionId, Some("ses_A"))
 
   test("a question field without a description is asked by its title"):
     val event = OpencodeEvent.parse(

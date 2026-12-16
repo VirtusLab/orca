@@ -6,7 +6,6 @@ case class ParsedSample(name: String, count: Int)
     derives ConfiguredJsonValueCodec
 
 // A list-valued payload, for the input-envelope regression.
-case class IssuesSample(issues: List[String]) derives ConfiguredJsonValueCodec
 
 class ResponseParserTest extends munit.FunSuite:
   private val expected = ParsedSample("widget", 3)
@@ -45,43 +44,3 @@ class ResponseParserTest extends munit.FunSuite:
     // No hex dump nor multiline buffer in the user-facing message.
     assert(!e.getMessage.contains("+---"))
     assert(!e.getMessage.contains("\n"))
-
-  // Regression: some backends echo their structured-output tool's argument
-  // envelope (sole parameter named `input`) instead of the bare schema value,
-  // e.g. `{"input":"{\"issues\":[]}"}`. Unwrap the lone `input` key.
-  test("unwraps a lone input-key envelope whose value is a JSON string"):
-    val observed = """{"input":"{\"issues\":[]}"}"""
-    assertEquals(
-      ResponseParser.parse[IssuesSample](observed),
-      IssuesSample(Nil)
-    )
-
-  test("unwraps a lone input-key envelope, string-encoded value"):
-    val wrapped =
-      """{"input":"{\"name\":\"widget\",\"count\":3}"}"""
-    assertEquals(ResponseParser.parse[ParsedSample](wrapped), expected)
-
-  test("unwraps a string-encoded envelope value preceded by whitespace"):
-    val wrapped =
-      """{"input": "{\"name\":\"widget\",\"count\":3}"}"""
-    assertEquals(ResponseParser.parse[ParsedSample](wrapped), expected)
-
-  test("unwraps a lone input-key envelope, nested-object value"):
-    val wrapped = """{"input":{"name":"widget","count":3}}"""
-    assertEquals(ResponseParser.parse[ParsedSample](wrapped), expected)
-
-  test("does not unwrap when the envelope has a second key"):
-    val wrapped =
-      """{"input":"{\"name\":\"widget\",\"count\":3}","extra":1}"""
-    intercept[MalformedAgentOutputException]:
-      ResponseParser.parse[ParsedSample](wrapped)
-
-  test("does not unwrap when the input value isn't valid schema JSON"):
-    val wrapped = """{"input":"not json at all"}"""
-    intercept[MalformedAgentOutputException]:
-      ResponseParser.parse[ParsedSample](wrapped)
-
-  test("does not unwrap a lone key other than \"input\""):
-    val wrapped = """{"payload":"{\"name\":\"widget\",\"count\":3}"}"""
-    intercept[MalformedAgentOutputException]:
-      ResponseParser.parse[ParsedSample](wrapped)

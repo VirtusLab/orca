@@ -1,6 +1,6 @@
 package orca.backend.opencode
 
-import orca.backend.{TurnMode, SystemPromptComposer}
+import orca.backend.TurnMode
 import orca.agents.{
   AgentConfig,
   AutoApprove,
@@ -40,39 +40,31 @@ private[opencode] object OpencodeArgs:
     launcher.prefix ++
       Seq("serve", "--port", port.toString, "--log-level", "warn")
 
-  /** The prompt text: the composed system prompt folded in, on every turn. */
-  def prompt(config: AgentConfig, prompt: String): String =
-    SystemPromptComposer.foldIntoPrompt(config, prompt)
-
-  /** The model to switch the session to, or `None` to keep the session's. An
-    * effort without a model applies to `defaultModel`, which is looked up only
-    * then.
+  /** The model a turn sets on the session. No `effort` selects the model's
+    * default variant, so an earlier turn's effort doesn't carry over.
     */
-  def model(
-      config: AgentConfig,
-      defaultModel: => Option[Model]
-  ): Option[ModelRef] =
-    config.effort match
-      case None         => config.model.map(toModelRef(_, None))
-      case Some(effort) =>
-        config.model
-          .orElse(defaultModel)
-          .map(toModelRef(_, Some(effort)))
-
-  private def toModelRef(model: Model, effort: Option[Effort]): ModelRef =
+  def modelRef(model: Model, effort: Option[Effort]): ModelRef =
     val (provider, id) = OpencodeModel.split(model)
     ModelRef(provider, id, effort.map(EffortSupport.opencode.wire))
 
-  private def rule(action: String, effect: String): PermissionRule =
+  private def rule(action: String, effect: PermissionEffect): PermissionRule =
     PermissionRule(action, "*", effect)
 
-  /** Tools a `ReadOnly` turn keeps after denying everything else. */
+  /** Tools a `ReadOnly` turn keeps after denying everything else: opencode
+    * 2.5.1's read-only built-ins.
+    */
   private val readTools: List[String] = List("read", "grep", "glob")
 
   /** Tools a `NetworkOnly` turn adds to [[readTools]]. */
   private val networkTools: List[String] = List("webfetch", "websearch")
 
   private val denyAll: PermissionRule = rule("*", PermissionEffect.Deny)
+
+  private def allowOnly(tools: List[String]): List[PermissionRule] =
+    denyAll :: tools.map(rule(_, PermissionEffect.Allow))
+
+  private def names(tools: List[String]): String =
+    tools.map(t => s"`$t`").mkString(", ")
 
   /** The rules a tier sets on the session and the guarantee they achieve. The
     * `question` rule is not here: it follows the [[orca.backend.TurnMode]], not
@@ -94,20 +86,18 @@ private[opencode] object OpencodeArgs:
     tools match
       case ToolSet.ReadOnly =>
         TierWiring(
-          denyAll :: readTools.map(rule(_, PermissionEffect.Allow)),
+          allowOnly(readTools),
           EnforcementCell(
             Enforcement.Hard,
-            "the session's permission rules deny every tool, then allow `read`, `grep` and `glob`, so the server offers only those"
+            s"the session's permission rules deny every tool, then allow ${names(readTools)}, so the server offers only those"
           )
         )
       case ToolSet.NetworkOnly =>
         TierWiring(
-          denyAll :: (readTools ++ networkTools).map(
-            rule(_, PermissionEffect.Allow)
-          ),
+          allowOnly(readTools ++ networkTools),
           EnforcementCell(
             Enforcement.Hard,
-            "the session's permission rules deny every tool, then allow `read`, `grep`, `glob`, `webfetch` and `websearch`, so the turn reads the web but has no `shell` to run `gh`"
+            s"the session's permission rules deny every tool, then allow ${names(readTools ++ networkTools)}, so the turn reads the web but has no `shell` to run `gh`"
           )
         )
       case ToolSet.NoTools =>

@@ -30,6 +30,14 @@ class HttpClientTest extends munit.FunSuite:
       .out(stringBody)
       .handleSuccess((contentType, body) => s"$contentType $body")
 
+  private val patchEcho =
+    endpoint.patch
+      .in("echo")
+      .in(header[String]("Content-Type"))
+      .in(stringBody)
+      .out(stringBody)
+      .handleSuccess((contentType, body) => s"PATCH $contentType $body")
+
   private val down =
     endpoint.get
       .in("down")
@@ -74,6 +82,15 @@ class HttpClientTest extends munit.FunSuite:
     val reply =
       withClient(List(echo))(_.postJson("/echo", """{"a":1}""", 5.seconds))
     assertEquals(reply, HttpResponse(200, """application/json {"a":1}"""))
+
+  test("patchJson sends a PATCH with the body as JSON"):
+    val reply = withClient(List(patchEcho))(
+      _.patchJson("/echo", """{"a":1}""", 5.seconds)
+    )
+    assertEquals(
+      reply,
+      HttpResponse(200, """PATCH application/json {"a":1}""")
+    )
 
   test("a non-2xx status is returned, not thrown"):
     val reply = withClient(List(down))(_.get("/down", 5.seconds))

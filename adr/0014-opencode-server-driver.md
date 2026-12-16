@@ -10,9 +10,13 @@ Status: Accepted · Date: 2026-06-04
 > - The tool gate is the session's permission rules, set with
 >   `PATCH /api/session/{id}` before every turn. A restricted tier denies `*`
 >   and then allows what it keeps, and a denied tool is not offered to the
->   model.
+>   model. The rules are stored on the session, so the turn clears them when
+>   it ends, and `orca continue` clears them again before opening the TUI (a
+>   killed run skips the first).
 > - The model and effort (`variant`) are set with
->   `POST /api/session/{id}/model` before the turn.
+>   `POST /api/session/{id}/model` before every turn (the server's default
+>   model when the agent names none), so an earlier turn's choice doesn't
+>   carry over.
 > - The system prompt is folded into the prompt, as on codex.
 > - There is no output-format field, so structured output is
 >   `StructuredOutputMode.RawText`.

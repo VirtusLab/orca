@@ -27,14 +27,16 @@ class OpencodeTurnTest extends munit.FunSuite:
   private def liveTest(name: String)(body: Ox ?=> Any): Unit =
     test(name)(supervised(body))
 
-  /** Records reply POSTs; never serves the event stream (the source is injected
-    * directly).
+  /** Records POSTs and PATCHes; never serves the event stream (the source is
+    * injected directly).
     */
   private class RecordingHttp extends OpencodeHttp:
     var posts: List[(String, String)] = Nil
     def postJson(path: String, body: String)(using Network): String =
       posts = posts :+ (path -> body); ""
-    def patchJson(path: String, body: String)(using Network): String = ""
+    var patches: List[(String, String)] = Nil
+    def patchJson(path: String, body: String)(using Network): String =
+      patches = patches :+ (path -> body); ""
     def get(path: String)(using Network): String = ""
     def events()(using Network, ResourceScope): StreamSource = empty
 
@@ -78,10 +80,15 @@ class OpencodeTurnTest extends munit.FunSuite:
       """"agent":"build","model":{"id":"haiku","providerID":"claude-agent","variant":"default"}"""
     )
 
-  private def stepEnded(input: Long, output: Long, cost: String = "0") =
+  private def stepEnded(
+      input: Long,
+      output: Long,
+      cost: String = "0",
+      reasoning: Long = 0
+  ) =
     ev(
       "session.step.ended",
-      s""""finish":"stop","tokens":{"input":$input,"output":$output,"reasoning":0,"cache":{"read":1,"write":3}},"cost":$cost"""
+      s""""finish":"stop","tokens":{"input":$input,"output":$output,"reasoning":$reasoning,"cache":{"read":1,"write":3}},"cost":$cost"""
     )
 
   private val succeeded = ev("session.execution.succeeded", "")
@@ -146,10 +153,10 @@ class OpencodeTurnTest extends munit.FunSuite:
     val (live, _) = startTurn(
       List(
         stepStarted,
-        stepEnded(10, 2, cost = "0.5"),
+        stepEnded(10, 2, cost = "0.5", reasoning = 1),
         stepStarted,
         text("x"),
-        stepEnded(20, 4, cost = "0.25"),
+        stepEnded(20, 4, cost = "0.25", reasoning = 5),
         succeeded
       )
     )
@@ -158,6 +165,7 @@ class OpencodeTurnTest extends munit.FunSuite:
     assertEquals(usage.cacheReadInputTokens, 2L)
     assertEquals(usage.cacheWriteInputTokens, 6L)
     assertEquals(usage.outputTokens, 6L)
+    assertEquals(usage.reasoningOutputTokens, 6L)
     assertEquals(usage.cost, Some(BigDecimal("0.75")))
 
   liveTest("the result's model is the step's provider/model"):
@@ -209,6 +217,20 @@ class OpencodeTurnTest extends munit.FunSuite:
       )
     )
     TurnEventConformance.assertGrammar(events, completedNormally = true)
+
+  liveTest("a tool call with no announced name renders as tool"):
+    val (live, _) = startTurn(
+      List(
+        stepStarted,
+        ev("session.tool.called", """"id":"call_1","input":{}"""),
+        stepEnded(1, 1),
+        succeeded
+      )
+    )
+    assertEquals(
+      live.events.toList.head,
+      TurnEvent.AssistantToolCall("tool", "{}")
+    )
 
   liveTest("a failed tool call renders its error message"):
     val (live, _) = startTurn(
@@ -282,6 +304,33 @@ class OpencodeTurnTest extends munit.FunSuite:
   liveTest("a failed turn with no finished step debits nothing"):
     val decoder = OpencodeDecoder(new RecordingHttp, "ses_A")
     assertEquals(decoder.failedTurnDebit(decoder.init), TurnDebit.Unobserved)
+
+  liveTest("a turn failing after finished steps debits what they spent"):
+    val (live, _) = startTurn(
+      List(
+        stepStarted,
+        stepEnded(10, 2, cost = "0.5"),
+        ev("session.execution.failed", """"error":{"message":"x"}""")
+      )
+    )
+    val _ = live.events.toList
+    val e = intercept[AgentTurnFailed](live.awaitResult())
+    e.debit match
+      case TurnDebit.Observed(usage, model) =>
+        assertEquals(usage.freshInputTokens, 10L)
+        assertEquals(usage.cost, Some(BigDecimal("0.5")))
+        assertEquals(model.map(_.name), Some("claude-agent/haiku"))
+      case other => fail(s"expected an observed debit, got $other")
+
+  liveTest("an ended turn clears the session's permission rules"):
+    val (live, http) = startTurn(
+      List(stepStarted, text("ok"), stepEnded(1, 1), succeeded)
+    )
+    val _ = live.awaitResult()
+    assertEquals(
+      http.patches,
+      List("/api/session/ses_A" -> """{"permissions":[]}""")
+    )
 
   liveTest("a failure after assistant activity still ends the message"):
     val (live, _) = startTurn(

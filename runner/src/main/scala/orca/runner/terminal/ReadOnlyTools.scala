@@ -27,15 +27,13 @@ private[terminal] object ReadOnlyTools:
     * Grouped by the backend that emits them (several are shared).
     */
   private val Names: Set[String] = Set(
-    // claude
+    // claude, opencode
     "read",
     "grep",
     "glob",
     // pi
     "find",
     "ls",
-    // opencode
-    "list",
     // gemini
     "read_file",
     "read_many_files",

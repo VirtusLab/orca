@@ -125,6 +125,12 @@ private[shell] object SessionAction:
         ) match
           case Left(reason) => Left(s"can't resume — $reason")
           case Right(argv)  =>
+            ResumeCommand
+              .preparation(selection.session)
+              .foreach: prep =>
+                try
+                  val _ = QuietProc.call(prep, cwd = workDir)
+                catch case NonFatal(_) => ()
             try
               val exitCode = ChildTerminal.withChild(terminal):
                 Spawn.inheritingStdio(argv, workDir)

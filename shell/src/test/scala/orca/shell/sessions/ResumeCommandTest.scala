@@ -43,6 +43,29 @@ class ResumeCommandTest extends munit.FunSuite:
       Right(Seq("opencode", "--session", id))
     )
 
+  test("an opencode resume first clears the session's permission rules"):
+    assertEquals(
+      ResumeCommand.preparation(session(BackendTag.Opencode, Some("ses_abc"))),
+      Some(
+        Seq(
+          "opencode",
+          "api",
+          "PATCH",
+          "/api/session/ses_abc",
+          "--data",
+          """{"permissions":[]}"""
+        )
+      )
+    )
+
+  test("other harnesses resume without preparation"):
+    assertEquals(
+      ResumeCommand.preparation(
+        session(BackendTag.ClaudeCode, Some("6f0f1234-5678-4abc"))
+      ),
+      None
+    )
+
   test("gemini resumes via `gemini --resume <index>` once the index is known"):
     val uuid = "aaaa1234-5678-4abc-9def-000000000003"
     assertEquals(

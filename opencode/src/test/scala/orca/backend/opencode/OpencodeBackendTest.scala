@@ -11,6 +11,7 @@ import orca.agents.{
   AgentConfig,
   Model,
   SessionId,
+  Effort,
   StructuredOutputMode,
   WireSessionId
 }
@@ -18,23 +19,28 @@ import ox.{ResourceScope, supervised}
 
 class OpencodeBackendTest extends munit.FunSuite:
 
-  /** Serves a canned turn over SSE and records POSTs. `events` hands back the
-    * same canned stream each call. `statusFor` controls what `getStatus`
-    * returns for each path prefix: defaults to 404 for unknown paths.
+  /** Serves a canned turn over SSE and records every call, in order. `events`
+    * hands back the same canned stream each call. `statusFor` controls what
+    * `getStatus` returns for each path prefix: defaults to 404 for unknown
+    * paths. `defaultModel` is the `GET /api/model/default` reply.
     */
   private class FakeHttp(
       sse: List[String],
-      statusFor: String => Int = _ => 404
+      statusFor: String => Int = _ => 404,
+      defaultModel: String = """{"data":null}"""
   ) extends OpencodeHttp:
-    var posts: List[(String, String)] = Nil
-    var patches: List[(String, String)] = Nil
+    /** (method, path, body) */
+    var calls: List[(String, String, String)] = Nil
+    def posts: List[(String, String)] =
+      calls.collect { case ("POST", path, body) => path -> body }
     def postJson(path: String, body: String)(using Network): String =
-      posts = posts :+ (path -> body)
+      calls = calls :+ ("POST", path, body)
       if path == "/api/session" then """{"data":{"id":"ses_server1"}}"""
       else ""
     def patchJson(path: String, body: String)(using Network): String =
-      patches = patches :+ (path -> body); ""
-    def get(path: String)(using Network): String = """{"data":null}"""
+      calls = calls :+ ("PATCH", path, body); ""
+    def get(path: String)(using Network): String =
+      calls = calls :+ ("GET", path, ""); defaultModel
     def events()(using Network, ResourceScope): StreamSource = new StreamSource:
       def lines(using Host): Iterator[String] = sse.iterator
       def errorLines(using Host): Iterator[String] = Iterator.empty
@@ -101,17 +107,48 @@ class OpencodeBackendTest extends munit.FunSuite:
       val (_, body) = http.posts.find(_._1.endsWith("/prompt")).get
       assert(body.endsWith("""User request:\nhi"}"""), body)
 
-  test("every turn sets the session's permission rules before prompting"):
+  test(
+    "a turn sets the session's rules and model before prompting, and clears the rules after"
+  ):
     supervised:
-      val http = new FakeHttp(turn("ses_server1", "done"))
+      val http = new FakeHttp(
+        turn("ses_server1", "done"),
+        defaultModel = """{"data":{"id":"haiku","providerID":"claude-agent"}}"""
+      )
       val backend = backendOn(new FakeHandle(http))
       val _ = backend.runAutonomous("hi", fresh, AgentConfig())
       assertEquals(
-        http.patches,
+        http.calls.map((method, path, _) => s"$method $path"),
         List(
-          "/api/session/ses_server1" ->
-            """{"permissions":[{"action":"question","resource":"*","effect":"deny"}]}"""
+          "POST /api/session",
+          "PATCH /api/session/ses_server1",
+          "GET /api/model/default",
+          "POST /api/session/ses_server1/model",
+          "POST /api/session/ses_server1/prompt",
+          "PATCH /api/session/ses_server1"
         )
+      )
+      assertEquals(
+        http.calls(1)._3,
+        """{"permissions":[{"action":"question","resource":"*","effect":"deny"}]}"""
+      )
+      assertEquals(http.calls.last._3, """{"permissions":[]}""")
+
+  test("an effort without a model applies to the server's default model"):
+    supervised:
+      val http = new FakeHttp(
+        turn("ses_server1", "done"),
+        defaultModel = """{"data":{"id":"haiku","providerID":"claude-agent"}}"""
+      )
+      val backend = backendOn(new FakeHandle(http))
+      val config = AgentConfig().copy(effort = Some(Effort.Low))
+      val _ = backend.runAutonomous("hi", fresh, config)
+      assert(
+        http.posts.contains(
+          "/api/session/ses_server1/model" ->
+            """{"model":{"providerID":"claude-agent","id":"haiku","variant":"low"}}"""
+        ),
+        http.posts
       )
 
   test("a turn with a model switches the session to it"):
@@ -120,6 +157,7 @@ class OpencodeBackendTest extends munit.FunSuite:
       val backend = backendOn(new FakeHandle(http))
       val config = AgentConfig().copy(model = Some(Model("openai/gpt-6-sol")))
       val _ = backend.runAutonomous("hi", fresh, config)
+      assert(!http.calls.exists(_._2 == "/api/model/default"), http.calls)
       assert(
         http.posts.contains(
           "/api/session/ses_server1/model" ->
@@ -333,3 +371,18 @@ class OpencodeBackendTest extends munit.FunSuite:
         !eventsOpened,
         "GET /api/event must not open when POST /api/session throws"
       )
+
+  test("a session-setup failure never opens the SSE stream"):
+    supervised:
+      var eventsOpened = false
+      val http = new FakeHttp(Nil):
+        override def events()(using Network, ResourceScope): StreamSource =
+          eventsOpened = true
+          super.events()
+        override def patchJson(path: String, body: String)(using
+            Network
+        ): String = throw new OrcaFlowException("boom: PATCH failed")
+      val backend = backendOn(new FakeHandle(http))
+      val _ = intercept[OrcaFlowException]:
+        backend.runAutonomous("hi", fresh, AgentConfig())
+      assert(!eventsOpened, "GET /api/event must not open when setup throws")

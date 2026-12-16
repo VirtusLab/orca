@@ -20,7 +20,8 @@ import orca.agents.{BackendTag, Model, WireSessionId}
 import orca.backend.opencode.OpencodeApi.{
   FormReplyBody,
   PermissionDecision,
-  PermissionReplyBody
+  PermissionReplyBody,
+  SessionPermissionsBody
 }
 import orca.backend.opencode.OpencodeEvent.StepUsage
 
@@ -71,6 +72,18 @@ private[opencode] final class OpencodeDecoder(
       )
     catch case NonFatal(_) => ()
 
+  /** Best-effort: clears the permission rules this turn set on the session, so
+    * they don't restrict whoever drives the session next (e.g. `orca continue`
+    * in the opencode TUI). A crash skips this; the resume path clears them too.
+    */
+  override def onEnd()(using Host): Unit =
+    try
+      val _ = http.patchJson(
+        s"/api/session/$session",
+        JsonCodec.writeString(SessionPermissionsBody(Nil))
+      )
+    catch case NonFatal(_) => ()
+
   def line(state: State, rawLine: String)(using Host): Out =
     sseData(rawLine)
       .map(OpencodeEvent.parse)
@@ -113,9 +126,7 @@ private[opencode] final class OpencodeDecoder(
       Step.continue(
         state.copy(
           messageText = "",
-          lastText = Option
-            .when(state.messageText.nonEmpty)(state.messageText)
-            .orElse(state.lastText),
+          lastText = state.latestText,
           steps = usage :: state.steps
         ),
         TurnEvent.AssistantMessageEnd
@@ -147,7 +158,7 @@ private[opencode] final class OpencodeDecoder(
 
   /** A call announced without a name (protocol drift) renders as `tool`. */
   private def toolName(state: State, callId: String): String =
-    state.toolNames.get(callId).filter(_.nonEmpty).getOrElse("tool")
+    state.toolNames.getOrElse(callId, "tool")
 
   /** A turn that succeeded without any step is a failure; otherwise settle with
     * the last message's text.
@@ -162,12 +173,9 @@ private[opencode] final class OpencodeDecoder(
         Settled.Succeeded(
           AgentResult[BackendTag.Opencode.type](
             WireSessionId(session),
-            Option
-              .when(state.messageText.nonEmpty)(state.messageText)
-              .orElse(state.lastText)
-              .getOrElse(""),
+            state.latestText.getOrElse(""),
             usageOf(state.steps).getOrElse(Usage.empty),
-            state.model.map(Model.apply)
+            state.model
           )
         )
       )
@@ -180,7 +188,7 @@ private[opencode] final class OpencodeDecoder(
     */
   def failedTurnDebit(state: State): TurnDebit =
     usageOf(state.steps).fold(TurnDebit.Unobserved): usage =>
-      TurnDebit.Observed(usage, state.model.map(Model.apply))
+      TurnDebit.Observed(usage, state.model)
 
   private def usageOf(steps: List[StepUsage]): Option[Usage] =
     Option.when(steps.nonEmpty):
@@ -225,8 +233,11 @@ private[opencode] object OpencodeDecoder:
       lastText: Option[String],
       toolNames: Map[String, String],
       steps: List[StepUsage],
-      model: Option[String]
-  )
+      model: Option[Model]
+  ):
+    /** The current step's text if it has any, else the last finished step's. */
+    def latestText: Option[String] =
+      Option.when(messageText.nonEmpty)(messageText).orElse(lastText)
 
 private[opencode] object OpencodeTurn:
 

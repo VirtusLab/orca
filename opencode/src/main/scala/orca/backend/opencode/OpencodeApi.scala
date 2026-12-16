@@ -1,5 +1,6 @@
 package orca.backend.opencode
 
+import orca.agents.Model
 import orca.json.JsonCodec
 
 /** Wire DTOs for the OpenCode 2.x HTTP server (ADR 0014).
@@ -12,20 +13,28 @@ private[opencode] object OpencodeApi:
 
   // --- Request bodies (written) ---
 
-  /** A model reference; `variant` carries the effort level. */
+  /** A model reference; `variant` carries the effort level, and an absent one
+    * selects the model's default variant.
+    */
   case class ModelRef(providerID: String, id: String, variant: Option[String])
       derives JsonCodec
+
+  /** What a [[PermissionRule]] does to a matching tool call. */
+  enum PermissionEffect:
+    case Allow, Deny
+
+  object PermissionEffect:
+    given JsonCodec[PermissionEffect] =
+      JsonCodec.derived(using JsonCodec.lowercaseEnum)
 
   /** One permission rule. The server appends a session's rules after its
     * agent's, and the last rule matching a tool call wins.
     */
-  case class PermissionRule(action: String, resource: String, effect: String)
-      derives JsonCodec
-
-  /** The values a [[PermissionRule]]'s `effect` takes. */
-  object PermissionEffect:
-    val Allow: String = "allow"
-    val Deny: String = "deny"
+  case class PermissionRule(
+      action: String,
+      resource: String,
+      effect: PermissionEffect
+  ) derives JsonCodec
 
   /** Body of `POST /api/session`: an empty object opens a session with the
     * server's default agent and model.
@@ -36,7 +45,11 @@ private[opencode] object OpencodeApi:
     * empty list leaves only the agent's.
     */
   case class SessionPermissionsBody(permissions: List[PermissionRule])
-      derives JsonCodec
+
+  object SessionPermissionsBody:
+    // An omitted `permissions` keeps the session's rules, so `[]` is written.
+    given JsonCodec[SessionPermissionsBody] =
+      JsonCodec.derived(using JsonCodec.config.withTransientEmpty(false))
 
   /** Body of `POST /api/session/{id}/model`. */
   case class SwitchModelBody(model: ModelRef) derives JsonCodec
@@ -48,15 +61,16 @@ private[opencode] object OpencodeApi:
     */
   case class FormReplyBody(answer: Map[String, String]) derives JsonCodec
 
-  /** Body of `POST /api/session/{id}/permission/{requestID}/reply`; `decision`
-    * is one of [[PermissionDecision]].
-    */
-  case class PermissionReplyBody(decision: String) derives JsonCodec
+  /** The decision a permission reply sends. */
+  enum PermissionDecision:
+    case Once, Reject
 
-  /** The decisions a permission reply accepts. */
   object PermissionDecision:
-    val Once: String = "once"
-    val Reject: String = "reject"
+    given JsonCodec[PermissionDecision] =
+      JsonCodec.derived(using JsonCodec.lowercaseEnum)
+
+  /** Body of `POST /api/session/{id}/permission/{requestID}/reply`. */
+  case class PermissionReplyBody(decision: PermissionDecision) derives JsonCodec
 
   // --- Response bodies (read) ---
 
@@ -65,9 +79,11 @@ private[opencode] object OpencodeApi:
   /** `POST /api/session` response. */
   case class SessionCreated(data: SessionInfo) derives JsonCodec
 
+  /** A model as the server reports it (a model list entry, a step's model). */
+  case class ModelRead(id: String, providerID: String) derives JsonCodec:
+    def toModel: Model = OpencodeModel(providerID, id)
+
   /** `GET /api/model/default` response; `data` is null when the server has no
     * default model.
     */
-  case class DefaultModel(data: Option[ModelRefRead] = None) derives JsonCodec
-
-  case class ModelRefRead(id: String, providerID: String) derives JsonCodec
+  case class DefaultModel(data: Option[ModelRead] = None) derives JsonCodec

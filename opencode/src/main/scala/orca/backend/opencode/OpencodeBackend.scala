@@ -9,6 +9,7 @@ import orca.backend.{
   Dispatch,
   AgentBackend,
   TurnMode,
+  SystemPromptComposer,
   IdScheme,
   SessionSupport,
   StreamSource
@@ -108,7 +109,8 @@ private[orca] class OpencodeBackend(
 
   // Provider-matched so incidental work doesn't pull in a second provider's
   // auth: an openai-led agent's cheap is an openai model, a claude-agent-led
-  // one's is claude-agent haiku, otherwise anthropic haiku. Reads the provider prefix directly (not OpencodeModel.split, which
+  // one's is claude-agent haiku, otherwise anthropic haiku. Reads the
+  // provider prefix directly (not OpencodeModel.split, which
   // throws on a bare id) so resolving cheap can never break a flow.
   def cheapModel(leading: Option[Model]): Option[Model] =
     leading.map(m => Model.name(m).takeWhile(_ != '/')) match
@@ -163,19 +165,24 @@ private[orca] class OpencodeBackend(
         SessionPermissionsBody(OpencodeArgs.permissions(config, mode))
       )
     )
-    OpencodeArgs
-      .model(config, defaultModel(http))
+    // Set on every turn, so a model or effort an earlier turn set on the
+    // session doesn't carry over. With no model at all the prompt fails on
+    // the server, which reports why.
+    config.model
+      .orElse(defaultModel(http))
       .foreach: model =>
         val _ = http.postJson(
           s"/api/session/$serverSession/model",
-          JsonCodec.writeString(SwitchModelBody(model))
+          JsonCodec.writeString(
+            SwitchModelBody(OpencodeArgs.modelRef(model, config.effort))
+          )
         )
 
   private def defaultModel(http: OpencodeHttp)(using Network): Option[Model] =
     JsonCodec
       .readString[DefaultModel](http.get("/api/model/default"))
       .data
-      .map(m => OpencodeModel(m.providerID, m.id))
+      .map(_.toModel)
 
   /** Resolve and configure the server session, THEN open the SSE stream: both
     * can throw (a failed POST/PATCH, or a bad resume id), and opening the
@@ -232,7 +239,7 @@ private[orca] class OpencodeBackend(
         else AskUserChannel.Unavailable,
       openingPrompt = mode.openingPrompt
     )
-    val body = PromptBody(OpencodeArgs.prompt(config, prompt))
+    val body = PromptBody(SystemPromptComposer.foldIntoPrompt(config, prompt))
     try
       val _ = http.postJson(
         s"/api/session/$serverSession/prompt",

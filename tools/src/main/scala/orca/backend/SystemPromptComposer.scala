@@ -86,8 +86,8 @@ private[backend] object SystemPromptComposer:
     * `--append-system-prompt` flag (codex, gemini, opencode).
     *
     * Called for every turn of a thread, including resumed ones, so a long
-    * codex/gemini chat carries one copy per turn. That is deliberate: the
-    * guidance is about the turn being executed — [[RuntimeOwnsGit]],
+    * codex/gemini/opencode chat carries one copy per turn. That is deliberate:
+    * the guidance is about the turn being executed — [[RuntimeOwnsGit]],
     * [[ReadOnlyTurn]] and [[BackgroundWorkAbandonedAtTurnEnd]] all describe
     * THIS turn — and restating it keeps it recent rather than buried at the top
     * of the thread. It also means a resumed turn carries the restriction text

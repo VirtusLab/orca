@@ -2,6 +2,8 @@ package orca.backend.opencode
 
 import orca.json.JsonCodec
 import orca.json.RawJson
+import orca.agents.Model
+import orca.backend.opencode.OpencodeApi.ModelRead
 
 /** One event parsed from the OpenCode 2.x `GET /api/event` SSE stream (ADR
   * 0014).
@@ -31,7 +33,7 @@ private[opencode] enum OpencodeEvent:
   )
 
   /** A step started: one model call, which produces one assistant message. */
-  case StepStarted(session: String, model: Option[String])
+  case StepStarted(session: String, model: Option[Model])
 
   /** A step ended, with the step's own (not cumulative) usage. */
   case StepEnded(session: String, usage: OpencodeEvent.StepUsage)
@@ -99,7 +101,8 @@ private[opencode] object OpencodeEvent:
         ReasoningDelta(d.sessionID, d.delta)
       case "session.tool.input.started" =>
         val d = JsonCodec.readString[ToolFrame](json).data
-        ToolNamed(d.sessionID, d.id, d.name.getOrElse(""))
+        // A call announced without a name stays unnamed; see the decoder.
+        d.name.filter(_.nonEmpty).fold(Ignored)(ToolNamed(d.sessionID, d.id, _))
       case "session.tool.called" =>
         val d = JsonCodec.readString[ToolFrame](json).data
         ToolCalled(d.sessionID, d.id, d.input.fold("{}")(_.value))
@@ -116,7 +119,7 @@ private[opencode] object OpencodeEvent:
         )
       case "session.step.started" =>
         val d = JsonCodec.readString[StepFrame](json).data
-        StepStarted(d.sessionID, d.model.map(m => s"${m.providerID}/${m.id}"))
+        StepStarted(d.sessionID, d.model.map(_.toModel))
       case "session.step.ended" =>
         val d = JsonCodec.readString[StepFrame](json).data
         StepEnded(d.sessionID, StepUsage(d.tokens.getOrElse(Tokens()), d.cost))
@@ -187,11 +190,9 @@ private[opencode] object OpencodeEvent:
       error: Option[RawJson] = None
   ) derives JsonCodec
 
-  private case class StepModel(id: String, providerID: String) derives JsonCodec
-
   private case class StepData(
       sessionID: String,
-      model: Option[StepModel] = None,
+      model: Option[ModelRead] = None,
       tokens: Option[Tokens] = None,
       cost: Option[BigDecimal] = None
   ) derives JsonCodec
