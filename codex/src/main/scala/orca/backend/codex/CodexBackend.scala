@@ -21,9 +21,10 @@ import orca.backend.{
   SystemPromptComposer
 }
 import orca.backend.mcp.{AskUserMcpServer, AskUserSession}
-import orca.effect.{FileSystem, Host}
-import orca.subprocess.CliRunner
+import orca.effect.{FileSystem, Host, Processes}
+import orca.subprocess.{CliRunner, PipedCliProcess}
 import orca.concurrency.defaultBufferCapacity
+import orca.prelude.catching
 import ox.{Ox, ResourceScope}
 
 /** Codex backend. Both autonomous and interactive paths drive `codex exec
@@ -97,37 +98,24 @@ private[orca] class CodexBackend(
     val schemaFile = writeSchemaIfPresent(outputSchema)
     val askUser: Option[AskUserSession] =
       Option.when(mode.isInteractive)(AskUserSession.allocate())
+    // codex `exec` has no `--system-prompt` flag (it picks up `AGENTS.md`
+    // files for static instructions), so fold the composed system prompt into
+    // the user prompt.
+    val finalPrompt = SystemPromptComposer.foldIntoPrompt(
+      config,
+      prompt,
+      extraHint = Option.when(askUser.isDefined)(AskUserMcpServer.Hint)
+    )
     SubprocessSpawn.open("codex", events) {
-      // codex `exec` has no `--system-prompt` flag (it picks up `AGENTS.md`
-      // files for static instructions), so fold the composed system prompt into
-      // the user prompt.
-      val finalPrompt = SystemPromptComposer.foldIntoPrompt(
-        config,
-        prompt,
-        extraHint = Option.when(askUser.isDefined)(AskUserMcpServer.Hint)
-      )
       val mcpUrl = askUser.map(_.server.url)
       val args = dispatch match
         case Dispatch.Resume(serverId, _) =>
-          CodexArgs.execResume(
-            serverId,
-            finalPrompt,
-            config,
-            mcpServerUrl = mcpUrl
-          )
+          CodexArgs.execResume(serverId, config, mcpServerUrl = mcpUrl)
         case Dispatch.Fresh(_) =>
-          CodexArgs.exec(
-            finalPrompt,
-            config,
-            schemaFile,
-            workDir,
-            mcpServerUrl = mcpUrl
-          )
+          CodexArgs.exec(config, schemaFile, workDir, mcpServerUrl = mcpUrl)
       cli.spawnPiped(args, cwd = workDir)
     } { process =>
-      // codex doesn't accept user messages over stdin once the prompt is
-      // argv-supplied; close immediately so the child stops waiting on EOF.
-      process.closeStdin()
+      sendPrompt(process, finalPrompt)
       CodexTurn(
         process,
         openingPrompt = mode.openingPrompt,
@@ -137,6 +125,26 @@ private[orca] class CodexBackend(
         configuredModel = config.model
       )
     }
+
+  /** Writes the prompt to codex's stdin and closes it: codex reads the prompt
+    * up to EOF, and stdin rather than argv because Linux caps one argv string
+    * at 128 KiB.
+    */
+  private def sendPrompt(process: PipedCliProcess, prompt: String)(using
+      Processes
+  ): Unit =
+    // codex exits on a startup error (a bad flag) without reading stdin, so the
+    // write fails with a broken pipe (probed 2026-12-16, codex-cli 0.178.0).
+    // Swallowing it lets the turn report the exit code and stderr.
+    val sent =
+      process
+        .writeLine(prompt)
+        .catching[java.io.IOException]
+        .map: _ =>
+          process.closeStdin()
+    sent match
+      case Right(()) => ()
+      case Left(_)   => ()
 
   /** Write the `--output-schema` payload (if any) to a unique temp file OUTSIDE
     * the working tree — never `workDir` — so it can't race a concurrent
