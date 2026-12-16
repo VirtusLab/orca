@@ -40,7 +40,7 @@ Use `claude.sonnet` or `claude.haiku` for cheap one-shot calls, and
 
 ## `codex`
 
-OpenAI Codex. Bare `codex` pins GPT-6 Sol, which needs a codex CLI version that
+OpenAI Codex. Bare `codex` pins GPT-6.2 Sol, which needs a codex CLI version that
 has this model. The model accessor is `mini`, which is GPT-6 Luna; `cheap`
 picks mini, and `withModel(Model)` sets any model id.
 
@@ -74,8 +74,8 @@ form). Pi lowers a level the model does not support to the nearest one it does.
 ## `gemini`
 
 Google Gemini CLI, driven via `gemini --output-format stream-json`. Bare
-`gemini` pins Gemini 3.1 Pro (preview). The model accessor is `flash`, which is
-Gemini 3.8 Flash; `cheap` picks flash, and `withModel(Model)` sets any model
+`gemini` pins Gemini 4 Carbon. The model accessor is `flash`, which is
+Gemini 4 Hydrogen; `cheap` picks flash, and `withModel(Model)` sets any model
 id.
 
 Structured output is prompt-enforced, since Gemini has no schema flag.

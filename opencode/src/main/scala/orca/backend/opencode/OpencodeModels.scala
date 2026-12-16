@@ -14,6 +14,6 @@ private[opencode] object OpencodeModels:
     * provider.
     */
   val ClaudeAgentHaiku: Model = OpencodeModel("claude-agent", "haiku")
-  val OpenaiAstra: Model = OpencodeModel("openai", "gpt-6-astra")
-  val OpenaiSol: Model = OpencodeModel("openai", "gpt-6.1-sol")
+  val OpenaiAstra: Model = OpencodeModel("openai", "gpt-6.3-astra")
+  val OpenaiSol: Model = OpencodeModel("openai", "gpt-6.2-sol")
   val OpenaiLuna: Model = OpencodeModel("openai", "gpt-6-luna")

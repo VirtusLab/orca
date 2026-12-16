@@ -47,9 +47,9 @@ class OpencodeAgentsTest extends munit.FunSuite:
     )
     assertEquals(
       modelOf(toolWith(b).openaiAstra, b),
-      Some("openai/gpt-6-astra")
+      Some("openai/gpt-6.3-astra")
     )
-    assertEquals(modelOf(toolWith(b).openaiSol, b), Some("openai/gpt-6.1-sol"))
+    assertEquals(modelOf(toolWith(b).openaiSol, b), Some("openai/gpt-6.2-sol"))
     assertEquals(
       modelOf(toolWith(b).openaiLuna, b),
       Some("openai/gpt-6-luna")
