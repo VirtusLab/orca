@@ -299,7 +299,7 @@ the `call_mcp_tool` step's `(conversation_id, step_index)`.
 | NetworkOnly, * | `{"toolPermission":"always-proceed","permissions":{"deny":["write_file(*)","command(*)"]}}` | Hard | as ReadOnly; grants `search_web` |
 | Full, All | `--dangerously-skip-permissions` | Hard | `always-proceed`: every tool ran |
 | Full, Only(_) / Only() | `--dangerously-skip-permissions` | Ignored | an allow list needs `request-review`, where every unlisted tool ends the turn with an empty answer, and `request-review` never gates workspace writes. Widened to all, as gemini does |
-| NoTools, * | `{"toolPermission":"always-proceed","permissions":{"deny":["read_file(*)","write_file(*)","command(*)","read_url(*)","mcp(*)"]}}`, no MCP file | Hard | reads, writes and shell denied (measured); `mcp(*)` is the documented rule form, unmeasured, and no MCP server is configured anyway. Superset: `search_web` and subagent orchestration stay callable, and tools cannot be removed |
+| NoTools, * | `{"toolPermission":"always-proceed","permissions":{"deny":["read_file(*)","write_file(*)","command(*)","read_url(*)","mcp(*)"]}}`, no MCP file | PromptOnly | reads, writes and shell denied (measured); `mcp(*)` is the documented rule form, unmeasured, and no MCP server is configured anyway. But `search_web` and subagent orchestration stay callable and tools cannot be removed, so only the prompt withholds tool calls |
 
 A resumed turn gets the same flags (settings are per invocation, measured),
 so resumed cells equal fresh ones. `--mode` and `--sandbox` are not used:
