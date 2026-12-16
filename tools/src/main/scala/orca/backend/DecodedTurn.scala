@@ -7,7 +7,6 @@ import orca.util.{OrcaDebug, TerminalControl}
 import orca.{AgentTurnFailed, OrcaInteractiveCancelled}
 
 import orca.concurrency
-import orca.concurrency.Ref
 import orca.concurrency.{fork, forkDiscard, forkUnsupervised}
 import orca.prelude.{NonFatal, discard, pipe}
 import ox.{Fork, Ox, UnsupervisedFork}
@@ -44,14 +43,13 @@ private[backend] object DecodedTurn:
     def neutral(event: NeutralEvent): Unit =
       channel.sendOrClosed(event).discard
     spec.openingPrompt.foreach(p => neutral(TurnEvent.UserMessage(p)))
-    val shutdown = Ref(false)
-    val stderr = fork(drainStderr(source, decoder, shutdown, neutral))
+    val stderr = fork(drainStderr(source, decoder, neutral))
     spec.askUser match
       case AskUserChannel.Mcp(session) =>
         forkDiscard(drainQuestions(session.bridge, neutral))
       case AskUserChannel.Unavailable | AskUserChannel.Native => ()
     val reader = forkUnsupervised(
-      Reader(source, decoder, channel, shutdown, stderr).run()
+      Reader(source, decoder, channel, stderr).run()
     )
     Live(spec, source, channel, reader)
 
@@ -115,7 +113,6 @@ private[backend] object DecodedTurn:
       source: StreamSource,
       decoder: LineDecoder[B, S],
       channel: Channel[TurnEvent],
-      shutdown: Ref[Boolean],
       stderr: Fork[StderrLog]
   )(using Ox):
     private val name = decoder.backendName
@@ -214,7 +211,6 @@ private[backend] object DecodedTurn:
       * only traced.
       */
     private def stopSource()(using Host): Unit =
-      shutdown.set(true)
       source.interrupt()
       forkDiscard:
         try
@@ -277,20 +273,14 @@ private[backend] object DecodedTurn:
   private def drainStderr(
       source: StreamSource,
       decoder: LineDecoder[?, ?],
-      shutdown: Ref[Boolean],
       neutral: NeutralEvent => Unit
   )(using Host): StderrLog =
-    def isNoise(line: String): Boolean =
-      decoder.isStderrNoise(line) ||
-        (decoder.isShutdownStderrNoise(line) && shutdown.get)
     var log = StderrLog.empty
     try
       for raw <- source.errorLines do
         OrcaDebug.traceStream(decoder.backendName, "stderr", raw)
-        val line = decoder.stderrDiagnostic(
-          TerminalControl.stripControlSequences(raw).trim
-        )
-        if log.surfaces(line, isNoise) then
+        val line = TerminalControl.stripControlSequences(raw).trim
+        if log.surfaces(line, decoder.isStderrNoise) then
           neutral(TurnEvent.Error(s"${decoder.backendName}: $line"))
           log = log.add(line)
     catch

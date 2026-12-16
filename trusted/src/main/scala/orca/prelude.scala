@@ -91,10 +91,6 @@ object prelude:
   def sha256(bytes: Array[Byte]): Array[Byte] =
     java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
 
-  /** MD5 of `bytes`, for keys other tools derive with it. */
-  def md5(bytes: Array[Byte]): Array[Byte] =
-    java.security.MessageDigest.getInstance("MD5").digest(bytes)
-
   /** The classpath resource at absolute `path` as UTF-8 text, `None` when there
     * is none. Resources are part of the program, not effects.
     */

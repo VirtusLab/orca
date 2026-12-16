@@ -49,7 +49,7 @@ the tests won't see `ORCA_INTEGRATION=1`.
 
 | Suite | Needs |
 |---|---|
-| `{Claude,Codex,Gemini,Opencode,Pi}IntegrationTest` (one per `orca.backend.<backend>`) | that backend's CLI authenticated |
+| `{Claude,Codex,Gemini,Grok,Opencode,Pi}IntegrationTest` (one per `orca.backend.<backend>`) | that backend's CLI authenticated |
 | `OsGitHubIntegrationTest` | `gh` authenticated |
 | `BuiltInFlowsCompileTest`, `FlowAuthoringSmokeTest` | `scala-cli`, and a `publishLocal` in the same sbt invocation |
 | `ScalaCliSmokeTest` | the above, plus `claude` authenticated — it starts a real flow |
@@ -75,7 +75,7 @@ sbt publishLocal
 
 Installs every module into `~/.ivy2/local`: `org.virtuslab::orca` (the runner),
 the modules it depends on (`orca-trusted`, `orca-tools`, `orca-flow`,
-`orca-lifecycle`, and the six backends `orca-{claude,codex,gemini,opencode,pi,cursor}`),
+`orca-lifecycle`, and the backends `orca-{claude,codex,gemini,opencode,pi,grok}`),
 and `orca-shell`. A flow script with `//> using repository ivy2Local` can then
 resolve them. For an
 iteration loop, `sbt "~publishLocal"` rebuilds and republishes on every

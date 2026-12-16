@@ -174,11 +174,11 @@ lazy val gemini = (project in file("gemini"))
     name := "orca-gemini"
   )
 
-lazy val cursor = (project in file("cursor"))
+lazy val grok = (project in file("grok"))
   .dependsOn(tools, tools % "test->test")
   .settings(safeMode*)
   .settings(
-    name := "orca-cursor"
+    name := "orca-grok"
   )
 
 lazy val flow = (project in file("flow"))
@@ -217,7 +217,7 @@ lazy val runner = (project in file("runner"))
     opencode,
     pi,
     gemini,
-    cursor
+    grok
   )
   .settings(
     // Published as just "orca" so flow-script coordinates stay short.
@@ -396,7 +396,7 @@ lazy val orcaRoot = rootProject
     opencode,
     pi,
     gemini,
-    cursor,
+    grok,
     runner,
     shell
   )

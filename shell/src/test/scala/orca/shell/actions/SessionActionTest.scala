@@ -7,8 +7,6 @@ import orca.shell.sessions.{AttemptRecord, RecordedSession}
 import orca.shell.sessions.EventLogFixtures.{attemptRecord, durable, selection}
 import orca.testkit.TempDirs
 import orca.backend.pi.PiSessionStore
-import orca.backend.cursor.CursorSessionStore
-import orca.subprocess.{FakePipedCliProcess, SpawnStubCliRunner}
 
 class SessionActionTest extends munit.FunSuite:
 
@@ -99,69 +97,19 @@ class SessionActionTest extends munit.FunSuite:
       Left(s"the recorded working directory $dir no longer exists")
     )
 
-  test(
-    "Cursor history in CURSOR_CONFIG_DIR matches the recorded checkout only"
-  ):
-    val workDir = TempDirs.dir()
-    val profile = TempDirs.dir()
-    val chats = profile / "chats"
-    val env = Map("CURSOR_CONFIG_DIR" -> profile.toString)
-    val id = "6f0f1234-5678-4abc-9def-000000000001"
-    os.write(
-      storePath(workDir, chats, id),
-      "{}\n",
-      createFolders = true
+  test("prepare reports a non-zero exit with its stderr"):
+    val result = SessionAction.prepare(
+      Seq("sh", "-c", "echo boom >&2; exit 3"),
+      os.temp.dir()
     )
-    val cli = scalar("1")
-    assertEquals(
-      SessionAction.cursorHistory(id, workDir, cli = cli, env = env.get),
-      Right(())
+    assert(
+      result.left.exists(r => r.contains("exited 3") && r.contains("boom")),
+      result
     )
-    val elsewhere = TempDirs.dir()
-    val Left(reason) = SessionAction.cursorHistory(
-      id,
-      elsewhere,
-      cli = cli,
-      env = env.get
-    ): @unchecked
-    assert(reason.getMessage.contains(elsewhere.toString))
-    assert(reason.getMessage.contains("rerun Orca"))
 
-  test(
-    "Cursor interactive continuation refuses an unverified store with recovery instructions"
-  ):
-    val workDir = TempDirs.dir()
-    val profile = TempDirs.dir()
-    val chats = profile / "chats"
-    val env = Map("CURSOR_CONFIG_DIR" -> profile.toString)
-    val id = "6f0f1234-5678-4abc-9def-000000000001"
-    os.write(
-      storePath(workDir, chats, id),
-      "database fixture",
-      createFolders = true
+  test("prepare reports a missing binary rather than throwing"):
+    assert(
+      SessionAction
+        .prepare(Seq("orca-no-such-binary-xyz"), os.temp.dir())
+        .isLeft
     )
-    val cli = scalar("0")
-    val Left(reason) =
-      SessionAction.cursorHistory(
-        id,
-        workDir,
-        cli = cli,
-        env = env.get
-      ): @unchecked
-    assert(reason.getMessage.contains(workDir.toString))
-    assert(reason.getMessage.contains("sqlite3 on PATH"))
-    assert(reason.getMessage.contains("rerun Orca"))
-    assert(reason.getMessage.contains("re-seed"))
-
-  private def storePath(workDir: os.Path, chats: os.Path, id: String): os.Path =
-    CursorSessionStore
-      .checkoutChats(workDir, chats)
-      .flatMap(CursorSessionStore.database(_, id))
-      .get
-
-  private def scalar(value: String): SpawnStubCliRunner =
-    val process = new FakePipedCliProcess(initiallyAlive = false)
-    process.enqueueStdout(value)
-    process.closeStdout()
-    process.closeStderr()
-    new SpawnStubCliRunner(List(process))

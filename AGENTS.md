@@ -46,7 +46,7 @@ is added in orca itself), `orca.subprocess` (subprocess shim), `orca.events`
 
 Modules are moving, bottom-up, onto Scala's safe mode, where code may only
 reference safe-mode or `@assumeSafe` definitions. The main sources of `tools`,
-`flow`, `lifecycle` and the six backends compile with
+`flow`, `lifecycle` and every backend module compile with
 `-language:experimental.safe` (their tests do not); `runner` and `shell` are
 plain (wiring, terminal, logging, file locks). `trusted` is the only module
 where `@assumeSafe` appears (`AssumeSafeScopeTest`):
@@ -88,9 +88,8 @@ Safe mode does not turn on separation checking; files that need it import
 `lifecycle` takes the PATH probe and the worktree file lock (`WorktreeLock`) as
 values from `flowEntry`. A backend's `*Agents` object, and its `*AgentsTest`,
 lives in the backend's module; `ClaudeAgents`, `CodexAgents` and
-`CursorAgents` live in `runner` (same package), because their session probes
-look under `os.home` (and, for cursor, the environment), which safe code can't
-read. A `*Agents.default` takes the capabilities it needs
+`GrokAgents` live in `runner` (same package), because their session probes look
+under `os.home`, which safe code can't read. A `*Agents.default` takes the capabilities it needs
 as `using`; the `flow(...)` factory slot's `Host` supplies them. `*Agents` builds the disk-reading session
 probe (`CodexBackend.rolloutProbe`) and the factory for the `GitTool` the
 backend reads through, and passes them to the backend: a backend starts
@@ -209,8 +208,8 @@ most easily broken:
   orca's per-run `opencode serve` process, so a fresh server spawned after a
   kill/restart resumes a committed `resumeWireId` the same way the file-probed
   backends do, live-verified 2026-07-08) — and the `IdScheme`: `ClientClaimed`
-  (claude/pi — the client id IS the wire id, put on the wire at spawn) or
-  `ServerMinted` (codex/gemini/opencode/cursor — the server mints the wire id, learned
+  (claude/pi/grok — the client id IS the wire id, put on the wire at spawn) or
+  `ServerMinted` (codex/gemini/opencode — the server mints the wire id, learned
   from the protocol and registered after the turn). `Agent` is a final class
   over one `AgentBackend` instance; its `dispatchFor` / `resumeWireId` /
   `rehydrateResumeWireId` read that backend's `sessions`, and every builder
@@ -230,10 +229,11 @@ most easily broken:
   its new id; an id this attempt committed is `ThisAttempt` and not probed. A
   `ClientClaimed` backend holding the conversation under the client's own id
   with nothing recorded (an attempt interrupted during a session's first turn)
-  resumes as `EarlierAttempt` rather than re-claiming — claude and pi refuse an
-  id they already hold. An `EarlierAttempt` conversation is told once, on its first
-  turn here, that the tree holds only what earlier stages committed — the
-  re-seeded case needs no telling, its preamble already says so.
+  resumes as `EarlierAttempt` rather than re-claiming the id — claude and grok
+  refuse an id they already hold. An `EarlierAttempt` conversation is told once,
+  on its first turn here, that the tree holds only what earlier stages
+  committed — the re-seeded case needs no telling, its preamble already says
+  so.
 
   The user surface is three rungs (docs, "Talking to agents"): `agent.run` (one-shot)
   / `agent.chat()` (ephemeral `Chat`, fork-safe, `InStage`-only) /
@@ -320,10 +320,10 @@ most easily broken:
   which walks the full (backend × ToolSet × AutoApprove × dispatch) product.
   Don't hand-edit it: when the test fails, paste the block it prints.
 
-  | tools, approve         | ClaudeCode | Codex         | Opencode | Pi         | Gemini     | Cursor     |
+  | tools, approve         | ClaudeCode | Codex         | Opencode | Pi         | Gemini     | Grok       |
   |------------------------|------------|---------------|----------|------------|------------|------------|
-  | ReadOnly, *            | Hard       | Hard          | Hard     | Hard       | PromptOnly | PromptOnly |
-  | NetworkOnly, *         | Hard       | PromptOnly    | Hard     | PromptOnly | PromptOnly | PromptOnly |
+  | ReadOnly, *            | Hard       | Hard          | Hard     | Hard       | PromptOnly | Hard       |
+  | NetworkOnly, *         | Hard       | PromptOnly    | Hard     | PromptOnly | PromptOnly | Hard       |
   | Full, All              | Hard       | Hard          | Ignored  | Ignored    | Hard       | Hard       |
   | Full, Only(_) / Only() | Hard       | SandboxApprox | Ignored  | Ignored    | Ignored    | Ignored    |
   | NoTools, *             | Hard       | PromptOnly    | Hard     | Hard       | PromptOnly | PromptOnly |
@@ -351,20 +351,7 @@ most easily broken:
   - opencode: `webfetch` and `websearch`, allowed by the session's permission
     rules after denying every tool.
   - pi: `bash` — pi has no web tool, and `bash` also writes.
-  - cursor: `--plan`; no mechanical network-only tool gate. Restricted tiers
-    are `PromptOnly`; `Full/All` uses `--force`, and `Full/Only` ignores the
-    allowlist. Cursor has prompt-enforced structured output and no `ask_user`
-    bridge. A Workspace Trust Required refusal requires interactive
-    `cursor-agent` trust in the exact checkout, then rerunning Orca; fresh
-    worktrees may need their own decision. The shell's filename suggestion
-    surfaces this guidance and keeps its local fallback.
-
-  Cursor's durable recovery and interactive continuation share
-  `CursorSessionStore`. The probe contract and recovery behavior live in
-  [Cursor trust and sessions](docs/using/agent-clis.md#cursor-agent).
-
-  Cursor inputTokens counts fresh input, separate from its cache buckets;
-  absent failure usage stays `TurnDebit.Unobserved` and cost stays unknown.
+  - grok: web search, and `WebFetch` approved through `--allow`.
 
 - **Turn events.** The event grammar (message boundaries, `Option` tool
   names) is specified on `TurnEvent`'s scaladoc and pinned per backend

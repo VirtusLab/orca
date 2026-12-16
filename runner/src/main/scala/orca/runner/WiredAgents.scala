@@ -9,12 +9,12 @@ import orca.agents.{
   GeminiAgent,
   OpencodeAgent,
   PiAgent,
-  CursorAgent
+  GrokAgent
 }
 import orca.backend.AgentWiring
 import orca.backend.claude.ClaudeAgents
 import orca.backend.codex.CodexAgents
-import orca.backend.cursor.CursorAgents
+import orca.backend.grok.GrokAgents
 import orca.backend.gemini.GeminiAgents
 import orca.backend.opencode.OpencodeAgents
 import orca.backend.pi.PiAgents
@@ -32,7 +32,7 @@ private[orca] final class WiredAgents(
     val opencode: OpencodeAgent,
     val pi: PiAgent,
     val gemini: GeminiAgent,
-    val cursor: CursorAgent
+    val grok: GrokAgent
 ) extends AgentSet:
 
   /** Wired agents keyed by backend tag, derived from [[AgentSet.agentFor]] —
@@ -74,9 +74,9 @@ private[orca] object WiredAgents:
       gemini = wiring.gemini
         .map(_(agentWiring))
         .getOrElse(GeminiAgents.default(agentWiring)),
-      cursor = wiring.cursor
+      grok = wiring.grok
         .map(_(agentWiring))
-        .getOrElse(CursorAgents.default(agentWiring))
+        .getOrElse(GrokAgents.default(agentWiring))
     )
 
   /** Closes `agents` when the enclosing scope ends. */

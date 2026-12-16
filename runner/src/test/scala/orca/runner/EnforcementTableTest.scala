@@ -8,7 +8,7 @@ import orca.subprocess.StubCliRunner
 import orca.tools.OsGitTool
 import orca.backend.claude.ClaudeBackend
 import orca.backend.codex.CodexBackend
-import orca.backend.cursor.CursorBackend
+import orca.backend.grok.GrokBackend
 import orca.backend.gemini.GeminiBackend
 import orca.backend.opencode.OpencodeBackend
 import orca.backend.pi.PiBackend
@@ -53,7 +53,7 @@ class EnforcementTableTest extends munit.FunSuite:
       gemini: Enforcement,
       opencode: Enforcement,
       pi: Enforcement,
-      cursor: Enforcement
+      grok: Enforcement
   ): Map[BackendTag, Enforcement] =
     Map(
       BackendTag.ClaudeCode -> claude,
@@ -61,7 +61,7 @@ class EnforcementTableTest extends munit.FunSuite:
       BackendTag.Gemini -> gemini,
       BackendTag.Opencode -> opencode,
       BackendTag.Pi -> pi,
-      BackendTag.Cursor -> cursor
+      BackendTag.Grok -> grok
     )
 
   private val readOnly: Map[BackendTag, Enforcement] = row(
@@ -70,7 +70,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = PromptOnly,
     opencode = Hard,
     pi = Hard,
-    cursor = PromptOnly
+    grok = Hard
   )
 
   private val networkOnly: Map[BackendTag, Enforcement] = row(
@@ -79,7 +79,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = PromptOnly,
     opencode = Hard,
     pi = PromptOnly,
-    cursor = PromptOnly
+    grok = Hard
   )
 
   private val noTools: Map[BackendTag, Enforcement] = row(
@@ -88,7 +88,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = PromptOnly,
     opencode = Hard,
     pi = Hard,
-    cursor = PromptOnly
+    grok = PromptOnly
   )
 
   private val fullAll: Map[BackendTag, Enforcement] = row(
@@ -97,7 +97,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = Hard,
     opencode = Ignored,
     pi = Ignored,
-    cursor = Hard
+    grok = Hard
   )
 
   private val fullOnlyFresh: Map[BackendTag, Enforcement] = row(
@@ -106,7 +106,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = Ignored,
     opencode = Ignored,
     pi = Ignored,
-    cursor = Ignored
+    grok = Ignored
   )
 
   private val fullOnlyResumed: Map[BackendTag, Enforcement] = row(
@@ -115,7 +115,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = Ignored,
     opencode = Ignored,
     pi = Ignored,
-    cursor = Ignored
+    grok = Ignored
   )
 
   private val expected: Map[
@@ -211,7 +211,7 @@ class EnforcementTableTest extends munit.FunSuite:
           OrcaListener.noop
         ),
         PiBackend.forInspection(cli, os.pwd),
-        new CursorBackend(cli, (_, _) => false, os.pwd)
+        new GrokBackend(cli, _ => false, os.pwd)
       )
       use(
         (for

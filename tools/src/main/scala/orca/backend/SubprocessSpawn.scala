@@ -8,7 +8,7 @@ import orca.subprocess.PipedCliProcess
 import ox.ResourceScope
 
 /** Spawns one turn's agent process and wraps it in a [[LiveTurn]], for the
-  * subprocess backends (claude/codex/gemini/pi).
+  * backends that run one process per turn.
   *
   *   - `spawn` builds the argv and launches the process.
   *   - `build` wraps the live process. If it throws, the process tree is killed

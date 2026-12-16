@@ -43,19 +43,16 @@ private[backend] trait LineDecoder[B <: BackendTag, S]:
     */
   def onUnsettledEnd()(using Host): Unit = ()
 
-  /** Enrich a subprocess diagnostic with backend-specific recovery guidance. */
-  def stderrDiagnostic(line: String): String = line
+  /** Runs once when the stream ended, settled or not (after
+    * [[onUnsettledEnd]]), before the turn's outcome reaches the caller, so a
+    * backend can undo per-turn state it set on a shared server. Must not throw.
+    */
+  def onEnd()(using Host): Unit = ()
 
   /** Known-benign stderr lines, dropped instead of surfacing as an `Error`.
     * Sees the line stripped of terminal control sequences and trimmed.
     */
   def isStderrNoise(line: String): Boolean = false
-
-  /** Benign stderr after Orca requests shutdown. Intent is published before
-    * interrupting the source; sees the same normalized diagnostics as
-    * [[isStderrNoise]].
-    */
-  def isShutdownStderrNoise(line: String): Boolean = false
 
 /** The result of decoding one line. */
 private[backend] enum Step[B <: BackendTag, S]:

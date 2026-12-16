@@ -50,7 +50,7 @@ object EffortSupport:
       case BackendTag.Opencode   => Some(opencode)
       case BackendTag.Pi         => Some(pi)
       case BackendTag.Gemini     => None
-      case BackendTag.Cursor     => None
+      case BackendTag.Grok       => Some(grok)
 
   private val lowToMax: Map[Effort, String] = Map(
     Effort.Low -> "low",
@@ -82,5 +82,15 @@ object EffortSupport:
   given opencode: EffortSupport[BackendTag.Opencode.type] =
     EffortSupport(
       BackendTag.Opencode,
+      lowToMax + (Effort.Off -> "none") + (Effort.Minimal -> "minimal")
+    )
+
+  /** Sent as `--effort`. Which levels a model accepts depends on the model
+    * (grok-4.7: low to xhigh), and orca does not look them up, so every level
+    * is accepted.
+    */
+  given grok: EffortSupport[BackendTag.Grok.type] =
+    EffortSupport(
+      BackendTag.Grok,
       lowToMax + (Effort.Off -> "none") + (Effort.Minimal -> "minimal")
     )

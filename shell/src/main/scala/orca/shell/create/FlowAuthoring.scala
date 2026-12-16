@@ -2,8 +2,6 @@ package orca.shell.create
 
 import orca.effect.FileSystem
 import orca.agents.BackendTag
-import orca.backend.cursor.CursorWorkspaceTrust
-import orca.shell.ui.ShellOutput
 import orca.settings.{AgentSpec, SettingsFile, SettingsScope}
 import orca.shell.{OrcaBuild, ShellEnv, Tier}
 import orca.subprocess.Spawn
@@ -74,25 +72,24 @@ private[shell] object FlowAuthoring:
   /** Non-interactive, one-shot-and-exit invocation of `agent` for the cheap
     * slug-suggestion call ([[suggestFilename]]), verified against each
     * installed CLI's `--help`: claude's `-p`/`--print`, codex's `exec`
-    * subcommand, gemini's `-p`/`--prompt`, opencode's `run` subcommand, and
-    * pi's `-p`/`--print`. Claude always gets `--model haiku`, whatever its pin
-    * — a slug needs the cheapest tier, and the user's default (often opus)
-    * would double the latency. The other CLIs get the configured pin, if any,
-    * since their cheap-model names are provider- or install-specific; a slow
-    * pinned model only costs the local fallback.
+    * subcommand, gemini's `-p`/`--prompt`, opencode's `run` subcommand, pi's
+    * `-p`/`--print`, and grok's `-p`. Claude always gets `--model haiku`,
+    * whatever its pin — a slug needs the cheapest tier, and the user's default
+    * (often opus) would double the latency. The other CLIs get the configured
+    * pin, if any, since their cheap-model names are provider- or
+    * install-specific; a slow pinned model only costs the local fallback.
     */
   def slugArgv(agent: AgentSpec, prompt: String): Seq[String] =
-    val binary = agent.backend.cliBinary
+    val binary = agent.backend.harnessName
     val pin = agent.model.toSeq.flatMap(m => Seq("--model", m))
     agent.backend match
       case BackendTag.ClaudeCode =>
         Seq(binary, "-p", "--model", "haiku", prompt)
       case BackendTag.Codex => Seq(binary, "exec") ++ pin :+ prompt
       case BackendTag.Pi    => Seq(binary, "-p") ++ pin :+ prompt
-      // gemini's `-p` takes the prompt as its value.
-      case BackendTag.Gemini => Seq(binary) ++ pin ++ Seq("-p", prompt)
-      case BackendTag.Cursor =>
-        Seq(binary, "-p", "--plan", "--output-format", "text") ++ pin :+ prompt
+      // `-p` takes the prompt as its value, so no word of it is read as a command.
+      case BackendTag.Gemini | BackendTag.Grok =>
+        Seq(binary) ++ pin ++ Seq("-p", prompt)
       case BackendTag.Opencode => Seq(binary, "run") ++ pin :+ prompt
 
   /** The cheap slug-suggestion prompt: asks for nothing but a bare filename, so
@@ -181,7 +178,7 @@ private[shell] object FlowAuthoring:
       runner: (Seq[String], Long) => Option[String]
   ): String =
     val lastLine =
-      slugReply(runner(slugArgv(agent, prompt), timeoutMillis), os.pwd).toList
+      runner(slugArgv(agent, prompt), timeoutMillis).toList
         .flatMap(_.linesIterator.map(_.trim))
         .filter(_.nonEmpty)
         .lastOption
@@ -248,14 +245,13 @@ private[shell] object FlowAuthoring:
       runner: (Seq[String], Long) => Option[String] = runSlugProc
   )(using env: ShellEnv): String =
     val stem = toKebab(sourceName.stripSuffix(".sc"))
-    val reply = runner(
+    val descriptor = runner(
       slugArgv(
         configuredCodingAgent(env.configHome.settings),
         forkSlugPrompt(sourceName, sourceDescription, changes)
       ),
       timeoutMillis
-    )
-    val descriptor = slugReply(reply, env.workDir).toList
+    ).toList
       .flatMap(_.linesIterator.map(_.trim))
       .filter(_.nonEmpty)
       .lastOption
@@ -266,13 +262,14 @@ private[shell] object FlowAuthoring:
       case Some(d) => sanitizeSlug(s"$stem-$d")
       case None    => forkFilenameDefault(sourceName)
 
-  /** Runs `argv` within `timeoutMillis`, returning its stdout on a zero exit. A
-    * Cursor workspace-trust refusal returns both streams whatever the exit, so
-    * [[slugReply]] can report it. `None` on a timeout (the process tree is
-    * killed: os-lib's `destroy` recurses into `children()`), another non-zero
-    * exit, or a failure to start. [[suggestFilename]]'s production runner.
+  /** Runs `argv` to completion within `timeoutMillis`, returning its stdout on
+    * a zero exit; `None` on a timeout (the process tree is killed — os-lib's
+    * `destroy` recurses into `children()`, so the agent CLI's own subprocesses
+    * go with it — rather than left running), a non-zero exit, or any failure to
+    * even start (a missing binary throws from `Spawn`). [[suggestFilename]]'s
+    * production runner.
     */
-  private[shell] def runSlugProc(
+  private def runSlugProc(
       argv: Seq[String],
       timeoutMillis: Long
   ): Option[String] =
@@ -280,27 +277,11 @@ private[shell] object FlowAuthoring:
       val proc =
         Spawn(argv, os.pwd, Map.empty, os.Pipe, os.Pipe, os.Pipe)
       try
-        if !proc.waitFor(timeoutMillis) then None
-        else
-          val out = proc.stdout.text()
-          val diagnostics = out + "\n" + proc.stderr.text()
-          if argv.headOption.exists(arg =>
-              os.Path(arg, os.pwd).last == BackendTag.Cursor.cliBinary
-            ) && CursorWorkspaceTrust.required(diagnostics)
-          then Some(diagnostics)
-          else Option.when(proc.exitCode() == 0)(out)
+        if proc.waitFor(timeoutMillis) && proc.exitCode() == 0 then
+          Some(proc.stdout.text())
+        else None
       finally if proc.isAlive() then proc.destroy(shutdownGracePeriod = 0)
     catch case NonFatal(_) => None
-
-  private def slugReply(
-      output: Option[String],
-      workDir: os.Path
-  ): Option[String] =
-    output.filter: text =>
-      if CursorWorkspaceTrust.required(text) then
-        ShellOutput.error(CursorWorkspaceTrust.guidance(workDir))
-        false
-      else true
 
   /** `fileName` (`.sc` suffix ensured) in `tier`'s flows directory, which is
     * created if absent. Refuses on a filename collision — the authored file is

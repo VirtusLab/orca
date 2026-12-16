@@ -9,7 +9,7 @@ import orca.agents.{
   Model,
   OpencodeAgent,
   PiAgent,
-  CursorAgent
+  GrokAgent
 }
 import orca.settings.AgentSpec
 
@@ -26,7 +26,7 @@ trait AgentSet:
   def opencode: OpencodeAgent
   def pi: PiAgent
   def gemini: GeminiAgent
-  def cursor: CursorAgent
+  def grok: GrokAgent
 
   /** Resolve the per-backend agent named by `tag` — the single place a
     * [[BackendTag]] maps to a wired agent, so a renamed or added case is one
@@ -39,7 +39,7 @@ trait AgentSet:
     case BackendTag.Opencode   => opencode
     case BackendTag.Pi         => pi
     case BackendTag.Gemini     => gemini
-    case BackendTag.Cursor     => cursor
+    case BackendTag.Grok       => grok
 
   /** [[agentFor]] with a settings value's model pin and effort applied. */
   private[orca] def agentFor(spec: AgentSpec): Agent[?] =
@@ -47,7 +47,7 @@ trait AgentSet:
     val pinned = spec.model.fold(agent)(m => agent.withModel(Model(m)))
     spec.effort.fold(pinned)(pinned.withCheckedEffort)
 
-  /** True when `a` runs on one of the five backends — one of this set's agents
+  /** True when `a` runs on one of the wired backends — one of this set's agents
     * itself or a builder-derived sibling (`_.claude.opus`, `.withReadOnly`, …).
     * Used only for the foreign-lead warning.
     */
