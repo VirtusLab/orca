@@ -1,10 +1,7 @@
 package orca.backend.cursor.jsonl
 
 import orca.events.Usage
-import orca.json.RawJson
-
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.github.plokhotnyuk.jsoniter_scala.macros.ConfiguredJsonValueCodec
+import orca.json.{JsonCodec, RawJson}
 
 private[cursor] enum TerminalStatus:
   case Success
@@ -78,25 +75,25 @@ private[cursor] enum InboundEvent:
 private[cursor] object InboundEvent:
 
   def parse(line: String): InboundEvent =
-    val envelope = readFromString[TopEnvelope](line)
+    val envelope = JsonCodec.readString[TopEnvelope](line)
     val subtype = Subtype.parse(envelope.subtype.getOrElse(""))
     EventType.parse(envelope.`type`) match
       case EventType.System =>
         subtype match
           case Subtype.Init =>
-            val w = readFromString[InitWire](line)
+            val w = JsonCodec.readString[InitWire](line)
             Init(w.session_id, w.model)
           case other => Unknown(s"system/${other.raw}")
       case EventType.User      => UserEcho
       case EventType.Assistant => parseAssistant(line)
       case EventType.ToolCall  => parseTool(line, subtype)
       case EventType.Result    => parseResult(line, subtype)
-      case EventType.Error =>
-        Error(readFromString[ErrorWire](line).message.getOrElse(""))
+      case EventType.Error     =>
+        Error(JsonCodec.readString[ErrorWire](line).message.getOrElse(""))
       case EventType.Unknown(raw) => Unknown(raw)
 
   private def parseAssistant(line: String): InboundEvent =
-    val w = readFromString[AssistantWire](line)
+    val w = JsonCodec.readString[AssistantWire](line)
     val text = w.message.toSeq
       .flatMap(_.content)
       .flatten
@@ -109,7 +106,7 @@ private[cursor] object InboundEvent:
   private def parseTool(line: String, subtype: Subtype): InboundEvent =
     subtype match
       case Subtype.Started | Subtype.Completed =>
-        val w = readFromString[ToolWire](line)
+        val w = JsonCodec.readString[ToolWire](line)
         val tool = w.tool_call.flatMap(selectTool)
         val name = tool.map(_._1).filter(_.nonEmpty)
         if subtype == Subtype.Started then
@@ -118,7 +115,8 @@ private[cursor] object InboundEvent:
           )
         else
           val failed = tool.exists: (_, payload) =>
-            val result = readFromString[ToolPayloadWire](payload.value).result
+            val result =
+              JsonCodec.readString[ToolPayloadWire](payload.value).result
             result.exists: status =>
               status.error.isDefined || status.is_error.contains(true)
           ToolCompleted(name, !failed, line)
@@ -151,7 +149,7 @@ private[cursor] object InboundEvent:
     candidates.headOption
 
   private def parseResult(line: String, subtype: Subtype): InboundEvent =
-    val w = readFromString[ResultWire](line)
+    val w = JsonCodec.readString[ResultWire](line)
     Result(
       w.result,
       w.usage.map: u =>
@@ -168,35 +166,34 @@ private[cursor] object InboundEvent:
     )
 
   private case class TopEnvelope(`type`: String, subtype: Option[String] = None)
-      derives ConfiguredJsonValueCodec
+      derives JsonCodec
   private case class InitWire(session_id: String, model: Option[String] = None)
-      derives ConfiguredJsonValueCodec
+      derives JsonCodec
   private case class TextBlockWire(`type`: String, text: Option[String] = None)
-      derives ConfiguredJsonValueCodec
-  private case class MessageWire(content: Option[Vector[TextBlockWire]] = None)
-      derives ConfiguredJsonValueCodec
+      derives JsonCodec
+  private case class MessageWire(content: Option[List[TextBlockWire]] = None)
+      derives JsonCodec
   private case class AssistantWire(message: Option[MessageWire] = None)
-      derives ConfiguredJsonValueCodec
-  private case class ErrorWire(message: Option[String] = None)
-      derives ConfiguredJsonValueCodec
+      derives JsonCodec
+  private case class ErrorWire(message: Option[String] = None) derives JsonCodec
   private case class ToolWire(
       call_id: String,
       tool_call: Option[Map[String, RawJson]] = None
-  ) derives ConfiguredJsonValueCodec
+  ) derives JsonCodec
   private case class ToolPayloadWire(result: Option[ToolResultWire] = None)
-      derives ConfiguredJsonValueCodec
+      derives JsonCodec
   private case class ToolResultWire(
       error: Option[RawJson] = None,
       is_error: Option[Boolean] = None
-  ) derives ConfiguredJsonValueCodec
+  ) derives JsonCodec
   private case class UsageWire(
       inputTokens: Option[Long] = None,
       outputTokens: Option[Long] = None,
       cacheReadTokens: Option[Long] = None,
       cacheWriteTokens: Option[Long] = None
-  ) derives ConfiguredJsonValueCodec
+  ) derives JsonCodec
   private case class ResultWire(
       is_error: Option[Boolean] = None,
       result: Option[String] = None,
       usage: Option[UsageWire] = None
-  ) derives ConfiguredJsonValueCodec
+  ) derives JsonCodec

@@ -16,6 +16,7 @@ import orca.backend.{
 }
 import orca.subprocess.PipedCliProcess
 import orca.backend.cursor.jsonl.{InboundEvent, TerminalStatus}
+import orca.effect.Host
 import ox.Ox
 
 /** Decodes a `cursor-agent -p --output-format stream-json` turn. */
@@ -32,7 +33,7 @@ private[cursor] final class CursorDecoder(workDir: os.Path)
 
   def init: State = State(None, None, Vector.empty, None)
 
-  def line(state: State, line: String): Out =
+  def line(state: State, line: String)(using Host): Out =
     if !line.trim.startsWith("{") && CursorWorkspaceTrust.required(line) then
       Step.Settle(
         state,
@@ -68,7 +69,7 @@ private[cursor] final class CursorDecoder(workDir: os.Path)
           TurnEvent.ToolResult(name, ok, payload),
           TurnEvent.AssistantMessageEnd
         )
-      case InboundEvent.UserEcho => Step.continue(state)
+      case InboundEvent.UserEcho       => Step.continue(state)
       case InboundEvent.Error(message) =>
         if CursorWorkspaceTrust.required(message) then
           Step.Settle(
@@ -151,11 +152,11 @@ private[cursor] object CursorTurn:
 
   def apply(
       process: PipedCliProcess,
-      workDir: os.Path = os.pwd,
+      workDir: os.Path,
       openingPrompt: Option[String] = None,
       outputSchema: Option[String] = None,
       askUser: AskUserChannel = AskUserChannel.Unavailable
-  )(using Ox): LiveTurn[BackendTag.Cursor.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Cursor.type] =
     DecodedTurn.start(
       StreamSource.fromProcess(process),
       DecodedTurnSpec(

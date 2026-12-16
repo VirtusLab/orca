@@ -211,7 +211,7 @@ class EnforcementTableTest extends munit.FunSuite:
           OrcaListener.noop
         ),
         PiBackend.forInspection(cli, os.pwd),
-        CursorBackend.create(cli, TempDirs.dir())
+        new CursorBackend(cli, (_, _) => false, os.pwd)
       )
       use(
         (for

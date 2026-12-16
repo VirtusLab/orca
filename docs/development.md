@@ -60,7 +60,7 @@ read it before touching `stage`, the progress log or sessions.
 is a restricted subset of Scala built on capture checking: code may only use
 definitions that are themselves safe or explicitly marked `@assumeSafe`.
 
-The main sources of `tools`, `flow`, `lifecycle` and the five backends compile
+The main sources of `tools`, `flow`, `lifecycle` and the six backends compile
 in safe mode. `trusted` does not: it defines the capabilities and the
 `@assumeSafe` facades, and is reviewed by hand; its capability and facade
 files are capture-checked. `runner`, `shell`, all tests and flow scripts are

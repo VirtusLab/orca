@@ -1,5 +1,6 @@
 package orca.backend.cursor
 
+import orca.effect.Processes
 import orca.agents.{AgentConfig, BackendTag, SessionId, WireSessionId, ToolSet}
 import orca.backend.{Dispatch, ResumeOrigin, SupervisedBackend}
 import orca.subprocess.{
@@ -9,6 +10,7 @@ import orca.subprocess.{
   PipedCliProcess,
   CliRunner
 }
+import orca.testkit.Effects.given
 import orca.testkit.TempDirs
 
 class CursorBackendTest extends munit.FunSuite:
@@ -26,12 +28,27 @@ class CursorBackendTest extends munit.FunSuite:
     p.closeStderr()
     p
 
+  /** A backend whose history probe looks under `chatsRoot`. */
+  private def backend(
+      cli: CliRunner,
+      workDir: os.Path,
+      chatsRoot: os.Path
+  ): CursorBackend =
+    new CursorBackend(
+      cli,
+      CursorBackend.historyProbe(cli, chatsRoot),
+      workDir
+    )
+
   private def history(workDir: os.Path, chats: os.Path): Unit =
     val stream =
       getClass.getResourceAsStream("/orca/backend/cursor/populated.db")
     try
       os.write(
-        CursorSessionStore.database(workDir, wire, chats).get,
+        CursorSessionStore
+          .checkoutChats(workDir, chats)
+          .flatMap(CursorSessionStore.database(_, wire))
+          .get,
         stream.readAllBytes(),
         createFolders = true
       )
@@ -46,7 +63,7 @@ class CursorBackendTest extends munit.FunSuite:
           args: Seq[String],
           env: Map[String, String],
           cwd: os.Path
-      ): PipedCliProcess =
+      )(using Processes): PipedCliProcess =
         if args.head == "sqlite3" then
           probe.spawnPiped(args, env = env, cwd = cwd)
         else super.spawnPiped(args, env = env, cwd = cwd)
@@ -62,7 +79,7 @@ class CursorBackendTest extends munit.FunSuite:
     val workDir = TempDirs.dir()
     val cli = new SpawnStubCliRunner(List(successful(wire)))
     SupervisedBackend.using(
-      new CursorBackend(cli, workDir = workDir, chatsRoot = TempDirs.dir())
+      backend(cli, workDir, TempDirs.dir())
     ): backend =>
       val result = backend.runAutonomous(
         "seed",
@@ -79,11 +96,7 @@ class CursorBackendTest extends munit.FunSuite:
   ):
     val cli = new SpawnStubCliRunner(List(successful(wire), successful(wire)))
     SupervisedBackend.using(
-      new CursorBackend(
-        cli,
-        workDir = TempDirs.dir(),
-        chatsRoot = TempDirs.dir()
-      )
+      backend(cli, TempDirs.dir(), TempDirs.dir())
     ): backend =>
       val id = client
       val _ = backend.runAutonomous("seed", id, AgentConfig())
@@ -98,17 +111,15 @@ class CursorBackendTest extends munit.FunSuite:
       assert(cli.calls(1).containsSlice(List("--resume", wire)))
 
   test(
-    "restored history in CURSOR_CONFIG_DIR resumes in the original checkout"
+    "restored history resumes in the original checkout"
   ):
     val workDir = TempDirs.dir()
-    val profile = TempDirs.dir()
-    val chats = profile / "chats"
-    val env = Map("CURSOR_CONFIG_DIR" -> profile.toString)
+    val chats = TempDirs.dir()
     history(workDir = workDir, chats = chats)
     val probe = scalar("1")
     val cli = withProbe(List(successful(wire)), probe)
     SupervisedBackend.using(
-      CursorBackend.create(cli, workDir = workDir, env = env.get)
+      backend(cli, workDir, chats)
     ): backend =>
       val id = client
       backend.sessions.rehydrate(id, WireSessionId(wire))
@@ -129,11 +140,7 @@ class CursorBackendTest extends munit.FunSuite:
       List(successful(replacement), successful(replacement))
     )
     SupervisedBackend.using(
-      new CursorBackend(
-        cli,
-        workDir = TempDirs.dir(),
-        chatsRoot = TempDirs.dir()
-      )
+      backend(cli, TempDirs.dir(), TempDirs.dir())
     ): backend =>
       val id = client
       backend.sessions.rehydrate(id, WireSessionId(wire))
@@ -149,7 +156,7 @@ class CursorBackendTest extends munit.FunSuite:
     history(workDir = TempDirs.dir(), chats = chats)
     val cli = new SpawnStubCliRunner(List(successful(replacement)))
     SupervisedBackend.using(
-      new CursorBackend(cli, workDir = TempDirs.dir(), chatsRoot = chats)
+      backend(cli, TempDirs.dir(), chats)
     ): backend =>
       val id = client
       backend.sessions.rehydrate(id, WireSessionId(wire))
@@ -167,7 +174,7 @@ class CursorBackendTest extends munit.FunSuite:
     val cli =
       withProbe(List(successful(replacement), successful(replacement)), probe)
     SupervisedBackend.using(
-      new CursorBackend(cli, workDir = workDir, chatsRoot = chats)
+      backend(cli, workDir, chats)
     ): backend =>
       val id = client
       backend.sessions.rehydrate(id, WireSessionId(wire))
@@ -187,11 +194,11 @@ class CursorBackendTest extends munit.FunSuite:
           args: Seq[String],
           env: Map[String, String],
           cwd: os.Path
-      ): PipedCliProcess =
+      )(using Processes): PipedCliProcess =
         throw new java.io.IOException("sqlite3 unavailable")
     val cli = withProbe(List(successful(replacement)), probe)
     SupervisedBackend.using(
-      new CursorBackend(cli, workDir = workDir, chatsRoot = chats)
+      backend(cli, workDir, chats)
     ): backend =>
       val id = client
       backend.sessions.rehydrate(id, WireSessionId(wire))

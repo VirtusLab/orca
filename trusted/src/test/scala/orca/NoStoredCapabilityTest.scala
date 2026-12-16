@@ -23,6 +23,7 @@ class NoStoredCapabilityTest extends munit.FunSuite:
     "lifecycle",
     "claude",
     "codex",
+    "cursor",
     "gemini",
     "opencode",
     "pi"

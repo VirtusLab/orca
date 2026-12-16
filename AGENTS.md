@@ -46,7 +46,7 @@ is added in orca itself), `orca.subprocess` (subprocess shim), `orca.events`
 
 Modules are moving, bottom-up, onto Scala's safe mode, where code may only
 reference safe-mode or `@assumeSafe` definitions. The main sources of `tools`,
-`flow`, `lifecycle` and the five backends compile with
+`flow`, `lifecycle` and the six backends compile with
 `-language:experimental.safe` (their tests do not); `runner` and `shell` are
 plain (wiring, terminal, logging, file locks). `trusted` is the only module
 where `@assumeSafe` appears (`AssumeSafeScopeTest`):
@@ -87,9 +87,10 @@ Safe mode does not turn on separation checking; files that need it import
 
 `lifecycle` takes the PATH probe and the worktree file lock (`WorktreeLock`) as
 values from `flowEntry`. A backend's `*Agents` object, and its `*AgentsTest`,
-lives in the backend's module; `ClaudeAgents` and `CodexAgents` live in
-`runner` (same package), because their session probes look under `os.home`,
-which safe code can't read. A `*Agents.default` takes the capabilities it needs
+lives in the backend's module; `ClaudeAgents`, `CodexAgents` and
+`CursorAgents` live in `runner` (same package), because their session probes
+look under `os.home` (and, for cursor, the environment), which safe code can't
+read. A `*Agents.default` takes the capabilities it needs
 as `using`; the `flow(...)` factory slot's `Host` supplies them. `*Agents` builds the disk-reading session
 probe (`CodexBackend.rolloutProbe`) and the factory for the `GitTool` the
 backend reads through, and passes them to the backend: a backend starts

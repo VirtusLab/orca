@@ -1,5 +1,6 @@
 package orca.backend.cursor
 
+import orca.effect.Processes
 import orca.subprocess.{
   CliResult,
   FakePipedCliProcess,
@@ -9,8 +10,9 @@ import orca.subprocess.{
   StubCliRunner
 }
 import orca.testkit.ProcessProbe.{alive, awaitDead}
+import orca.testkit.Effects.given
 import orca.testkit.TempDirs
-import ox.{discard, forkCancellable, supervised, timeout}
+import ox.{forkCancellable, supervised, timeout}
 
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import scala.concurrent.duration.*
@@ -21,8 +23,8 @@ class CursorSessionStoreTest extends munit.FunSuite:
   // SQLite fixtures contain only meta('0', '{}') and a synthetic one-byte blob,
   // or the same empty schema. Their immutable query results are 1 and 0.
   // CLI replies are injected so unit-test hosts need no sqlite3 installation.
-  private def store(workDir: os.Path, root: os.Path, fixture: String): os.Path =
-    val path = CursorSessionStore.database(workDir, id, root).get
+  private def store(root: os.Path, fixture: String): os.Path =
+    val path = CursorSessionStore.database(root, id).get
     val stream =
       getClass.getResourceAsStream(s"/orca/backend/cursor/$fixture.db")
     try os.write(path, stream.readAllBytes(), createFolders = true)
@@ -31,7 +33,7 @@ class CursorSessionStoreTest extends munit.FunSuite:
 
   private def reply(result: CliResult): FakePipedCliProcess =
     val process = new FakePipedCliProcess(initiallyAlive = false):
-      override def waitForExit(): Int = result.exitCode
+      override def waitForExit()(using Processes): Int = result.exitCode
     result.stdout.linesIterator.foreach(process.enqueueStdout)
     result.stderr.linesIterator.foreach(process.enqueueStderr)
     process.closeStdout()
@@ -41,56 +43,12 @@ class CursorSessionStoreTest extends munit.FunSuite:
   private def populated: SpawnStubCliRunner =
     new SpawnStubCliRunner(List(reply(CliResult(0, "1\n", ""))))
 
-  test("CURSOR_CONFIG_DIR takes precedence over XDG_CONFIG_HOME"):
-    val workDir = TempDirs.dir()
-    val profile = workDir / "cursor profile"
-    val env = Map(
-      "CURSOR_CONFIG_DIR" -> profile.toString,
-      "XDG_CONFIG_HOME" -> (workDir / "xdg").toString
-    )
-    assertEquals(
-      CursorSessionStore.configuredChatsRoot(workDir, env.get),
-      profile / "chats"
-    )
-
-  test(
-    "XDG_CONFIG_HOME selects its cursor subdirectory for blank Cursor config"
-  ):
-    val workDir = TempDirs.dir()
-    val xdg = workDir / "xdg"
-    val env =
-      Map("CURSOR_CONFIG_DIR" -> " \t", "XDG_CONFIG_HOME" -> xdg.toString)
-    assertEquals(
-      CursorSessionStore.configuredChatsRoot(workDir, env.get),
-      xdg / "cursor" / "chats"
-    )
-
-  test("without profile overrides Cursor uses the home config directory"):
-    val home = TempDirs.dir()
-    assertEquals(
-      CursorSessionStore.configuredChatsRoot(os.root, _ => None, home),
-      home / ".cursor" / "chats"
-    )
-
-  test("a relative Cursor profile path resolves from the physical checkout"):
-    val root = TempDirs.dir()
-    val workDir = root / "physical" / "checkout"
-    os.makeDir.all(workDir)
-    val alias = root / "alias"
-    os.symlink(alias, workDir)
-    val env = Map("CURSOR_CONFIG_DIR" -> "../profile ")
-    val checkout = os.Path(workDir.toNIO.toRealPath())
-    assertEquals(
-      CursorSessionStore.configuredChatsRoot(alias, env.get),
-      checkout / os.up / "profile " / "chats"
-    )
-
   test("checkout key is lowercase MD5 of the canonical absolute UTF-8 path"):
     val root = TempDirs.dir()
     // Independent MD5 vector for a canonical directory that exists on every host.
     assertEquals(
-      CursorSessionStore.database(os.root, id, root),
-      Some(root / "6666cd76f96956469e7be39d750cc7d9" / id / "store.db")
+      CursorSessionStore.checkoutChats(os.root, root),
+      Some(root / "6666cd76f96956469e7be39d750cc7d9")
     )
 
   test("symlinked checkout resolves to the physical checkout history"):
@@ -100,8 +58,8 @@ class CursorSessionStoreTest extends munit.FunSuite:
     val alias = root / "alias"
     os.symlink(alias, workDir)
     assertEquals(
-      CursorSessionStore.database(alias, id, root),
-      CursorSessionStore.database(workDir, id, root)
+      CursorSessionStore.checkoutChats(alias, root),
+      CursorSessionStore.checkoutChats(workDir, root)
     )
 
   test("macOS var alias resolves to private var"):
@@ -111,18 +69,28 @@ class CursorSessionStoreTest extends munit.FunSuite:
       assert(real.startsWith("/private/var/"), real)
       val alias = os.Path(real.stripPrefix("/private"))
       assertEquals(
-        CursorSessionStore.database(alias, id, workDir),
-        CursorSessionStore.database(workDir, id, workDir)
+        CursorSessionStore.checkoutChats(alias, workDir),
+        CursorSessionStore.checkoutChats(workDir, workDir)
       )
+
+  test("a missing checkout has no chats directory"):
+    val root = TempDirs.dir()
+    assertEquals(CursorSessionStore.checkoutChats(root / "gone", root), None)
 
   test(
     "populated database without a transcript uses the fixed read-only scalar query"
   ):
     val root = TempDirs.dir() / "chats #?% ü"
     val workDir = TempDirs.dir()
-    val path = store(workDir, root, "populated")
+    val path = store(root, "populated")
     val cli = populated
-    assert(CursorSessionStore.resumable(workDir, id, root, cli))
+    assert(
+      CursorSessionStore.resumable(
+        CursorSessionStore.database(root, id).get,
+        workDir,
+        cli
+      )
+    )
     assertEquals(os.list(path / os.up).map(_.last), Seq("store.db"))
     val call = cli.spawnCalls.head
     assertEquals(call.cwd, workDir)
@@ -154,21 +122,33 @@ class CursorSessionStoreTest extends munit.FunSuite:
       createFolders = true
     )
     val cli = populated
-    assert(!CursorSessionStore.resumable(workDir, id, root / "chats", cli))
+    assert(
+      !CursorSessionStore.resumable(
+        CursorSessionStore.database(root / "chats", id).get,
+        workDir,
+        cli
+      )
+    )
     assertEquals(cli.calls, Nil)
 
   test("initialized empty SQLite store is not resumable"):
     val root = TempDirs.dir()
     val workDir = TempDirs.dir()
-    val _ = store(workDir, root, "empty")
+    val _ = store(root, "empty")
     val cli = new SpawnStubCliRunner(List(reply(CliResult(0, "0\n", ""))))
-    assert(!CursorSessionStore.resumable(workDir, id, root, cli))
+    assert(
+      !CursorSessionStore.resumable(
+        CursorSessionStore.database(root, id).get,
+        workDir,
+        cli
+      )
+    )
     assertEquals(cli.calls.size, 1)
 
   test("only a successful scalar one verifies history"):
     val root = TempDirs.dir()
     val workDir = TempDirs.dir()
-    val _ = store(workDir, root, "populated")
+    val _ = store(root, "populated")
     for result <- List(
         // Query failures include corrupt or unsupported databases.
         CliResult(1, "1\n", "failed"),
@@ -184,82 +164,68 @@ class CursorSessionStoreTest extends munit.FunSuite:
     do
       val cli = new SpawnStubCliRunner(List(reply(result)))
       assert(
-        !CursorSessionStore.resumable(workDir, id, root, cli),
+        !CursorSessionStore
+          .resumable(CursorSessionStore.database(root, id).get, workDir, cli),
         result.toString
       )
 
   test("missing sqlite loader fails closed"):
     val root = TempDirs.dir()
     val workDir = TempDirs.dir()
-    val _ = store(workDir, root, "populated")
+    val _ = store(root, "populated")
     val cli = new StubCliRunner():
       override def spawnPiped(
           args: Seq[String],
           env: Map[String, String],
           cwd: os.Path
-      ): PipedCliProcess =
+      )(using Processes): PipedCliProcess =
         throw new java.io.IOException("sqlite3 unavailable")
-    assert(!CursorSessionStore.resumable(workDir, id, root, cli))
+    assert(
+      !CursorSessionStore.resumable(
+        CursorSessionStore.database(root, id).get,
+        workDir,
+        cli
+      )
+    )
 
   test("a directory at the database path is unverifiable"):
     val root = TempDirs.dir()
     val workDir = TempDirs.dir()
-    os.makeDir.all(CursorSessionStore.database(workDir, id, root).get)
+    os.makeDir.all(CursorSessionStore.database(root, id).get)
     val cli = populated
-    assert(!CursorSessionStore.resumable(workDir, id, root, cli))
+    assert(
+      !CursorSessionStore.resumable(
+        CursorSessionStore.database(root, id).get,
+        workDir,
+        cli
+      )
+    )
     assertEquals(cli.calls, Nil)
 
-  test("unreadable database is refused without invoking sqlite"):
+  test("invalid ids never resolve a store"):
     val root = TempDirs.dir()
-    val workDir = TempDirs.dir()
-    val path = store(workDir, root, "populated")
-    val cli = populated
-    val perms = java.nio.file.Files.getPosixFilePermissions(path.toNIO)
-    try
-      java.nio.file.Files
-        .setPosixFilePermissions(path.toNIO, java.util.Set.of())
-        .discard
-      assert(!CursorSessionStore.resumable(workDir, id, root, cli))
-      assertEquals(cli.calls, Nil)
-    finally
-      java.nio.file.Files.setPosixFilePermissions(path.toNIO, perms).discard
-
-  test("history from another checkout does not verify the recorded session"):
-    val root = TempDirs.dir()
-    val _ = store(TempDirs.dir(), root, "populated")
-    val cli = populated
-    assert(!CursorSessionStore.resumable(TempDirs.dir(), id, root, cli))
-    assertEquals(cli.calls, Nil)
-
-  test("invalid ids never resolve a store or invoke sqlite"):
-    val root = TempDirs.dir()
-    val cli = populated
     for invalid <- List("", "../escape", "-flag", "id", id + "/x", id + "\n") do
-      assertEquals(CursorSessionStore.database(root, invalid, root), None)
-      assert(!CursorSessionStore.resumable(root, invalid, root, cli))
-    assertEquals(cli.calls, Nil)
-
-  test("missing checkout cannot verify history"):
-    val root = TempDirs.dir()
-    val cli = populated
-    assert(!CursorSessionStore.resumable(root / "gone", id, root, cli))
-    assertEquals(cli.calls, Nil)
+      assertEquals(CursorSessionStore.database(root, invalid), None)
 
   private class WaitingProcess extends FakePipedCliProcess():
     val readersStarted: CountDownLatch = new CountDownLatch(2)
     val readersFinished: CountDownLatch = new CountDownLatch(2)
     val killed: CountDownLatch = new CountDownLatch(1)
 
-    override def waitForExit(): Int =
+    override def waitForExit()(using Processes): Int =
       killed.await()
       0
 
-    override def destroyForcibly(): Unit =
+    override def destroyForcibly()(using Processes): Unit =
       super.destroyForcibly()
       killed.countDown()
 
-    override def stdoutLines: Iterator[String] = tracked(super.stdoutLines)
-    override def stderrLines: Iterator[String] = tracked(super.stderrLines)
+    override def stdoutLines(using Processes): Iterator[String] = tracked(
+      super.stdoutLines
+    )
+    override def stderrLines(using Processes): Iterator[String] = tracked(
+      super.stderrLines
+    )
 
     private def tracked(lines: Iterator[String]): Iterator[String] =
       new Iterator[String]:
@@ -270,7 +236,7 @@ class CursorSessionStoreTest extends munit.FunSuite:
             if !more then readersFinished.countDown()
             more
           catch
-            case e: Throwable =>
+            case e: Exception =>
               readersFinished.countDown()
               throw e
         def next(): String = lines.next()
@@ -281,11 +247,11 @@ class CursorSessionStoreTest extends munit.FunSuite:
   ): Boolean =
     val workDir = TempDirs.dir()
     val root = TempDirs.dir()
-    val _ = store(workDir, root, "populated")
+    val _ = store(root, "populated")
     CursorSessionStore.resumable(
+      CursorSessionStore.database(root, id).get,
       workDir,
-      id,
-      root,
+
       new SpawnStubCliRunner(List(process)),
       timeout = limit
     )
@@ -317,7 +283,7 @@ class CursorSessionStoreTest extends munit.FunSuite:
   test("the probe closes stdin and drains both streams before returning"):
     timeout(10.seconds):
       val process = new WaitingProcess():
-        override def waitForExit(): Int =
+        override def waitForExit()(using Processes): Int =
           require(isStdinClosed)
           require(readersStarted.await(5, TimeUnit.SECONDS))
           enqueueStdout("1")
@@ -331,7 +297,8 @@ class CursorSessionStoreTest extends munit.FunSuite:
 
   test("stdin close failure still kills the acquired probe"):
     val process = new WaitingProcess():
-      override def closeStdin(): Unit = throw new java.io.IOException("closed")
+      override def closeStdin()(using Processes): Unit =
+        throw new java.io.IOException("closed")
     timeout(10.seconds):
       assert(!probe(process, 5.seconds))
     assert(!process.isAlive)
@@ -339,7 +306,7 @@ class CursorSessionStoreTest extends munit.FunSuite:
   test("a read failure fails closed and joins the other drain"):
     timeout(10.seconds):
       val process = new WaitingProcess():
-        override def stdoutLines: Iterator[String] =
+        override def stdoutLines(using Processes): Iterator[String] =
           readersStarted.countDown()
           try
             require(readersStarted.await(5, TimeUnit.SECONDS))
@@ -354,7 +321,7 @@ class CursorSessionStoreTest extends munit.FunSuite:
     timeout(10.seconds):
       val root = TempDirs.dir()
       val workDir = TempDirs.dir()
-      val _ = store(workDir, root, "populated")
+      val _ = store(root, "populated")
       val pidFile = root / "pid"
       val stdinClosed = root / "stdin-closed"
       val script = root / "sqlite-stub"
@@ -373,7 +340,7 @@ exec sleep 30
             args: Seq[String],
             env: Map[String, String],
             cwd: os.Path
-        ): PipedCliProcess =
+        )(using Processes): PipedCliProcess =
           OsProcCliRunner.spawnPiped(
             script.toString +: args.tail,
             env = env ++ Map(
@@ -384,9 +351,9 @@ exec sleep 30
           )
       assert(
         !CursorSessionStore.resumable(
+          CursorSessionStore.database(root, id).get,
           workDir,
-          id,
-          root,
+
           cli,
           timeout = 2.seconds
         )

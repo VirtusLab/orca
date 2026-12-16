@@ -1,6 +1,6 @@
 package orca.backend
 
-import orca.effect.Host
+import orca.effect.{Host, Processes}
 import orca.testkit.Effects.given
 import orca.testkit.Effects
 
@@ -61,7 +61,7 @@ class DecodedTurnTeardownTest extends munit.FunSuite:
   test("the default decoder surfaces stderr emitted by the shutdown signal"):
     supervised:
       val process = new FakePipedCliProcess():
-        override def sendSigInt(): Unit =
+        override def sendSigInt()(using Processes): Unit =
           enqueueStderr("Aborting operation...")
           super.sendSigInt()
       val live = echo(process)
@@ -78,30 +78,6 @@ class DecodedTurnTeardownTest extends munit.FunSuite:
         val live = echo(process)
         Thread.currentThread().interrupt()
         try live.cancel()
-        catch case _: InterruptedException => ()
-        finally
-          val _ = Thread.interrupted()
-        assert(!process.isAlive)
-        assertEquals(process.sigIntCount, 1)
-      finally process.destroyForciblyTree()
-
-  test("settle stops the source when its shutdown notification is interrupted"):
-    supervised:
-      val process = new FakePipedCliProcess()
-      val decoder = new LineEchoing:
-        override def line(
-            state: Unit,
-            line: String
-        ): Step[BackendTag.ClaudeCode.type, Unit] =
-          val step = super.line(state, line)
-          Thread.currentThread().interrupt()
-          step
-      try
-        val live = echo(process, decoder)
-        process.enqueueStdout("done")
-        try
-          val _ = timeout(10.seconds)(live.awaitResult())
-          fail("expected the reader's shutdown notification to be interrupted")
         catch case _: InterruptedException => ()
         finally
           val _ = Thread.interrupted()

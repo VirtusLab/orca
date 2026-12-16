@@ -1,6 +1,6 @@
 package orca.shell.actions
 
-import orca.effect.FileSystem
+import orca.effect.{FileSystem, Processes}
 import org.jline.terminal.Terminal
 import orca.shell.run.ChildTerminal
 import orca.shell.sessions.{
@@ -13,7 +13,7 @@ import orca.shell.ui.ShellOutput
 import orca.subprocess.{CliRunner, OsProcCliRunner, QuietProc, Spawn}
 import orca.backend.gemini.GeminiSessionList
 import orca.backend.pi.PiSessionStore
-import orca.backend.cursor.CursorSessionStore
+import orca.backend.cursor.{CursorBackend, CursorProfile, CursorSessionStore}
 
 import java.time.Instant
 import scala.util.Try
@@ -91,15 +91,18 @@ private[shell] object SessionAction:
               "checkout path, or never written"
           )
 
+  /** Whether Cursor's history for `wireId` in `workDir` verifies, through the
+    * backend's own session probe, or why the chat can't be reattached.
+    */
   private[shell] def cursorHistory(
       wireId: String,
       workDir: os.Path,
       cli: CliRunner = OsProcCliRunner,
       env: String => Option[String] = sys.env.get
-  ): Either[CursorHistoryFailure, Unit] =
-    val chatsRoot = CursorSessionStore.configuredChatsRoot(workDir, env)
+  )(using FileSystem, Processes): Either[CursorHistoryFailure, Unit] =
+    val chatsRoot = CursorProfile.chatsRoot(workDir, env, os.home)
     Either.cond(
-      CursorSessionStore.resumable(workDir, wireId, chatsRoot, cli),
+      CursorBackend.historyProbe(cli, chatsRoot)(workDir, wireId),
       (),
       new CursorHistoryFailure(CursorSessionStore.missingHistory(workDir))
     )
@@ -128,7 +131,7 @@ private[shell] object SessionAction:
   def resume(
       terminal: Terminal,
       selection: SessionSelection
-  )(using FileSystem): Either[String, Int] =
+  )(using FileSystem, Processes): Either[String, Int] =
     validatedWorkDir(selection.attempt.workDir) match
       case Left(reason)   => Left(s"can't resume — $reason")
       case Right(workDir) =>

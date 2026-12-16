@@ -108,7 +108,7 @@ class SessionActionTest extends munit.FunSuite:
     val env = Map("CURSOR_CONFIG_DIR" -> profile.toString)
     val id = "6f0f1234-5678-4abc-9def-000000000001"
     os.write(
-      CursorSessionStore.database(workDir, id, chats).get,
+      storePath(workDir, chats, id),
       "{}\n",
       createFolders = true
     )
@@ -136,7 +136,7 @@ class SessionActionTest extends munit.FunSuite:
     val env = Map("CURSOR_CONFIG_DIR" -> profile.toString)
     val id = "6f0f1234-5678-4abc-9def-000000000001"
     os.write(
-      CursorSessionStore.database(workDir, id, chats).get,
+      storePath(workDir, chats, id),
       "database fixture",
       createFolders = true
     )
@@ -152,6 +152,12 @@ class SessionActionTest extends munit.FunSuite:
     assert(reason.getMessage.contains("sqlite3 on PATH"))
     assert(reason.getMessage.contains("rerun Orca"))
     assert(reason.getMessage.contains("re-seed"))
+
+  private def storePath(workDir: os.Path, chats: os.Path, id: String): os.Path =
+    CursorSessionStore
+      .checkoutChats(workDir, chats)
+      .flatMap(CursorSessionStore.database(_, id))
+      .get
 
   private def scalar(value: String): SpawnStubCliRunner =
     val process = new FakePipedCliProcess(initiallyAlive = false)

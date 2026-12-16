@@ -1,6 +1,6 @@
 package orca.shell.menu
 
-import orca.effect.{FileSystem, Host}
+import orca.effect.{FileSystem, Host, Processes}
 import org.jline.terminal.Terminal
 import orca.shell.{ScanDirs, ShellEnv, WorktreeScan}
 import orca.shell.actions.{ConfigSummary, EditAction, SessionAction, ViewAction}
@@ -66,7 +66,7 @@ private[shell] object ShellMenu:
       context: MenuContext,
       resumeOffer: Option[InterruptedRun],
       scanDirs: ScanDirs
-  )(using ShellEnv, FileSystem): Unit =
+  )(using ShellEnv, FileSystem, Processes): Unit =
     import context.{terminal, ui}
     val spawnEditor: SpawnEditor = EditAction.editInPlace
     val launch: FlowLauncher.FlowLaunch = FlowLauncher.runAnnounced
@@ -134,7 +134,7 @@ private[shell] object ShellMenu:
       terminal: Terminal,
       index: SessionIndex,
       expanded: Boolean
-  )(using FileSystem): Unit =
+  )(using FileSystem, Processes): Unit =
     ui.select(
       "Continue which session?",
       SessionPicker.sessionRows(index, expanded)

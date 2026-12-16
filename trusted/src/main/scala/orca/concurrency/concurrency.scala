@@ -45,6 +45,13 @@ def releaseAfterScope(release: => Unit)(using ResourceScope): Unit =
 @assumeSafe
 inline def forever(inline f: Unit): Nothing = ox.forever(f)
 
+/** `body`'s result, or `None` when it doesn't finish within `duration`; `body`
+  * is interrupted then.
+  */
+@assumeSafe
+def timeoutOption[T](duration: FiniteDuration)(body: => T): Option[T] =
+  ox.timeoutOption(duration)(body)
+
 /** A thread's identity: equal only to the identity of the same thread. */
 @assumeSafe
 opaque type ThreadIdentity = Thread
