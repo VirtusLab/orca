@@ -49,6 +49,12 @@ class SafeModeExposureTest extends munit.FunSuite:
       "def f(cwd: os.Path): orca.subprocess.PipedCliProcess = orca.subprocess.OsPipedSubProcess.spawn(Seq(\"true\"), Map.empty, cwd)"
     ),
     (
+      "the subprocess start behind every child",
+      "Spawn",
+      "orca.fixture",
+      "def f(cwd: os.Path): Int = orca.subprocess.Spawn.inheritingStdio(Seq(\"true\"), cwd)"
+    ),
+    (
       "the process scan behind a spawned process",
       "CookieScan",
       "orca.fixture",

@@ -223,15 +223,14 @@ private[orca] object OsPipedSubProcess:
     // only with `propagateEnv = false`), so this adds one variable and changes
     // nothing else the CLI sees.
     val cookie = EnvCookie.mint()
-    val sub = os
-      .proc(args)
-      .spawn(
-        cwd = cwd,
-        env = env + (EnvCookie.VarName -> cookie.value),
-        stdin = os.Pipe,
-        stdout = os.Pipe,
-        stderr = os.Pipe
-      )
+    val sub = Spawn(
+      args,
+      cwd = cwd,
+      env = env + (EnvCookie.VarName -> cookie.value),
+      stdin = os.Pipe,
+      stdout = os.Pipe,
+      stderr = os.Pipe
+    )
     new OsPipedSubProcess(sub, cookie)
 
   /** How long a pipe may stay silent after the process exited before its stream
