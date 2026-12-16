@@ -81,14 +81,29 @@ given defaultBufferCapacity: BufferCapacity = BufferCapacity.default
 def rendezvousChannel[T]: Channel[T] = Channel.rendezvous[T]
 
 /** An actor running `logic` in a fork of the enclosing scope, one call at a
-  * time; its mailbox holds `BufferCapacity` calls. Call it with `ask`: a `tell`
-  * that throws ends the enclosing scope. Like a fork's body, `logic` may
-  * capture capabilities the returned reference does not show.
+  * time; its mailbox holds `BufferCapacity` calls. The reference captures what
+  * `logic` captures.
   */
 @assumeSafe
-def actor[T](logic: T^)(using Ox, BufferCapacity): ox.channels.ActorRef[T] =
+def actor[T](logic: T^)(using Ox, BufferCapacity): ActorRef[T]^{logic} =
   // Drop `unsafeAssumePure` once Ox is capture-checked (softwaremill/ox#469).
-  ox.channels.Actor.create[T](caps.unsafe.unsafeAssumePure(logic))
+  ActorRef(ox.channels.Actor.create[T](caps.unsafe.unsafeAssumePure(logic)))
+
+/** A reference to an [[actor]]. Calls run on the actor's thread in the order
+  * they are sent. A call sees the logic with the reference's captures, so
+  * nothing it returns hides them.
+  */
+@assumeSafe
+final class ActorRef[+T] private[concurrency] (
+    underlying: ox.channels.ActorRef[T]
+):
+  /** Runs `f` on the actor and returns its result; a non-fatal throw is
+    * rethrown here.
+    */
+  def ask[U](f: T^{this} => U): U = underlying.ask(f)
+
+  /** Queues `f` without waiting. A throw from `f` ends the enclosing scope. */
+  def tell(f: T^{this} => Unit): Unit = underlying.tell(f)
 
 /** What `source` delivers, read lazily until it is done or errored. Each `next`
   * blocks like `receive`.

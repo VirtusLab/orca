@@ -8,7 +8,7 @@ import orca.testkit.Dotc
   * Compiles fixtures in safe mode with the real compiler. Each NEGATIVE fixture
   * must fail: referencing an effect implementation, os-lib directly or a
   * capability's `live` mint fails with a safe-mode error naming the symbol, and
-  * a `Ref` update or an MCP tool whose handler captures a capability, typed as
+  * a `Ref` update, an MCP tool or an actor that captures a capability, typed as
   * pure, fails capture checking. The POSITIVE fixtures, using the capabilities
   * and facades as safe code does, must compile cleanly.
   *
@@ -166,6 +166,46 @@ class SafeModeExposureTest extends munit.FunSuite:
       s"expected the capture of fs rejected, got: $errors"
     )
 
+  private val sizer =
+    """import orca.concurrency.{ActorRef, given}
+      |import orca.effect.FileSystem
+      |import ox.Ox
+      |class Sizer(p: os.Path, files: FileSystem):
+      |  def size(): Int = if files.isFile(p) then 1 else 0
+      |""".stripMargin
+
+  test("NEGATIVE: an actor whose logic captures a capability is not pure"):
+    val errors = Dotc.errorsOf(
+      safeFixture(
+        sizer +
+          """def mk(p: os.Path)(using ox: Ox, fs: FileSystem): ActorRef[Sizer] =
+            |  orca.concurrency.actor(Sizer(p, fs))
+            |""".stripMargin
+      )
+    )
+    assert(
+      errors.exists(
+        _.contains("capability `fs` cannot flow into capture set {}")
+      ),
+      s"expected the capture of fs rejected, got: $errors"
+    )
+
+  test("NEGATIVE: an actor's ask cannot return its logic as pure"):
+    val errors = Dotc.errorsOf(
+      safeFixture(
+        sizer +
+          """def mk(p: os.Path)(using ox: Ox, fs: FileSystem): Sizer =
+            |  orca.concurrency.actor(Sizer(p, fs)).ask(s => s)
+            |""".stripMargin
+      )
+    )
+    assert(
+      errors.exists(
+        _.contains("capability `fs` cannot flow into capture set {}")
+      ),
+      s"expected the capture of fs rejected, got: $errors"
+    )
+
   test("POSITIVE: safe code uses effects through capabilities"):
     val errors = Dotc.errorsOf(
       safeFixture(
@@ -212,7 +252,7 @@ class SafeModeExposureTest extends munit.FunSuite:
       safeFixture(
         """import orca.json.{JsonCodec, JsonData, given}
           |import orca.logging.Logger
-          |import orca.concurrency.*
+          |import orca.concurrency.{*, given}
           |import orca.prelude.{*, given}
           |
           |case class Wire(n: Int, tags: List[String]) derives JsonCodec
@@ -247,6 +287,14 @@ class SafeModeExposureTest extends munit.FunSuite:
           |def caught(s: String): Either[Throwable, Int] = s.toInt.catching[Throwable]
           |def poll()(using clock: orca.effect.Clock): Nothing =
           |  forever(clock.sleep(1.millis))
+          |class Sizer(p: os.Path, files: orca.effect.FileSystem):
+          |  def size(): Int = if files.isFile(p) then 1 else 0
+          |class Holder(sizer: ActorRef[Sizer]^):
+          |  def size(): Int = sizer.ask(_.size())
+          |def sized(p: os.Path)(using scope: ox.Ox, fs: orca.effect.FileSystem): Holder^{fs} =
+          |  val sizer = actor(Sizer(p, fs))
+          |  sizer.tell(s => s.size().discard)
+          |  Holder(sizer)
           |""".stripMargin
       )
     )

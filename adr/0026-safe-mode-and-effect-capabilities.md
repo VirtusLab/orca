@@ -64,18 +64,21 @@ In safe modules:
 3. **Work that runs later on forks, actors or finalizers is charged at the
    call that starts it.** That call takes the capability beside the
    `Ox`/`ResourceScope` bounding the work (a turn's reader at `open`, MCP tool
-   handlers at `start`, the run-log writer at `RunEventLog.start`). Only those
+   handlers at `start`, the run-log actors at `RunEventLog.start`). Only those
    bodies capture it; actor logic built there may hold it (`RunEventLog`'s
-   `ProjectionOwner`). A method that only hands work to them, or waits on
-   them, takes nothing. Why: the body runs on its own thread, not inside any
-   later call, so the start call is the signature that names its effects; the
-   scope bounds how long the body may use the capability.
+   `ProjectionOwner` and `Appender`). A method that only hands work to them,
+   or waits on them, takes nothing. Why: the body runs on its own thread, not
+   inside any later call, so the start call is the signature that names its
+   effects; the scope bounds how long the body may use the capability.
 4. **Leaf code names its exact capabilities. Code that runs an agent or starts
    a stage, and flow-script surface, takes `Host`.** Why: leaf signatures
    stay exact, and code that may reach every effect names one bundle.
 
-Capture checking can't verify rule 3: Ox's `fork`/`actor` return a plain
-`Fork[T]`/`ActorRef[T]`, so a capture that outlives its start call is
+Capture checking verifies rule 3 for actors, not forks. An
+`orca.concurrency.ActorRef` carries its logic's captures, and so does what its
+`ask` returns, so a capability an actor holds shows in the type of whatever
+holds the actor (`RunEventLog.start` returns `RunEventLog^{clock, fs}`). Ox's
+`fork` returns a plain `Fork[T]`, so a capture that outlives its start call is
 invisible. An `mcp.Tool`'s type carries its handler's captures up to `start`,
 so a tool can't hide a capability on the way there; after `start` they are
 untracked like any fork's.
@@ -99,7 +102,7 @@ pure holds none.
 Not covered:
 
 - the untracked items above;
-- Ox fork and actor captures (rule 3);
+- Ox fork captures (rule 3);
 - `@assumeSafe` definitions and the effect implementations in `trusted`,
   which are reviewed, not checked;
 - methods called on library values safe code already holds;
@@ -114,13 +117,10 @@ It stops effects reached by accident; it is not a sandbox.
 
 - **Capabilities stored in fields** (`class GitTool(fs: FileSystem)`).
   Sound under capture checking, but rejected for the reasons under rule 2.
-- **An appender actor for the run-event-log writer**, instead of a channel
-  and a writer fork. Ox's `Actor.create` is itself a channel of calls drained
-  by one fork, so the two are equivalent. Under rule 3, an actor built by
-  `RunEventLog.start(using FileSystem)` could hold `fs`, the same allowed
-  exception as `ProjectionOwner`'s `clock: Clock` in `NoStoredCapabilityTest`.
-  The fork is used because the appender has no state, so a channel of events
-  is the smaller shape.
+- **A channel and a writer fork for the run-event-log appender**, instead of
+  an actor. Ox's `Actor.create` is itself a channel of calls drained by one
+  fork, so the two behave the same. The actor is used because its reference
+  carries the captured `fs`, while a fork's capture is invisible.
 
 ## Consequences
 

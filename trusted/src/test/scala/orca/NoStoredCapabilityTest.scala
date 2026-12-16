@@ -13,7 +13,7 @@ import scala.annotation.tailrec
   * a plain parameter. Any match not in [[allowed]] fails. On a failure, take
   * the capability as `(using ...)` on the method that uses it, or make a probe
   * a context function. Add to [[allowed]] only actor logic built by a call that
-  * takes the capability (rule 3).
+  * takes the capability (rule 3); the actor's reference carries the capture.
   */
 class NoStoredCapabilityTest extends munit.FunSuite:
 
@@ -33,11 +33,10 @@ class NoStoredCapabilityTest extends munit.FunSuite:
 
   private val usingClause = raw"\(\s*using\b".r
 
-  /** Actor logic built by a charged call, run only on that actor. Revisit once
-    * Ox is capture-checked (softwaremill/ox#469).
-    */
+  /** Actor logic built by a charged call, run only on that actor. */
   private val allowed: Set[String] = Set(
-    "flow/src/main/scala/orca/runlog/RunEventLog.scala: clock: Clock"
+    "flow/src/main/scala/orca/runlog/RunEventLog.scala: clock: Clock",
+    "flow/src/main/scala/orca/runlog/RunEventLog.scala: fs: FileSystem"
   )
 
   /** `name: Capability` occurrences outside a `(using ...)` clause. */

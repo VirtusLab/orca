@@ -128,8 +128,7 @@ Revisit when Ox changes:
 - **Ox is capture-checked**
   ([softwaremill/ox#469](https://github.com/softwaremill/ox/issues/469)):
   delete `CheckedPar` and call Ox directly; drop `unsafeAssumePure` in
-  `concurrency.actor`; rule 3 becomes checkable, so revisit
-  `NoStoredCapabilityTest`'s `ProjectionOwner` exception.
+  `concurrency.actor`; rule 3 becomes checkable for forks.
 - **Safe code may reference Ox** (Ox compiled in safe mode, or its API
   `@assumeSafe`): remove the forwarders in `orca.concurrency` and the
   prelude's `either`, `catching`, `ok` and `orThrow`; `ox.either` brings back

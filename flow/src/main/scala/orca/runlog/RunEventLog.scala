@@ -7,10 +7,9 @@ import orca.gitref.BranchName
 import orca.sessions.{SessionRecord, SessionStore}
 import orca.logging.Logger
 import orca.concurrency
-import orca.concurrency.Ref
+import orca.concurrency.{ActorRef, Ref}
 import ox.Ox
-import ox.Fork
-import ox.channels.{ActorRef, BufferCapacity, Channel}
+import ox.channels.BufferCapacity
 
 import java.time.Instant
 import orca.prelude.NonFatal
@@ -38,8 +37,8 @@ private[orca] object RunEventLog:
 
   /** Prunes the run cache ([[RunPruning]]), loads the session records from the
     * run's event log and appends the attempt's [[RunEvent.AttemptStarted]]. The
-    * projection's actor and the file's writer fork live in the enclosing scope,
-    * which must span every call up to [[RunEventLog.finish]].
+    * projection's actor and the file's appender actor live in the enclosing
+    * scope, which must span every call up to [[RunEventLog.finish]].
     *
     * `flowName` is the launched script's filename; `tracePath` the attempt's
     * trace log, if it has one.
@@ -56,19 +55,14 @@ private[orca] object RunEventLog:
       capacity: BufferCapacity,
       clock: Clock,
       fs: FileSystem
-  ): RunEventLog =
+  ): RunEventLog^{clock, fs} =
     val eventLog = OrcaDir.ensureEventLog(workDir, runKey)
     prune(workDir, runKey)
     val loaded = SessionProjection.records(RunEventReader.read(eventLog))
     endTornLine(eventLog)
-    val queue = concurrency.bufferedDefaultChannel[RunEvent]
-    val writer = concurrency.fork(
-      concurrency
-        .receiveUntilClosed(queue)
-        .foreach(appendEvent(eventLog, _))
-    )
-    val owner: ActorRef[ProjectionOwner] = concurrency.actor(
-      ProjectionOwner(Projection(loaded, Nil), attemptId, clock, queue)
+    val appender = concurrency.actor(Appender(eventLog, fs))
+    val owner = concurrency.actor(
+      ProjectionOwner(Projection(loaded, Nil), attemptId, clock, appender)
     )
     owner.ask(
       _.started(
@@ -84,7 +78,7 @@ private[orca] object RunEventLog:
         )
       )
     )
-    ActorRunEventLog(owner, writer)
+    ActorRunEventLog(owner)
 
   // A crash mid-append leaves a last line without its newline; the next
   // append would join it, and neither line would decode.
@@ -105,10 +99,8 @@ private[orca] object RunEventLog:
     RunPruning.pruneRuns(cacheRuns, runKey)
     RunPruning.pruneTraces(cacheRuns)
 
-private class ActorRunEventLog(
-    owner: ActorRef[ProjectionOwner],
-    writer: Fork[Unit]
-) extends RunEventLog:
+private class ActorRunEventLog(owner: ActorRef[ProjectionOwner]^)
+    extends RunEventLog:
   def onEvent(event: OrcaEvent): Unit = owner.ask(_.observed(event))
   def records(): List[SessionRecord] = owner.ask(_.records)
   def upsert(record: SessionRecord): Unit = owner.ask(_.upserted(record))
@@ -116,11 +108,7 @@ private class ActorRunEventLog(
   def runSucceeded(branch: BranchName, published: Option[String]): Unit =
     owner.ask(_.succeeded(branch, published))
 
-  def finish(outcome: AttemptOutcome): Unit =
-    owner.ask(_.finished(outcome))
-    // The writer drains the queue in order, so this returns after every
-    // queued append.
-    writer.join()
+  def finish(outcome: AttemptOutcome): Unit = owner.ask(_.finished(outcome))
 
 /** What the attempt knows of its run: the session records, and the open stages
   * innermost first. Each transition returns the next projection with the events
@@ -248,20 +236,21 @@ private case class Projection(
     )
 
 /** Owns the [[Projection]]. Every method runs on the actor's thread, never
-  * throws, and queues the events it records for the writer fork. [[finished]]
-  * closes the queue; a call after it is logged and dropped.
+  * throws, and sends the events it records to `appender`. A call after
+  * [[finished]] is logged and dropped.
   */
 private class ProjectionOwner(
     initial: Projection,
     attempt: AttemptId,
     clock: Clock,
-    queue: Channel[RunEvent]
+    appender: ActorRef[Appender]^
 ):
   import RunEventLog.log
 
   // The actor serialises every read and replacement, so plain get/set
   // suffice: a `var` would do, but safe mode rejects `var` fields.
   private val state: Ref[Projection] = Ref(initial)
+  private val isFinished: Ref[Boolean] = Ref(false)
 
   def records: List[SessionRecord] = state.get.records
 
@@ -285,6 +274,7 @@ private class ProjectionOwner(
         )
       )
 
+  /** Returns once every recorded event is in the file. */
   def finished(outcome: AttemptOutcome): Unit =
     guarded("recording the attempt's end"):
       advance(
@@ -292,32 +282,36 @@ private class ProjectionOwner(
           List(RunEvent.AttemptFinished(clock.now(), attempt, outcome))
         )
       )
-    val _ = queue.doneOrClosed()
+    isFinished.set(true)
+    // The appender's mailbox is FIFO: this returns after every append sent.
+    appender.ask(_ => ())
 
-  /** Moves to the next projection, then queues its events for the file. */
+  /** Moves to the next projection, then sends its events to the file. */
   private def advance(transition: (Projection, List[RunEvent])): Unit =
     val (next, events) = transition
     state.set(next)
-    events.foreach(queue.send)
+    events.foreach(e => appender.tell(_.append(e)))
 
   // A throw here would quarantine the listener (from `observed`) or reach the
   // flow's teardown (from the rest).
   private def guarded(what: String)(op: => Unit): Unit =
-    if queue.isClosedForSend then
+    if isFinished.get then
       log.warn(s"$what after the attempt finished (dropped)")
     else
       try op
       catch case NonFatal(e) => log.warn(s"$what failed (best-effort)", e)
 
-/** Appends `event` to the event log at `path`. Runs on the writer fork, so the
-  * attempt does not wait on disk; a failed append is logged and the event
-  * dropped, since a throw would end the writer's scope.
+/** Appends events to the event log at `path`, on its own actor, so the attempt
+  * does not wait on disk.
   */
-private def appendEvent(path: os.Path, event: RunEvent)(using
-    fs: FileSystem
-): Unit =
-  try fs.append(path, RunEvent.encodeLine(event) + "\n")
-  catch
-    case NonFatal(e) =>
-      RunEventLog.log
-        .warn(s"appending to the run event log $path failed (dropped)", e)
+private class Appender(path: os.Path, fs: FileSystem):
+
+  /** A failed append is logged and the event dropped: [[append]] runs in a
+    * `tell`, where a throw would end the enclosing scope.
+    */
+  def append(event: RunEvent): Unit =
+    try fs.append(path, RunEvent.encodeLine(event) + "\n")
+    catch
+      case NonFatal(e) =>
+        RunEventLog.log
+          .warn(s"appending to the run event log $path failed (dropped)", e)
