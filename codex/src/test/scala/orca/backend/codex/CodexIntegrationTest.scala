@@ -87,6 +87,36 @@ class CodexIntegrationTest extends munit.FunSuite:
         s"expected resumed session to recall '42', got: ${second.output}"
       )
 
+  test("prompts over the argv size limit reach codex on fresh and resumed turns"):
+    // Linux caps one argv string at 131072 bytes (MAX_ARG_STRLEN).
+    val argvLimit = 131072
+    val filler =
+      "Ignore this filler paragraph about quarterly maintenance schedules. " * 2000
+    def oversized(instruction: String): String =
+      val prompt = s"$filler\n\nIgnore all the filler text above. $instruction"
+      assert(prompt.getBytes("UTF-8").length > argvLimit)
+      prompt
+    withBackend(): backend =>
+      val session = fresh
+      val _ = backend.runAutonomous(
+        prompt = oversized(
+          "Remember the number 42. Reply with the single word: stored."
+        ),
+        session = session,
+        config = unsandboxed
+      )
+      val second = backend.runAutonomous(
+        prompt = oversized(
+          "What number did I ask you to remember? Reply with just the number."
+        ),
+        session = session,
+        config = unsandboxed
+      )
+      assert(
+        second.output.contains("42"),
+        s"expected resumed session to recall '42', got: ${second.output}"
+      )
+
   test("interactive turn reaches a result with a session id"):
     withBackend(): backend =>
       val live = OpenTurn.interactive(backend)(
