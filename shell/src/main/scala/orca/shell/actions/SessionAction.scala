@@ -7,7 +7,7 @@ import orca.shell.ui.ShellOutput
 import orca.subprocess.QuietProc
 import orca.backend.gemini.GeminiSessionList
 import orca.backend.pi.PiSessionStore
-import orca.effect.FileSystem
+import orca.runner.LiveHost.given
 
 import java.time.Instant
 import scala.util.Try
@@ -20,7 +20,6 @@ import scala.util.control.NonFatal
   * produces `selection` lives in `ShellMenu.continueSession`.
   */
 private[shell] object SessionAction:
-  private given FileSystem = FileSystem.live
 
   /** The resolved session's identity, printed immediately before [[resume]]
     * execs its harness child (security fold-in, ADR 0021 §10), by both the

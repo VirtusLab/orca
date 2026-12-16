@@ -1,7 +1,7 @@
 package orca.shell.actions
 
 import orca.OrcaDir
-import orca.effect.FileSystem
+import orca.runner.LiveHost.given
 import orca.shell.{OrcaBuild, ShellEnv}
 import orca.discovery.Origin
 import orca.progress.FlowSource
@@ -22,7 +22,6 @@ import scala.util.control.NonFatal
   * `ui.select` (a non-interactive CLI caller in particular).
   */
 private[shell] object FlowResolution:
-  private given FileSystem = FileSystem.live
 
   /** [[FlowCatalog.list]] across all three tiers of `env`, guarding the project
     * tier's component chain against a committed symlink first

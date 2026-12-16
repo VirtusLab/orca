@@ -1,7 +1,7 @@
 package orca.shell
 
 import orca.OrcaDir
-import orca.effect.FileSystem
+import orca.runner.LiveHost.given
 import ox.tap
 
 /** Where the shell writes a flow or settings file: the project's committed
@@ -12,7 +12,6 @@ private[shell] enum Tier:
   case Project, Global
 
 private[shell] object Tier:
-  private given FileSystem = FileSystem.live
 
   extension (tier: Tier)
     /** The tier's flows directory, created if absent: `.orca/flows/` under

@@ -2,6 +2,7 @@ package orca.runner
 
 import orca.OrcaDir
 import orca.runner.LockHolder.{Lock, Outcome}
+import orca.testkit.Effects.given
 import orca.testkit.TempDirs
 
 class FlowLockTest extends munit.FunSuite:

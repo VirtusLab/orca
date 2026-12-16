@@ -1,7 +1,7 @@
 package orca.shell
 
 import orca.shell.cli.{Cli, CliHelp}
-import orca.effect.Processes
+import orca.runner.LiveHost.given
 import orca.shell.menu.{MenuContext, SettingsMenu, ShellMenu}
 import orca.shell.ui.{ShellOutput, ShellUi}
 import orca.shell.wizard.{FirstRun, FirstRunStatus, Wizard}
@@ -58,7 +58,7 @@ object Main:
       val ui = ShellUi.make(terminal)
       val wizard = Wizard(
         ui,
-        PathProbe.resolves(_, env.workDir)(using Processes.live),
+        PathProbe.resolves(_, env.workDir),
         env.configHome.settings
       )
       runWizardIfFirstRun(wizard, env.configHome.settings)

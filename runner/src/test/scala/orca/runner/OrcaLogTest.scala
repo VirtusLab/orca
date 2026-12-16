@@ -1,6 +1,7 @@
 package orca.runner
 
 import orca.{AttemptId, OrcaDir, RunKey}
+import orca.testkit.Effects.given
 import orca.testkit.TempDirs
 import org.slf4j.LoggerFactory
 

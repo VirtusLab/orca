@@ -1,6 +1,6 @@
 package orca.shell
 
-import orca.effect.Processes
+import orca.runner.LiveHost.given
 import orca.OrcaDir
 import orca.tools.Worktrees
 
@@ -59,7 +59,7 @@ private[shell] object WorktreeScan:
     ScanDirs(
       workDir,
       Worktrees
-        .list(workDir)(using Processes.live)
+        .list(workDir)
         .filter(_ / os.up == root)
         // Decorate-sort-undecorate: `sortBy` re-evaluates its key on every
         // comparison, and this key is a syscall per call.

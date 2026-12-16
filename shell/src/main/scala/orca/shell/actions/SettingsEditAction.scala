@@ -2,7 +2,7 @@ package orca.shell.actions
 
 import orca.OrcaDir
 import orca.agents.BackendTag
-import orca.effect.FileSystem
+import orca.runner.LiveHost.given
 import orca.settings.{AgentSettings, AgentSpec, SettingsFile}
 import orca.shell.{ShellEnv, Tier}
 import ox.discard
@@ -13,7 +13,6 @@ import ox.discard
   * editor spawn is [[EditAction.editInPlace]], shared with "Edit a flow".
   */
 private[shell] object SettingsEditAction:
-  private given FileSystem = FileSystem.live
 
   /** A fresh project settings file's full starter content:
     * [[SettingsFile.Header]] (documenting `off` and the re-discovery trigger)

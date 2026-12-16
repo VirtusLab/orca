@@ -154,7 +154,7 @@ def flow(
   // progress header via `runFlow`/`FlowLifecycle.setup`).
   val flowSource = FlowSourceProperty.read()
   val runKey = RunKey.of(args.userPrompt)
-  given Host = Host.live
+  import orca.runner.LiveHost.given
   val worktreeRun = WorktreeRun(FlowLock)
 
   // Where the run happens. This settles before the directory's first consumer,

@@ -60,8 +60,10 @@ private[orca] object OrcaLog:
     * handle. Everything the `orca` loggers emit before this call is not in the
     * trace.
     */
-  def start(workDir: os.Path, key: RunKey, id: AttemptId): OrcaLog =
-    val _ = OrcaDir.ensureRunDir(workDir, key)(using FileSystem.live)
+  def start(workDir: os.Path, key: RunKey, id: AttemptId)(using
+      FileSystem
+  ): OrcaLog =
+    val _ = OrcaDir.ensureRunDir(workDir, key)
     val file = OrcaDir.traceLogPath(workDir, key, id)
     loggerContext() match
       case Some(ctx) =>

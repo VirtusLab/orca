@@ -54,7 +54,8 @@ where `@assumeSafe` appears (`AssumeSafeScopeTest`):
 - Capabilities (`orca.effect`): `FileSystem`, `Processes`, `Network`,
   `Clock`, `Random`, `Terminal`. Each is a `caps.SharedCapability` whose
   members perform the effect; its `live` mint is `private[orca]` and not
-  `@assumeSafe`, so only wiring and tests create one. `Host` bundles all six;
+  `@assumeSafe`, so only tests and `orca.runner.LiveHost` (production's one
+  mint, imported by `flow(...)` and the shell) create one. `Host` bundles all six;
   each capability's companion derives it from a `Host` in scope. A flow body
   gets a `Host` from `flow(...)`.
 - Facades over libraries safe code can't reference: `orca.prelude`,

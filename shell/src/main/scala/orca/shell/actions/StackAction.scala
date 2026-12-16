@@ -1,7 +1,7 @@
 package orca.shell.actions
 
 import orca.OrcaDir
-import orca.effect.FileSystem
+import orca.runner.LiveHost.given
 import orca.StackSettings
 import orca.settings.{SettingsFile, SettingsScope, StackKey}
 import orca.shell.ui.ShellOutput
@@ -21,7 +21,6 @@ private[shell] enum StackStatus:
   * `SettingsMenu.rediscoverStack`.
   */
 private[shell] object StackAction:
-  private given FileSystem = FileSystem.live
 
   /** Reads and guards the project settings file: a symlink guard
     * ([[OrcaDir.assertNoOrcaSymlinks]]) so this never creates `.orca`, then an
