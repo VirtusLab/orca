@@ -78,6 +78,8 @@ untracked by design, and what safe mode does and does not guarantee):
    that starts it.
 4. Leaf code names its exact capabilities; code that runs an agent or starts a
    stage, and flow-script surface, takes `Host`.
+5. A trait names exact capabilities when the effect is its contract, and takes
+   `Host` when implementations differ in mechanism.
 
 Safe mode does not turn on separation checking; files that need it import
 `separationChecking`.

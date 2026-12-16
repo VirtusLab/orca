@@ -73,6 +73,15 @@ In safe modules:
 4. **Leaf code names its exact capabilities. Code that runs an agent or starts
    a stage, and flow-script surface, takes `Host`.** Why: leaf signatures
    stay exact, and code that may reach every effect names one bundle.
+5. **A trait's `using` clauses bound every implementation's effects.** Name
+   exact capabilities when the effect is the trait's contract: a realistic
+   second production implementation would use the same ones (`CliRunner`,
+   `FsTool`, `GitTool`). Take `Host` when implementations differ in mechanism
+   (`StreamSource`, `AgentBackend.open`). Decide by the implementations that
+   exist or are planned, not by fakes; when one needs a capability its trait
+   lacks, move the trait to `Host`. Why: under rule 2 an implementation can't
+   bring its own capabilities, so the trait's clause is the limit for all of
+   them; `Host` is the one bundle that fits any of them.
 
 Capture checking verifies rule 3 for actors, not forks. An
 `orca.concurrency.ActorRef` carries its logic's captures, and so does what its
@@ -117,6 +126,13 @@ It stops effects reached by accident; it is not a sandbox.
 
 - **Capabilities stored in fields** (`class GitTool(fs: FileSystem)`).
   Sound under capture checking, but rejected for the reasons under rule 2.
+- **Service interfaces as capabilities** (`trait GitTool extends
+  caps.SharedCapability`, each implementation capturing its own effects), the
+  shape ZIO, Haskell's `effectful` and Effekt use for swappable services.
+  Rejected: everything holding such a tool becomes a capability too, so tools
+  can't stay in `FlowContext`, which forks share freely. A capture-set type
+  parameter (`trait GitTool[C^]`) or abstract member fails to compile on
+  3.10.1.
 - **A channel and a writer fork for the run-event-log appender**, instead of
   an actor. Ox's `Actor.create` is itself a channel of calls drained by one
   fork, so the two behave the same. The actor is used because its reference
