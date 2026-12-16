@@ -1,8 +1,8 @@
 package orca.review
 
-import orca.agents.{AgentInput, JsonSchemaGen}
+import orca.agents.AgentInput
 import orca.gitref.CommitHash
-import orca.json.given
+import orca.json.{JsonSchemas, given}
 import orca.plan.{Task, Title}
 import orca.review.diff.{
   DiffCoverage,
@@ -338,7 +338,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     // The schema is what the reply is held to; a rename on one side alone
     // would leave the agent filling a field the prompt never mentions.
     val fields = fieldNames[FixOutcome]
-    val schema = JsonSchemaGen[FixOutcome]
+    val schema = JsonSchemas.strict[FixOutcome].toOption.get
     val text = fixRequestText("custom brief")
     assert(fields.nonEmpty, "FixOutcome has no fields to check")
     fields.foreach: field =>

@@ -1,13 +1,12 @@
 package orca.review
 
-import orca.json.given
-import orca.agents.JsonSchemaGen
+import orca.json.{JsonSchemas, given}
 
 import com.networknt.schema.{InputFormat, JsonSchemaFactory, SpecVersion}
 
-class JsonSchemaGenTest extends munit.FunSuite:
+class ReviewStrictSchemaTest extends munit.FunSuite:
   private def compiledResultSchema =
-    val schemaString = JsonSchemaGen[ReviewResult]
+    val schemaString = JsonSchemas.strict[ReviewResult].toOption.get
     val factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
     factory.getSchema(schemaString)
 
@@ -66,7 +65,7 @@ class JsonSchemaGenTest extends munit.FunSuite:
   private def compiledSelectionSchema =
     JsonSchemaFactory
       .getInstance(SpecVersion.VersionFlag.V202012)
-      .getSchema(JsonSchemaGen[SelectedReviewers])
+      .getSchema(JsonSchemas.strict[SelectedReviewers].toOption.get)
 
   test("generated schema rejects a selection that names no reviewer"):
     // What claude:haiku and codex reply on a small change when the schema

@@ -60,7 +60,7 @@ class AgentTest extends munit.FunSuite:
     )
 
   // An unsupported output shape (a Map[String, _] field, rejected by
-  // JsonSchemaGen) must fail at `resultAs[O]` construction, before any stage
+  // JsonSchemas.strict) must fail at `resultAs[O]` construction, before any stage
   // runs — not remotely, after `.run()` spawns a backend process.
   test("resultAs[O] with a Map field throws OrcaFlowException at construction"):
     val tool = stubTool(StubBackend)

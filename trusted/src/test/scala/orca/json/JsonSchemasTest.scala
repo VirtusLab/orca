@@ -2,6 +2,7 @@ package orca.json
 
 import io.circe.parser.parse
 import io.circe.{Json, JsonObject}
+import sttp.tapir.Schema
 
 class JsonSchemasTest extends munit.FunSuite:
 
@@ -70,4 +71,28 @@ class JsonSchemasTest extends munit.FunSuite:
     assert(
       refusal.left.exists(_.contains("List of key/value case classes")),
       s"expected actionable Map-field message, got: $refusal"
+    )
+
+  test("strict emits no $schema dialect declaration"):
+    case class Sample(name: String)
+    given Schema[Sample] = SchemaDerivation.derived
+    val parsed = parse(JsonSchemas.strict[Sample].toOption.get).toOption.get
+    assertEquals(parsed.asObject.get("$schema"), None)
+
+  test("strict keeps an Option field nullable"):
+    // Strict mode makes the field required, so the agent must be able to
+    // send `null` for it.
+    case class Sample(name: String, note: Option[String])
+    given Schema[Sample] = SchemaDerivation.derived
+    val parsed = parse(JsonSchemas.strict[Sample].toOption.get).toOption.get
+    val noteType = parsed.hcursor
+      .downField("properties")
+      .downField("note")
+      .downField("type")
+      .as[Set[String]]
+      .toOption
+      .get
+    assert(
+      noteType.contains("null"),
+      s"note type should be nullable: $noteType"
     )

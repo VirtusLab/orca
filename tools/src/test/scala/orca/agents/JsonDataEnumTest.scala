@@ -8,7 +8,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
 import com.networknt.schema.{InputFormat, JsonSchemaFactory, SpecVersion}
 import io.circe.parser.parse
 import munit.FunSuite
-import orca.json.{JsonData, given}
+import orca.json.{JsonData, JsonSchemas, given}
 
 private enum Colour derives JsonData:
   case Red, Green
@@ -22,7 +22,8 @@ private case class Palette(
 class JsonDataEnumTest extends FunSuite:
 
   test("a parameterless enum's schema is a string enum of its case names"):
-    val schema = parse(JsonSchemaGen[Colour]).toOption.get.hcursor
+    val schema =
+      parse(JsonSchemas.strict[Colour].toOption.get).toOption.get.hcursor
     assertEquals(schema.get[String]("type"), Right("string"))
     assertEquals(
       schema.get[Set[String]]("enum"),
@@ -35,7 +36,7 @@ class JsonDataEnumTest extends FunSuite:
   private def assertMatchesSchema(json: String): Unit =
     val errors = JsonSchemaFactory
       .getInstance(SpecVersion.VersionFlag.V202012)
-      .getSchema(JsonSchemaGen[Palette])
+      .getSchema(JsonSchemas.strict[Palette].toOption.get)
       .validate(json, InputFormat.JSON)
     assert(errors.isEmpty, s"$json does not match the schema: $errors")
 

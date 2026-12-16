@@ -431,7 +431,7 @@ surfacing `--json-schema` output as a visible `StructuredOutput` tool call).
 When a flow breaks with no orca change, suspect the CLI first: reproduce
 with a direct probe (e.g.
 `claude -p "…" --model haiku --json-schema '…'`) before touching orca code,
-then fix at the seam (`JsonSchemaGen`, the backend's decoder)
+then fix at the seam (`JsonSchemas.strict`, the backend's decoder)
 with a test pinning the observed wire shape.
 
 ### Iterating quickly

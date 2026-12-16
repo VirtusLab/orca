@@ -309,7 +309,7 @@ class ClaudeBackendTest extends munit.FunSuite:
     "runAutonomous passes --json-schema when an output schema is supplied"
   ):
     // Autonomous structured calls get claude-side schema enforcement on top
-    // of the prompt-template contract. `JsonSchemaGen` produces
+    // of the prompt-template contract. `JsonSchemas.strict` produces
     // OpenAI-strict schemas so claude accepts them.
     val runner = new SpawnStubCliRunner(List(successfulProcess()))
     withBackend(runner): backend =>

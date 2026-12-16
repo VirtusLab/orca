@@ -1,9 +1,9 @@
 package orca.agents
 
-import orca.AgentTurnFailed
+import orca.{AgentTurnFailed, OrcaFlowException}
 import orca.backend.{Interaction, AgentBackend}
 import orca.events.{OrcaEvent, OrcaListener}
-import orca.json.JsonData
+import orca.json.{JsonData, JsonSchemas}
 import orca.concurrency
 import orca.effect.Host
 
@@ -40,13 +40,14 @@ final class AgentCall[B <: BackendTag, O] private[orca] (
   private given com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec[O] =
     jd.codec
 
-  /** Derived eagerly so an unsupported output shape (e.g. a `Map[String, _]`
-    * field, which `JsonSchemaGen` rejects) fails at `resultAs[O]` construction,
-    * before this call's stage spawns a backend process or consumes a turn —
-    * rather than surfacing as codex/claude's opaque `invalid_json_schema` after
-    * destructive stage work already ran.
+  /** The one schema for `O`: passed to native schema flags (claude
+    * `--json-schema`, codex `--output-schema`) and embedded in every backend's
+    * prompt. Derived eagerly so a type with no strict form (e.g. a
+    * `Map[String, _]` field) fails at `resultAs[O]` construction, before the
+    * stage spawns a backend process.
     */
-  private val outputSchema: String = JsonSchemaGen[O]
+  private val outputSchema: String =
+    JsonSchemas.strict[O].fold(m => throw OrcaFlowException(m), identity)
 
   /** Autonomous turns only: an interactive turn has a human steering one agent,
     * so its lines need no attribution.

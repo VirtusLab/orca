@@ -104,9 +104,9 @@ final class FlowSessionCall[O] private[orca] (chat: Chat[?], key: SessionKey)(
     Announce[O]
 ):
 
-  /** Held as a val so schema derivation (`JsonSchemaGen`) fails fast at
-    * construction time — matching `agent.resultAs[O]` — instead of on the first
-    * `run()` after stage work has already started.
+  /** Held as a val so schema derivation fails fast at construction time —
+    * matching `agent.resultAs[O]` — instead of on the first `run()` after stage
+    * work has already started.
     */
   private val call = chat.agent.resultAs[O]
 

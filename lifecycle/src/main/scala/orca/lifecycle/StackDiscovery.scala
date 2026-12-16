@@ -21,7 +21,7 @@ private[orca] case class DiscoveredCommand(
 
 /** A gate's proposed commands, or a one-line reason it was left unset. The
   * strict output schema requires BOTH keys on every gate (Options nullable —
-  * see [[orca.agents.JsonSchemaGen]]), so the agent emits `"commands": []` /
+  * see [[orca.json.JsonSchemas]]), so the agent emits `"commands": []` /
   * `"unsetReason": null` for whichever side doesn't apply. The Scala-side
   * defaults keep the jsoniter parse lenient about a genuinely omitted field.
   */
