@@ -49,7 +49,7 @@ the tests won't see `ORCA_INTEGRATION=1`.
 
 | Suite | Needs |
 |---|---|
-| `{Claude,Codex,Gemini,Opencode,Pi}IntegrationTest` (one per `orca.backend.<backend>`) | that backend's CLI authenticated |
+| `{Antigravity,Claude,Codex,Gemini,Opencode,Pi}IntegrationTest` (one per `orca.backend.<backend>`) | that backend's CLI authenticated |
 | `OsGitHubIntegrationTest` | `gh` authenticated |
 | `BuiltInFlowsCompileTest`, `FlowAuthoringSmokeTest` | `scala-cli`, and a `publishLocal` in the same sbt invocation |
 | `ScalaCliSmokeTest` | the above, plus `claude` authenticated — it starts a real flow |

@@ -37,9 +37,15 @@ class AntigravityIntegrationTest extends munit.FunSuite:
       body
     )
 
+  // The cheap tier; override via ORCA_ANTIGRAVITY_MODEL.
+  private val model: Model =
+    sys.env
+      .get("ORCA_ANTIGRAVITY_MODEL")
+      .fold(AntigravityModels.Cheap)(Model(_))
+
   private val config: AgentConfig =
     AgentConfig(
-      model = Some(AntigravityModels.Cheap),
+      model = Some(model),
       autoApprove = AutoApprove.All
     )
 
@@ -54,8 +60,16 @@ class AntigravityIntegrationTest extends munit.FunSuite:
       )
       assert(result.output.toUpperCase.contains("READY"), result.output)
       assert(WireSessionId.value(result.wireId).nonEmpty)
-      assertEquals(result.model, Some(Model("gemini-4-hydrogen-low")))
+
+  test("a turn reports its usage and model"):
+    withBackend(): backend =>
+      val result = backend.runAutonomous(
+        prompt = "Reply with the single word: ok.",
+        session = fresh,
+        config = config
+      )
       assert(result.usage.spentTokens, result.usage.toString)
+      assertEquals(result.model, Some(model))
 
   test("a structured turn returns the schema's JSON value"):
     withBackend(): backend =>
@@ -103,6 +117,7 @@ class AntigravityIntegrationTest extends munit.FunSuite:
         TurnDispatch.Resumed
       )
 
+  // ReadOnly is Hard for agy (ADR 0027), so the file must not appear.
   test("a ReadOnly turn cannot write a file"):
     val workDir = TempDirs.dir()
     withBackend(workDir): backend =>
