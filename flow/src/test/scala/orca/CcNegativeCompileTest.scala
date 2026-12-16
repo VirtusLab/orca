@@ -3,23 +3,21 @@ package orca
 import orca.testkit.Dotc
 
 /** Capture-checking enforcement pinned as automated negative-compile tests, so
-  * a compiler upgrade or a wrapper edit can't silently drop it. The checked
-  * fan-out shape — an impure-typed thunk list (`Seq[() => Int]`) routed through
-  * [[orca.CheckedPar]] — must reject an exclusive-capability capture. The
-  * rejection fires at the fixture's impure `Seq[() => Int]` ascription (the
-  * widening that "hides" the exclusive token), not at the wrapper boundary —
-  * see [[orca.CheckedPar]]'s object doc.
+  * a compiler upgrade can't silently drop it. The reviewer fan-out shape — a
+  * thunk list typed `Seq[() => Int]`, run through
+  * [[orca.concurrency.mapParUnordered]] — must reject an exclusive-capability
+  * capture. The rejection fires at that ascription, which hides the token, not
+  * at the combinator: an unascribed thunk list compiles.
   *
-  * Fixtures declare `package orca` because [[orca.CheckedPar]] is
-  * `private[orca]`. They pass the capability token in as a method parameter
-  * rather than minting it via `InStage.unsafe`: passing an exclusive parameter
-  * into the parallel closures is exactly the smuggling separation checking must
-  * reject, and keeps each fixture to one token, one wrapper call, two closures.
+  * Fixtures pass the capability token in as a method parameter rather than
+  * minting it via `InStage.unsafe`: passing an exclusive parameter into the
+  * parallel closures is exactly the smuggling separation checking must reject,
+  * and keeps each fixture to one token, one combinator call, two closures.
   */
 class CcNegativeCompileTest extends munit.FunSuite:
 
   /** Fan-out fixture whose closures capture a `tok` of the given token type,
-    * routed through the real `orca.CheckedPar.mapParUnordered`. Identical shape
+    * run through the real `orca.concurrency.mapParUnordered`. Identical shape
     * across cases — only the token type varies — so the positive and negative
     * verdicts differ solely by the token's capability kind (shared vs.
     * exclusive), which is precisely what's under test.
@@ -32,7 +30,7 @@ class CcNegativeCompileTest extends munit.FunSuite:
        |  def go(tok: $tokenType): List[Int] =
        |    val tasks: Seq[() => Int] =
        |      Seq(() => { val _ = tok; 1 }, () => { val _ = tok; 2 })
-       |    CheckedPar.mapParUnordered(tasks.size)(tasks)(r => println(r))
+       |    orca.concurrency.mapParUnordered(tasks.size)(tasks)(_.apply())(r => println(r))
        |""".stripMargin
 
   // Meta-test (harness RED guard): proves the harness actually detects
@@ -163,7 +161,7 @@ class CcNegativeCompileTest extends munit.FunSuite:
        |  def needsCtx(using FlowContext): Int = 1
        |  def go(using FlowContext, FlowControl): List[Int] =
        |    val tasks: Seq[() => Int] = Seq(() => needsCtx, () => needsCtx)
-       |    CheckedPar.mapParUnordered(tasks.size)(tasks)(r => println(r))
+       |    orca.concurrency.mapParUnordered(tasks.size)(tasks)(_.apply())(r => println(r))
        |""".stripMargin
 
   test(

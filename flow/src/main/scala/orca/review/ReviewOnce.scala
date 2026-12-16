@@ -6,7 +6,8 @@ import orca.effect.Host
 import language.experimental.captureChecking
 import language.experimental.separationChecking
 
-import orca.{CheckedPar, FlowContext, FlowControl, InStage, OrcaFlowException}
+import orca.{FlowContext, FlowControl, InStage, OrcaFlowException}
+import orca.concurrency.mapParUnordered
 import orca.events.OrcaEvent
 import orca.plan.Task
 
@@ -54,16 +55,17 @@ def reviewOnce(
   val byReviewer =
     if turns.isEmpty then Nil
     else
-      CheckedPar
-        .mapParUnordered(turns.size.min(MaxConcurrentReviewTasks))(turns):
-          (i, r) =>
-            ctx.emit(
-              OrcaEvent.Step(
-                formatReviewerOutcome(
-                  r.reviewer,
-                  KeyedFinding.forAgent(i, r.findings)
-                )
+      val results =
+        mapParUnordered(turns.size.min(MaxConcurrentReviewTasks))(turns)(
+          _.apply()
+        ): (i, r) =>
+          ctx.emit(
+            OrcaEvent.Step(
+              formatReviewerOutcome(
+                r.reviewer,
+                KeyedFinding.forAgent(i, r.findings)
               )
             )
-        .map(_._2)
+          )
+      results.map(_._2)
   ReviewReport(task, sample.paths, byReviewer)

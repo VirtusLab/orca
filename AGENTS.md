@@ -129,8 +129,8 @@ Revisit when Ox changes:
 
 - **Ox is capture-checked**
   ([softwaremill/ox#469](https://github.com/softwaremill/ox/issues/469)):
-  delete `CheckedPar` and call Ox directly; drop `unsafeAssumePure` in
-  `concurrency.actor`; rule 3 becomes checkable for forks.
+  drop `unsafeAssumePure` in `concurrency.actor`; rule 3 becomes checkable
+  for forks.
 - **Safe code may reference Ox** (Ox compiled in safe mode, or its API
   `@assumeSafe`): remove the forwarders in `orca.concurrency` and the
   prelude's `either`, `catching`, `ok` and `orThrow`; `ox.either` brings back
@@ -175,19 +175,18 @@ most easily broken:
   **Capture-checking status:** enforcement of the fork-boundary rule is per
   compilation unit and currently opt-in. The separation rejection fires only
   in files carrying the `captureChecking`/`separationChecking` language
-  imports *and* only where the fork thunks are widened to the impure
-  `() => T` element type — which `CheckedPar`'s `C^` signature forces at the
-  production call sites, the reviewer fan-outs of `ReviewLoop` and
-  `reviewOnce` (pinned by
-  `CcNegativeCompileTest`; see `CheckedPar`'s scaladoc for the verified
-  mechanics). Everywhere else — user flow scripts, examples, the rest of
-  orca — the rule is enforced at runtime only: a `WorkspaceWrite` is bound to
+  imports *and* only where a local holding the fork thunks is typed with the
+  impure `() => T` element type: that widening hides the token, so the
+  rejection fires there, not at the combinator. The production sites are the
+  reviewer fan-outs of `ReviewLoop` and `reviewOnce`, whose thunk lists are
+  typed this way (pinned by `CcNegativeCompileTest`). Everywhere else — user
+  flow scripts, examples, the rest of orca — the rule is enforced at runtime only: a `WorkspaceWrite` is bound to
   the thread that minted it, and every gated write calls
   `WorkspaceWrite.check`, which throws off that thread (the `FlowControl`/`stage`
   surface has its own R12 owner-thread assert). A new gated write must call
   `check` first. Ox itself is not yet capture-checked
   ([softwaremill/ox#469](https://github.com/softwaremill/ox/issues/469)); once
-  it is, rejection moves to `ox.fork` directly and `CheckedPar` is deleted.
+  it is, rejection moves to `ox.fork` directly.
 
 - **Progress log + recovery.** A run commits `.orca/runs/<key>.progress.json`
   (`RunKey`, the prompt hash — so the path is branch-independent) with one entry

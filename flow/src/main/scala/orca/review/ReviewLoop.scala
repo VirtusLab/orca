@@ -1,17 +1,15 @@
 package orca.review
 
-// Compiled under capture checking (imports below) so CheckedPar's fan-out
-// enforcement fires at its call site: the reviewer fan-out may capture the
-// shared `InStage`, and an exclusive `FlowControl`/`WorkspaceWrite` capture is
-// a compile error (ADR 0018 §6, pinned by `orca.CcNegativeCompileTest`). That
-// is why `fc`/`ws` are method parameters rather than fields throughout this
-// file.
+// Separation checked (imports below) so the reviewer fan-out may capture the
+// shared `InStage`, while an exclusive `FlowControl`/`WorkspaceWrite` capture
+// is a compile error where the thunks are typed `() => AgentOutcome` (ADR 0018
+// §6, pinned by `orca.CcNegativeCompileTest`). That is why `fc`/`ws` are
+// method parameters rather than fields throughout this file.
 import orca.effect.{Host, Processes, Random}
 import language.experimental.captureChecking
 import language.experimental.separationChecking
 
 import orca.{
-  CheckedPar,
   Configured,
   FlowContext,
   FlowControl,
@@ -19,6 +17,7 @@ import orca.{
   InStage,
   WorkspaceWrite
 }
+import orca.concurrency.mapParUnordered
 import orca.plan.Task
 import orca.review.diff.{DiffSample, ReviewDiffSource}
 
@@ -587,8 +586,8 @@ private[review] class ReviewFixLoop(
         // fixed, not `tasks.size`: the roster is user-extensible (ADR 0023) and
         // each task is an agent subprocess. `collectRound` restores configured
         // order from completion order, so narrowing costs latency only.
-        CheckedPar.mapParUnordered(tasks.size.min(MaxConcurrentReviewTasks))(
-          tasks
+        mapParUnordered(tasks.size.min(MaxConcurrentReviewTasks))(tasks)(
+          _.apply()
         ):
           // Display the bare slug — the `reviewer` role tag is a cost-report
           // grouping detail, not part of what the user sees.

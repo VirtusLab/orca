@@ -1,7 +1,7 @@
 package orca.review
 
 // Capture-checked to match `ReviewLoop.scala`, where `lint` is fanned out
-// alongside the reviewers through the CheckedPar funnel (ADR 0018).
+// alongside the reviewers (ADR 0018).
 import orca.effect.{Host, Processes, Random}
 import language.experimental.captureChecking
 import language.experimental.separationChecking
