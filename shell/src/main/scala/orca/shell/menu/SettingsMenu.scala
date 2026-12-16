@@ -1,5 +1,6 @@
 package orca.shell.menu
 
+import orca.effect.FileSystem
 import org.jline.terminal.Terminal
 import orca.shell.{ShellEnv, Tier}
 import orca.shell.actions.{
@@ -19,7 +20,7 @@ private[shell] object SettingsMenu:
     * startup and again after a completed Re-configure or settings edit, so the
     * user sees what they'd be reconfiguring.
     */
-  def printConfigSummary(using env: ShellEnv): Unit =
+  def printConfigSummary(using env: ShellEnv, fs: FileSystem): Unit =
     ShellOutput.info(
       ConfigSummary.agentsLine(env.configHome.settings, env.workDir)
     )
@@ -35,7 +36,7 @@ private[shell] object SettingsMenu:
       ui: ShellUi,
       terminal: Terminal,
       spawnEditor: SpawnEditor
-  )(using ShellEnv): Unit =
+  )(using ShellEnv, FileSystem): Unit =
     pickSettingsTier(ui).foreach: tier =>
       SettingsEditAction.ensureExists(tier)
       spawnEditor(terminal, tier.settingsPath).discard
@@ -62,7 +63,9 @@ private[shell] object SettingsMenu:
     * [[StackAction.clear]] — which strips the stack lines so the next flow run
     * (`FlowLifecycle.readSettings`) fires discovery again.
     */
-  private[menu] def rediscoverStack(ui: ShellUi)(using env: ShellEnv): Unit =
+  private[menu] def rediscoverStack(
+      ui: ShellUi
+  )(using env: ShellEnv, fs: FileSystem): Unit =
     StackAction.status(env.workDir) match
       case Left(message) => ShellOutput.error(message)
       case Right(StackStatus.NoSettings | StackStatus.NoStackConfigured) =>

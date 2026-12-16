@@ -1,5 +1,6 @@
 package orca.shell.actions
 
+import orca.effect.FileSystem
 import org.jline.terminal.Terminal
 import orca.shell.run.ChildTerminal
 import orca.shell.sessions.{ResumeCommand, SessionNaming, SessionSelection}
@@ -69,7 +70,7 @@ private[shell] object SessionAction:
   private[shell] def piSessionDir(
       wireId: String,
       workDir: os.Path
-  ): Either[String, os.Path] =
+  )(using FileSystem): Either[String, os.Path] =
     PiSessionStore
       .dirFor(workDir, wireId)
       .toRight(
@@ -108,9 +109,9 @@ private[shell] object SessionAction:
   def resume(
       terminal: Terminal,
       selection: SessionSelection
-  ): Either[String, Int] =
+  )(using FileSystem): Either[String, Int] =
     validatedWorkDir(selection.attempt.workDir) match
-      case Left(reason) => Left(s"can't resume — $reason")
+      case Left(reason)   => Left(s"can't resume — $reason")
       case Right(workDir) =>
         def geminiIndex(uuid: String): Option[Int] =
           try
@@ -123,7 +124,7 @@ private[shell] object SessionAction:
           piSessionDir = piSessionDir(_, workDir)
         ) match
           case Left(reason) => Left(s"can't resume — $reason")
-          case Right(argv) =>
+          case Right(argv)  =>
             try
               val exitCode = ChildTerminal.withChild(terminal):
                 os.proc(argv)

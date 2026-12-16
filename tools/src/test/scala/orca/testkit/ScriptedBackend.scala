@@ -35,7 +35,8 @@ abstract class ScriptedBackend[B <: BackendTag & Singleton](
   protected def reply(turn: TurnRequest[B]): AgentResult[B]
 
   override protected[orca] def open(turn: TurnRequest[B])(using
-      Ox
+      Ox,
+      orca.effect.Host
   ): LiveTurn[B] =
     new ScriptedTurn(Nil, Right(reply(turn)), turn.outputSchema)
 

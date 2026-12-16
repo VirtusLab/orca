@@ -1,5 +1,6 @@
 package orca.runner.terminal
 
+import orca.testkit.Effects.given
 import orca.agents.{BackendTag, WireSessionId}
 import orca.events.{OrcaListener, Usage}
 import orca.backend.{

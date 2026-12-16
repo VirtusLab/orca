@@ -2,6 +2,7 @@ package orca.tools
 
 import orca.OrcaDir
 import orca.testkit.{GitRepo, TempDirs, branchName}
+import orca.testkit.Effects.given
 import ox.discard
 
 class WorktreesTest extends munit.FunSuite:
@@ -98,7 +99,10 @@ class WorktreesTest extends munit.FunSuite:
     val repo = GitRepo.seeded()
     val path = repo / "wt"
     assertEquals(Worktrees.add(repo, path), Right(()))
-    assert(!Worktrees.onABranch(path), "a fresh worktree starts detached")
+    assert(
+      !Worktrees.onABranch(path),
+      "a fresh worktree starts detached"
+    )
     assertEquals(
       Worktrees.startBranch(path, branchName("wt-branch")),
       Right(())
@@ -119,7 +123,10 @@ class WorktreesTest extends munit.FunSuite:
     // prints a stack trace to stderr — the probe catches it, and the test log
     // shows it even while passing.
     os.remove.all(path)
-    assert(!Worktrees.onABranch(path), "unknown must not read as on a branch")
+    assert(
+      !Worktrees.onABranch(path),
+      "unknown must not read as on a branch"
+    )
 
   test("mainCheckout never answers the git dir, even from a linked worktree"):
     val checkout = GitRepo.seededSeparateGitDir()

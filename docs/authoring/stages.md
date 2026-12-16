@@ -83,6 +83,7 @@ last finished iteration.
 The **flow thread** is the main thread of your script. A **fork** is a
 function running in parallel under `Par.mapUnordered(n)(items)(f)`, which runs
 `f` over `items` with at most `n` in parallel. Inside `f` you may call
-`agent.run` and `chat.run`. You may not call `stage`, `agent.session` or
+`agent.run` and `chat.run`: the `InStage` and `Host` they need are
+[shared capabilities](capabilities.md). You may not call `stage`, `agent.session` or
 `session.run` there; these throw. Note that results come back in completion
 order, not in input order.

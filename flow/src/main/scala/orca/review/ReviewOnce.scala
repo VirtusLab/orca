@@ -2,10 +2,12 @@ package orca.review
 
 // Capture checked so the reviewer fan-out below is checked like the loop's
 // (see ReviewLoop.scala's header).
+import orca.effect.Host
 import language.experimental.captureChecking
 import language.experimental.separationChecking
 
-import orca.{CheckedPar, FlowContext, FlowControl, InStage, OrcaFlowException}
+import orca.{FlowContext, FlowControl, InStage, OrcaFlowException}
+import orca.concurrency.mapParUnordered
 import orca.events.OrcaEvent
 import orca.plan.Task
 
@@ -24,9 +26,14 @@ def reviewOnce(
     diff: ReviewDiff,
     userRequest: Option[String] = None,
     reviewerSelection: ReviewerSelector = ReviewerSelector.agentDriven
-)(using ctx: FlowContext, ev: InStage, fc: FlowControl): ReviewReport =
+)(using
+    ctx: FlowContext,
+    ev: InStage,
+    fc: FlowControl,
+    host: Host
+): ReviewReport =
   val source = ReviewDiff.resolve(diff) match
-    case Right(s) => s
+    case Right(s)      => s
     case Left(skipped) =>
       throw new OrcaFlowException(s"cannot review: ${skipped.describe}")
   val sample = source.sample()
@@ -48,16 +55,17 @@ def reviewOnce(
   val byReviewer =
     if turns.isEmpty then Nil
     else
-      CheckedPar
-        .mapParUnordered(turns.size.min(MaxConcurrentReviewTasks))(turns):
-          (i, r) =>
-            ctx.emit(
-              OrcaEvent.Step(
-                formatReviewerOutcome(
-                  r.reviewer,
-                  KeyedFinding.forAgent(i, r.findings)
-                )
+      val results =
+        mapParUnordered(turns.size.min(MaxConcurrentReviewTasks))(turns)(
+          _.apply()
+        ): (i, r) =>
+          ctx.emit(
+            OrcaEvent.Step(
+              formatReviewerOutcome(
+                r.reviewer,
+                KeyedFinding.forAgent(i, r.findings)
               )
             )
-        .map(_._2)
+          )
+      results.map(_._2)
   ReviewReport(task, sample.paths, byReviewer)

@@ -1,5 +1,6 @@
 package orca.backend.opencode
 
+import orca.testkit.Effects.given
 import orca.backend.SupervisedBackend
 import orca.agents.{
   BackendTag,
@@ -11,7 +12,7 @@ import orca.agents.{
 }
 import orca.events.OrcaListener
 import orca.subprocess.OsProcCliRunner
-import orca.testkit.TempDirs
+import orca.testkit.{Effects, TempDirs}
 
 /** End-to-end tests against a real `opencode serve`. Gated on the
   * `ORCA_INTEGRATION` environment variable, so `sbt test` without it behaves as
@@ -44,7 +45,11 @@ class OpencodeIntegrationTest extends munit.FunSuite:
       body: ox.Ox ?=> OpencodeBackend => Unit
   ): Unit =
     SupervisedBackend.using(
-      OpencodeBackend(OsProcCliRunner, workDir, OrcaListener.noop)
+      OpencodeBackend(
+        OsProcCliRunner,
+        workDir,
+        OrcaListener.noop
+      )
     )(body)
 
   private def fresh = SessionId.fresh[BackendTag.Opencode.type]

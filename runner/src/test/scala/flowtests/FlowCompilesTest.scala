@@ -7,9 +7,10 @@ package flowtests
 // non-negotiable: the forwarders in `JsonData.scala` are what let nested
 // `derives JsonData` find the child Schema during derivation.
 //
-// Each `def` targets one DSL concern so compile errors localise. Nothing here
-// runs; `sbt test` only requires the file to typecheck. If it stops compiling,
-// fix the API, not the test.
+// Each `def` targets one DSL concern so compile errors localise. The canaries
+// never run; `sbt test` only requires them to typecheck. If they stop
+// compiling, fix the API, not the test. `FlowCompilesTest` at the end pins what
+// must NOT compile.
 
 import orca.{*, given}
 // Deliberately NOT in the `orca.*` export wildcard: a recoverable `createPr`
@@ -163,7 +164,7 @@ object FlowCanary:
           all: List[RosterEntry],
           taskTitle: Title,
           changedFiles: List[String]
-      )(using FlowContext, InStage) =
+      )(using FlowContext, InStage, Host) =
         (_: List[ReviewBatch]) => all.reverse
 
   /** A custom [[ReviewCheck]] and a flow's own open finding must be buildable
@@ -172,7 +173,11 @@ object FlowCanary:
   def customReviewCheckSurface(): Unit =
     val benchmark = new ReviewCheck:
       def name = "benchmark"
-      def evaluate()(using ctx: FlowContext, ev: InStage): ReviewResult =
+      def evaluate()(using
+          ctx: FlowContext,
+          ev: InStage,
+          h: Host
+      ): ReviewResult =
         val ms = os
           .proc("./bench.sh")
           .call(cwd = ctx.workDir, stderr = os.Pipe)
@@ -424,7 +429,8 @@ object FlowCanary:
       FlowContext,
       FlowControl,
       InStage,
-      WorkspaceWrite
+      WorkspaceWrite,
+      Host
   ): OpenFindings =
     val _ = Plan.interactive
       .from("prompt", planningAgent)
@@ -642,3 +648,11 @@ object StackSettingsCanary:
           formatCommands = Configured.Use(List("cargo fmt")),
           lint = Configured.Off
         )
+
+class FlowCompilesTest extends munit.FunSuite:
+
+  test("a flow helper that runs an agent without a Host does not compile"):
+    val errors = compileErrors(
+      "def helper()(using FlowContext, InStage): String = claude.run(\"x\")"
+    )
+    assert(errors.contains("No Host in scope"), errors)

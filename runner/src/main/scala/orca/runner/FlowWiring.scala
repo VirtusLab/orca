@@ -10,6 +10,7 @@ import orca.agents.{
   Prompts
 }
 import orca.backend.AgentWiring
+import orca.effect.Host
 import orca.tools.{FsTool, GitHubTool, RuntimeGit}
 import ox.Ox
 
@@ -18,21 +19,20 @@ import ox.Ox
   * of ten positional parameters repeated at each layer; adding a backend is one
   * field here plus one arm in `WiredAgents.build`.
   *
-  * Agent overrides are `AgentWiring => Ox ?=> Agent` factories, not prebuilt
-  * agents: the runtime hands the factory the attempt's [[AgentWiring]] (event
-  * sink, interaction, workDir, prompts) so a user agent is wired into the same
-  * dispatcher as the defaults — costs/steps reach the tracker and terminal. All
-  * five fields share the `Ox ?=>` shape even though only opencode's default
-  * factory needs it (it pins a `serve` process + drain forks to the attempt's
-  * scope, so its factory is applied inside `WiredAgents.build`'s Ox scope); a
-  * plain `AgentWiring => Agent` lambda literal auto-adapts to the shape.
+  * Agent overrides are `AgentWiring => (Ox, Host) ?=> Agent` factories, not
+  * prebuilt agents: the runtime hands the factory the attempt's [[AgentWiring]]
+  * (event sink, interaction, workDir, prompts) so a user agent is wired into
+  * the same dispatcher as the defaults — costs/steps reach the tracker and
+  * terminal. All five fields share the `(Ox, Host) ?=>` shape even though not
+  * every default factory needs both; a plain `AgentWiring => Agent` lambda
+  * literal auto-adapts to the shape.
   */
 private[orca] case class FlowWiring(
-    claude: Option[AgentWiring => Ox ?=> ClaudeAgent] = None,
-    codex: Option[AgentWiring => Ox ?=> CodexAgent] = None,
-    opencode: Option[AgentWiring => Ox ?=> OpencodeAgent] = None,
-    pi: Option[AgentWiring => Ox ?=> PiAgent] = None,
-    gemini: Option[AgentWiring => Ox ?=> GeminiAgent] = None,
+    claude: Option[AgentWiring => (Ox, Host) ?=> ClaudeAgent] = None,
+    codex: Option[AgentWiring => (Ox, Host) ?=> CodexAgent] = None,
+    opencode: Option[AgentWiring => (Ox, Host) ?=> OpencodeAgent] = None,
+    pi: Option[AgentWiring => (Ox, Host) ?=> PiAgent] = None,
+    gemini: Option[AgentWiring => (Ox, Host) ?=> GeminiAgent] = None,
     // Set only by tests: `flow(...)` has no `git` argument.
     git: Option[RuntimeGit] = None,
     gh: Option[GitHubTool] = None,

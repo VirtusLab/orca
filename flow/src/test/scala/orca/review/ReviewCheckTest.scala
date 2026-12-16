@@ -1,6 +1,8 @@
 package orca.review
 
+import orca.testkit.Effects.given
 import orca.{Configured, FlowContext, InStage}
+import orca.effect.Host
 import orca.plan.Title
 import orca.events.EventDispatcher
 import orca.testkit.TempDirs
@@ -20,7 +22,7 @@ private class ScriptedCheck(
 ) extends ReviewCheck:
   private val remaining = results.iterator
 
-  def evaluate()(using FlowContext, InStage): ReviewResult =
+  def evaluate()(using FlowContext, InStage, Host): ReviewResult =
     onRun()
     if remaining.hasNext then remaining.next()
     else throw new AssertionError(s"$name: no result scripted")

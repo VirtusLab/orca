@@ -1,6 +1,7 @@
 package orca.backend
 
 import orca.agents.BackendTag
+import orca.effect.Host
 import orca.{OrcaInteractiveCancelled}
 
 /** One turn in progress on a backend: its events as they arrive, its outcome,
@@ -56,4 +57,4 @@ private[orca] trait LiveTurn[B <: BackendTag]:
     * `awaitResult()` then returns a `Left(OrcaInteractiveCancelled)`. Blocks
     * until the turn has stopped; safe to call more than once.
     */
-  def cancel(): Unit
+  def cancel()(using Host): Unit

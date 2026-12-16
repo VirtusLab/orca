@@ -1,11 +1,16 @@
 package orca.tools
 
+import orca.testkit.Effects.given
 import orca.testkit.StubGitHubTool
 
 class GitHubToolPrHandleTest extends munit.FunSuite:
   private def on(found: GitHubAvailability): GitHubTool =
     new StubGitHubTool:
-      override def availability(): GitHubAvailability = found
+      override def availability()(using
+          orca.effect.Clock,
+          orca.effect.Processes
+      ): GitHubAvailability =
+        found
 
   private val enterprise =
     on(GitHubAvailability.Available("ghe.acme.io", "o", "r"))

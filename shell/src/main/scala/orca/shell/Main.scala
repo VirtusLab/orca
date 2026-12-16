@@ -1,5 +1,6 @@
 package orca.shell
 
+import orca.effect.Host
 import orca.shell.cli.{Cli, CliHelp}
 import orca.shell.menu.{MenuContext, SettingsMenu, ShellMenu}
 import orca.shell.ui.{ShellOutput, ShellUi}
@@ -19,8 +20,9 @@ object Main:
 
   def main(args: Array[String]): Unit =
     given ShellEnv = ShellEnv.current()
+    given Host = Host.live
     args.headOption match
-      case None => runInteractiveShell()
+      case None                                       => runInteractiveShell()
       case Some("--help") | Some("-h") | Some("help") =>
         println(CliHelp.topLevel)
         sys.exit(0)
@@ -35,7 +37,7 @@ object Main:
         )
         sys.exit(2)
 
-  private def runInteractiveShell()(using env: ShellEnv): Unit =
+  private def runInteractiveShell()(using env: ShellEnv, host: Host): Unit =
     val terminal = ShellUi.buildTerminal()
     try
       val tty = ShellUi.isInteractive(terminal)
@@ -78,7 +80,7 @@ object Main:
       case Right(FirstRunStatus.FirstRun) =>
         wizard.run(reconfigure = false).discard
       case Right(FirstRunStatus.AlreadyConfigured) => ()
-      case Left(error) =>
+      case Left(error)                             =>
         ShellOutput.error(
           s"the global settings file is malformed — ${error.message}"
         )

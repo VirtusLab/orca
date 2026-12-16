@@ -1,5 +1,5 @@
 // Review a PR, a branch, or local changes — a list of findings, no fixes.
-//> using scala 3.9.0
+//> using scala 3.10.1
 //> using dep "org.virtuslab::orca:0.2.1"
 //> using jvm 21
 
@@ -74,7 +74,7 @@ flow(OrcaArgs(args)):
 /** Writes the prompt's diff to [[DiffPath]]. Written to disk, not returned, so
   * the diff costs no output tokens.
   */
-def resolveTarget()(using FlowContext, InStage): Resolved =
+def resolveTarget()(using FlowContext, InStage, Host): Resolved =
   reviewAgent.cheap
     .resultAs[Resolved]
     .autonomous

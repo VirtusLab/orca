@@ -1,5 +1,6 @@
 package orca.backend
 
+import orca.testkit.Effects.given
 import orca.events.{OrcaEvent, Usage}
 import orca.agents.{AutoApprove, BackendTag, WireSessionId}
 import orca.testkit.ScriptedTurn
@@ -41,7 +42,8 @@ class AutonomousDrainTest extends munit.FunSuite:
     val live = new ScriptedTurn(
       List(
         TurnEvent.Approval(
-          ChannelEvent.ApproveTool("Bash", """{"command":"rm -rf /"}""", record)
+          ChannelEvent
+            .ApproveTool("Bash", """{"command":"rm -rf /"}""", d => record(d))
         )
       ),
       Right(sampleResult)
@@ -67,7 +69,11 @@ class AutonomousDrainTest extends munit.FunSuite:
     val record = (d: ApprovalDecision) =>
       val _ = decisions.updateAndGet(d :: _)
     val live = new ScriptedTurn(
-      List(TurnEvent.Approval(ChannelEvent.ApproveTool("Bash", "{}", record))),
+      List(
+        TurnEvent.Approval(
+          ChannelEvent.ApproveTool("Bash", "{}", d => record(d))
+        )
+      ),
       Right(sampleResult)
     )
     val _ =
@@ -89,7 +95,11 @@ class AutonomousDrainTest extends munit.FunSuite:
     val record = (d: ApprovalDecision) =>
       val _ = decisions.updateAndGet(d :: _)
     val live = new ScriptedTurn(
-      List(TurnEvent.Approval(ChannelEvent.ApproveTool("Bash", "{}", record))),
+      List(
+        TurnEvent.Approval(
+          ChannelEvent.ApproveTool("Bash", "{}", d => record(d))
+        )
+      ),
       Right(sampleResult)
     )
     val _ = supervised(
@@ -115,7 +125,11 @@ class AutonomousDrainTest extends munit.FunSuite:
     val record = (s: String) =>
       val _ = answers.updateAndGet(s :: _)
     val live = new ScriptedTurn(
-      List(TurnEvent.Question(ChannelEvent.UserQuestion("What now?", record))),
+      List(
+        TurnEvent.Question(
+          ChannelEvent.UserQuestion("What now?", s => record(s))
+        )
+      ),
       Right(sampleResult)
     )
     val _ =

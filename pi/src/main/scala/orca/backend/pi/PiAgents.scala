@@ -2,6 +2,7 @@ package orca.backend.pi
 
 import orca.agents.{Agent, AgentConfig, PiAgent}
 import orca.backend.AgentWiring
+import orca.effect.{Clock, FileSystem}
 import orca.subprocess.OsProcCliRunner
 
 /** The default pi agent. Pi supports many providers and fuzzy model patterns
@@ -11,9 +12,13 @@ import orca.subprocess.OsProcCliRunner
 object PiAgents:
 
   /** The default pi agent for a run: standard config. */
-  def default(wiring: AgentWiring): PiAgent =
+  def default(wiring: AgentWiring)(using Clock, FileSystem): PiAgent =
     Agent(
-      backend = PiBackend.create(OsProcCliRunner, wiring.workDir),
+      backend = PiBackend.create(
+        OsProcCliRunner,
+        PiBackend.transcriptProbe,
+        wiring.workDir
+      ),
       config = AgentConfig(),
       prompts = wiring.prompts,
       events = wiring.events,

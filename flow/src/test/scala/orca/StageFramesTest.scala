@@ -1,5 +1,6 @@
 package orca
 
+import orca.testkit.Effects.given
 import orca.events.EventDispatcher
 
 import java.util.concurrent.atomic.AtomicReference
@@ -27,7 +28,7 @@ class StageFramesTest extends munit.FunSuite:
       fork:
         try
           val _ = stage("in-a-fork")("should never run")
-        catch case e: Throwable => caught.set(e)
+        catch case e => caught.set(e)
       .join()
     val thrown = caught.get()
     assert(
@@ -50,3 +51,13 @@ class StageFramesTest extends munit.FunSuite:
     import run.given
     val result = stage("same-thread")("ok")
     assertEquals(result, "ok")
+
+  test("a stage whose base commit throws still consumes its occurrence"):
+    val run = TestRun.create(new EventDispatcher(Nil))
+    val failing = intercept[RuntimeException]:
+      run.control.withStage("s", _ => throw new RuntimeException("no head"))(
+        _ => ()
+      )
+    assertEquals(failing.getMessage, "no head")
+    val next = run.control.withStage("s", _ => None)(identity)
+    assertEquals(next.occurrence, 1)

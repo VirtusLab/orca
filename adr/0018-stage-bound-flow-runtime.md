@@ -82,8 +82,8 @@ the design.)
   concurrency combinators hand forks only the thread-safe `FlowContext`, never
   `FlowControl`, so a fork (e.g. a parallel reviewer) cannot start a stage. Lexically
   capturing an outer `FlowControl` into a fork was a convention violation when this
-  ADR was accepted; separation checking now makes it a compile error at the checked
-  fork funnel (§6).
+  ADR was accepted; separation checking now makes it a compile error at the reviewer
+  fan-outs (§6).
 - **R13** — The commit message defaults to an `agent.cheap` summary of the diff; a
   stage may pass `commitMessage: Option[T => String]` to derive it from its result.
 - **R14** — `display(...)` gives progress-only output: no stage, id, commit, or log
@@ -225,7 +225,7 @@ Four capabilities, all constructible only inside `orca`:
   win implicit search for `FlowContext` wherever both are in scope and be rejected.
   This was convention pre-capture-checking (a fork could lexically capture an outer
   `FlowControl`); separation checking now makes that capture a compile error at the
-  checked fork funnel (`FlowControl` is an exclusive capability — §6).
+  reviewer fan-outs (`FlowControl` is an exclusive capability — §6).
 - **`InStage`** — the in-stage LLM-call token (R15), handed to a stage body by
   `stage`, in the spirit of Ox's `using Ox`. Shared (`caps.SharedCapability`):
   safe to capture into parallel forks — the reviewer fan-out depends on it.
@@ -260,7 +260,7 @@ mints fresh tokens through the `RuntimeInStage` door.
 Both tokens and `FlowControl` prove *lexical* enclosure. Since the Epic 0
 capture-checking work (§6), the fork half is a hard guarantee: separation
 checking rejects a fork thunk capturing an exclusive token (`WorkspaceWrite`,
-`FlowControl`) at the checked fork funnel, while shared `InStage` passes. Stage
+`FlowControl`) at the reviewer fan-outs, while shared `InStage` passes. Stage
 bodies are not typed pure, so a token smuggled *past* a stage (rather than into
 a fork) remains convention — the residual §5 leak. Enforcement scope, the
 verified Scala 3.8.4 facts, and the raw-`ox.fork` escape hatch are recorded in
@@ -1271,7 +1271,7 @@ alongside.
   inside a `parallel` fork). They are kept for the compile-time signal —
   guard-rails, not yet guarantees. *The fork half of this leak is since closed
   (§6): separation checking rejects a fork capturing `WorkspaceWrite` or
-  `FlowControl` at the checked fork funnel (raw `ox.fork` stays unchecked until Ox
+  `FlowControl` at the reviewer fan-outs (raw `ox.fork` stays unchecked until Ox
   adopts capture checking); temporal escape past a stage remains convention.*
   Gating is also the widest change in the project (four tool traits, ~8 helpers,
   every flow script); acceptable here because breaking changes are fine at this stage.
@@ -1345,15 +1345,12 @@ Deliberately deferred; recorded here so nothing is lost:
   `caps.ExclusiveCapability` — workspace/index-mutation and stage-starting
   authority — so separation checking rejects two concurrent forks capturing
   either. `stage(...)` bodies receive both tokens; both mint only through the
-  `RuntimeInStage` single door (`token()` / `workspaceToken()`). The checked
-  fork funnel is `CheckedPar` (`tools`, package `orca`, not on the exported API
-  surface) — CC-compiled wrappers around Ox's combinators, and the only
-  load-bearing enforcement point until Ox itself adopts capture checking
-  (upstream plan, owner 2026-07-07: once `fork`/`supervised` track the `Ox`
-  capability, the fork-boundary rejection moves to `ox.fork` directly and
-  `CheckedPar` stops being load-bearing); raw `ox.fork` / plain Ox flows remain
-  the unchecked escape hatch until then. Additive — no call-site changes beyond
-  the two-token split (§2.2, §5).
+  `RuntimeInStage` single door (`token()` / `workspaceToken()`). The check
+  fires where a file with the `separationChecking` import types its fork thunks
+  as impure `() => T` (the reviewer fan-outs), whatever combinator then runs
+  them; raw `ox.fork` / plain Ox flows stay unchecked until Ox itself adopts
+  capture checking, after which the rejection moves to `ox.fork` directly.
+  Additive — no call-site changes beyond the two-token split (§2.2, §5).
 
   > **Amendment (2026-07-06).** As written, this endgame is too blunt: the reviewer
   > fan-out (`ReviewLoop`, via `Flow.mapParUnordered`) *deliberately* captures the

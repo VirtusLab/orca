@@ -1,10 +1,11 @@
 package orca.backend
 
 import orca.OrcaFlowException
+import orca.effect.{Clock, Processes}
 import orca.events.OrcaListener
+import orca.concurrency.releaseAfterScope
 import orca.subprocess.PipedCliProcess
-
-import ox.{ResourceScope, releaseAfterScope}
+import ox.ResourceScope
 
 /** Spawns one turn's agent process and wraps it in a [[LiveTurn]], for the
   * subprocess backends (claude/codex/gemini/pi).
@@ -24,9 +25,9 @@ private[backend] object SubprocessSpawn:
 
   def open[C](sessionLabel: String, events: OrcaListener)(
       spawn: => PipedCliProcess
-  )(build: PipedCliProcess => C)(using ResourceScope): C =
+  )(build: PipedCliProcess => C)(using ResourceScope, Clock, Processes): C =
     val process = spawn
-    releaseAfterScope(EnvCookieSweep.afterScope(process.envCookie, events))
+    releaseAfterScope(EnvCookieSweep.afterScope(process, events))
     try build(process)
     catch
       case e: Exception =>

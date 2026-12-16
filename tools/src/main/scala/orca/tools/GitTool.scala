@@ -2,6 +2,7 @@ package orca.tools
 
 import orca.{OrcaFlowException, WorkspaceWrite}
 import orca.gitref.{BranchName, CommitHash, Head}
+import orca.effect.{FileSystem, Processes}
 
 /** How much of a commit [[GitTool.show]] renders. */
 enum ShowDetail:
@@ -178,37 +179,37 @@ trait GitTool:
     * caller might recover from — see [[PushFailure]] for the two shapes and
     * their differing recovery contracts. Other failures (auth, network) throw.
     */
-  def push()(using WorkspaceWrite): Either[PushFailure, Unit]
+  def push()(using WorkspaceWrite, Processes): Either[PushFailure, Unit]
 
   /** The branch HEAD is on, or the commit it is detached at. READ-ONLY. Throws
     * `OrcaFlowException` when HEAD names no commit, or is on a branch whose
     * name [[orca.gitref.BranchName.parse]] refuses.
     */
-  def head(): Head
+  def head()(using Processes): Head
 
   /** The commit HEAD resolves to, as a full hash. READ-ONLY. Best-effort:
     * `None` when HEAD names no commit (a repository with no history yet) or the
     * probe cannot answer.
     */
-  def headCommit(): Option[CommitHash]
+  def headCommit()(using Processes): Option[CommitHash]
 
   /** True when a local branch named `name` exists. READ-ONLY. Throws
     * `OrcaFlowException` when git fails to answer.
     */
-  def branchExists(name: BranchName): Boolean
+  def branchExists(name: BranchName)(using Processes): Boolean
 
   /** True when git ignores `relPath` relative to the working directory (`git
     * check-ignore`). READ-ONLY. Best-effort: `false` whenever the probe cannot
     * answer (not a git repo, git unavailable).
     */
-  def isIgnored(relPath: os.SubPath): Boolean
+  def isIgnored(relPath: os.SubPath)(using Processes): Boolean
 
   /** True when `rev` both resolves in this repository and is an ancestor of
     * HEAD — i.e. usable as a diff base for "everything since `rev`". READ-ONLY.
     * Best-effort: `false` whenever the probe cannot answer, so an unknown
     * answer reads as "not a usable base" rather than producing a wrong range.
     */
-  def isAncestorOfHead(commit: CommitHash): Boolean
+  def isAncestorOfHead(commit: CommitHash)(using Processes): Boolean
 
   /** All changes since the last commit (staged and unstaged) anywhere in the
     * repository, excluding `.orca/` bookkeeping. Tracked files only — an
@@ -225,7 +226,7 @@ trait GitTool:
     *
     * Capped at `OsGitTool.MaxReadBytes` and marked where it was cut.
     */
-  def uncommittedDiff(): String
+  def uncommittedDiff()(using Processes): String
 
   /** The file paths in the change set [[reviewChanges]] renders: every tracked
     * path git reports as changed since `since` (`since` as in
@@ -236,7 +237,9 @@ trait GitTool:
     * can't show still appear: a binary change, a 100%-similarity rename (at its
     * new path), a deletion, and paths git would otherwise quote.
     */
-  def changedFiles(since: Option[CommitHash] = None): List[String]
+  def changedFiles(since: Option[CommitHash] = None)(using
+      Processes
+  ): List[String]
 
   /** The change set a reviewer should see, as diff text, as the list of paths
     * in it, and as each file's own part of the diff — what a caller rendering a
@@ -273,7 +276,10 @@ trait GitTool:
     * call's output, so a rename, a quoted path or a `workDir` below the
     * repository root is keyed like any other file.
     */
-  def reviewChanges(since: Option[CommitHash] = None): ReviewSample
+  def reviewChanges(since: Option[CommitHash] = None)(using
+      FileSystem,
+      Processes
+  ): ReviewSample
 
   /** Everything the next `commit` would include, in the three shapes a caller
     * describing it needs: a `--stat` summary, the paths new to the repository,
@@ -289,7 +295,7 @@ trait GitTool:
     * three shapes, tracked changes read per shape, and the same budget past
     * which an untracked file is named rather than rendered.
     */
-  def pendingChanges(): PendingChanges
+  def pendingChanges()(using FileSystem, Processes): PendingChanges
 
   /** Diff of the current branch vs `base`: the cumulative change a PR against
     * `base` would carry (three-dot, merge-base semantics — GitHub's PR view).
@@ -300,7 +306,7 @@ trait GitTool:
     *
     * Capped at `OsGitTool.MaxReadBytes` and marked where it was cut.
     */
-  def diffVsBase(base: String): String
+  def diffVsBase(base: String)(using Processes): String
 
   /** Best-effort default base ref for "branch vs main" diffs. Tries
     * `origin/HEAD` first, then falls back to `origin/main` and `origin/master`.
@@ -309,7 +315,7 @@ trait GitTool:
     * repo has no remote configured, in which case the caller can substitute a
     * local branch name (e.g. `"main"`).
     */
-  def defaultBase(): Either[NoDefaultBase, String]
+  def defaultBase()(using Processes): Either[NoDefaultBase, String]
 
   /** `git show [--stat] <rev> [-- <paths>]` — a commit's message plus its diff,
     * or, under [[ShowDetail.StatOnly]], just its changed-file summary. `paths`
@@ -325,11 +331,13 @@ trait GitTool:
       rev: String,
       paths: List[String] = Nil,
       detail: ShowDetail = ShowDetail.Full
-  ): Either[GitReadFailed, String]
+  )(using Processes): Either[GitReadFailed, String]
 
   /** `git show <rev>:<path>` — one file's full contents as of `rev`. Same
     * argument validation as [[show]]. A file over `OsGitTool.MaxFileAtBytes` is
     * refused rather than cut: the size is known before the read, so naming the
     * limit beats a truncated file.
     */
-  def fileAt(rev: String, path: String): Either[GitReadFailed, String]
+  def fileAt(rev: String, path: String)(using
+      Processes
+  ): Either[GitReadFailed, String]

@@ -1,6 +1,7 @@
 package orca.backend.codex
 
-import orca.testkit.OpenTurn
+import orca.testkit.Effects.given
+import orca.testkit.{Effects, OpenTurn}
 import orca.AgentTurnFailed
 import orca.agents.{
   AutoApprove,
@@ -39,7 +40,13 @@ class CodexIntegrationTest extends munit.FunSuite:
       workDir: os.Path = TempDirs.dir()
   )(body: ox.Ox ?=> CodexBackend => Unit): Unit =
     SupervisedBackend.using(
-      new CodexBackend(OsProcCliRunner, workDir = workDir)
+      new CodexBackend(
+        OsProcCliRunner,
+        CodexBackend.rolloutProbe(
+          os.home / ".codex" / "sessions"
+        ),
+        workDir = workDir
+      )
     )(body)
 
   private val unsandboxed: AgentConfig =

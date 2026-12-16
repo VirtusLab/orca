@@ -6,38 +6,22 @@ orca live in [CONTRIBUTING.md](CONTRIBUTING.md); end-user documentation at
 [orca.virtuslab.com](https://orca.virtuslab.com) (source in `docs/`).
 
 Orca is implemented in Scala 3 on top of [Ox](https://ox.softwaremill.com/)
-for structured concurrency, [tapir](https://tapir.softwaremill.com/) for
-JSON Schema derivation, and
+for structured concurrency, [tapir](https://tapir.softwaremill.com/)'s
+schema model to describe and render JSON Schema (derived by
+`orca.json.SchemaDerivation`, in `trusted`), and
 [jsoniter-scala](https://github.com/plokhotnyuk/jsoniter-scala) for codec
 generation.
 
 ## Project layout
 
-```
-orca/
-├── build.sbt / project/
-├── tools/      # tool traits + os-backed impls (git/gh/fs), internal LLM SPI + session durability, InStage, events, subprocess
-├── flow/       # stage/display/fail + FlowContext/FlowControl; orca.{plan,review,pr,progress}
-├── claude/ codex/ gemini/ opencode/ pi/   # one module per coding-agent backend
-├── runner/     # flow() entry, DefaultFlowContext/DefaultFlowControl, FlowLifecycle, terminal UI
-└── shell/      # `orca-shell`, the `orca` CLI's interactive front-end (ADR 0021)
-```
-
-Dependency graph:
-
-```
-tools   (standalone)
-  ├── flow                          → tools
-  ├── claude / codex / gemini /
-  │     opencode / pi               → tools
-  ├── runner                        → tools + flow + all five backends
-  └── shell                         → runner (published `orca`)
-```
+The module tree and dependency graph are in
+[docs/development.md](docs/development.md#layout).
 
 The runner module owns the `flow` entry point (`package orca`) and wires
 defaults via `DefaultFlowContext` and `DefaultFlowControl` (`package orca.runner`); the stage
-setup/teardown/recovery state machine is `orca.runner.FlowLifecycle`. The
-terminal UI lives in `orca.runner.terminal`, behind an `Interaction`, so
+setup/teardown/recovery state machine is `orca.lifecycle.FlowLifecycle`, in the
+`lifecycle` module; what runner and shell use from it is `private[orca]`.
+The terminal UI lives in `orca.runner.terminal`, behind an `Interaction`, so
 swapping it for a Slack or HTTP equivalent is one substitution at the call
 site rather than rewiring modules.
 
@@ -48,13 +32,110 @@ backend-agnostic role accessors (ADR 0020) — `stage`/`display`/`fail`,
 Implementations live in
 focused subpackages: `orca.tools` (os-backed git/gh/fs impls + their traits),
 `orca.gitref` (validated branch names and commit hashes, and `Head`),
-`orca.json` (`JsonData`, `RawJson`, whole-file `JsonFile` documents),
+`orca.json` (`JsonData` and `JsonCodec` in `trusted`; `RawJson`, whole-file
+`JsonFile` documents),
 `orca.agents` + `orca.backend` (LLM SPI, `SessionSupport`, per-backend
 decoders; the SPI is `private[orca]` or `private[backend]`, so a new harness
 is added in orca itself), `orca.subprocess` (subprocess shim), `orca.events`
-(event bus), one `orca.backend.<backend>` per coding agent, and `orca.runner` /
-`orca.runner.terminal` (wiring + terminal UI). The flow module adds
+(event bus), one `orca.backend.<backend>` per coding agent, `orca.lifecycle`
+(run setup, recovery and teardown), and `orca.runner` / `orca.runner.terminal`
+(wiring + terminal UI). The flow module adds
 `orca.{plan,review,pr,progress}`.
+
+### Safe mode
+
+Modules are moving, bottom-up, onto Scala's safe mode, where code may only
+reference safe-mode or `@assumeSafe` definitions. The main sources of `tools`,
+`flow`, `lifecycle` and the five backends compile with
+`-language:experimental.safe` (their tests do not); `runner` and `shell` are
+plain (wiring, terminal, logging, file locks). `trusted` is the only module
+where `@assumeSafe` appears (`AssumeSafeScopeTest`):
+
+- Capabilities (`orca.effect`): `FileSystem`, `Processes`, `Network`,
+  `Clock`, `Random`, `Terminal`. Each is a `caps.SharedCapability` whose
+  members perform the effect; its `live` mint is `private[orca]` and not
+  `@assumeSafe`, so only tests and the entry points (`flow(...)` and the
+  shell's `Main`) create one; everything below them takes it as `using`.
+  `Host` bundles all six; each capability's companion derives it from a `Host`
+  in scope. A flow body gets a `Host` from `flow(...)`.
+- Facades over libraries safe code can't reference: `orca.prelude`,
+  `orca.logging.Logger`, `orca.concurrency` (with `Ref`), `orca.mcp`,
+  `orca.json.{JsonData, JsonCodec, JsonSchemas}`.
+  Safe code uses `derives JsonCodec` where plain code uses `derives
+  ConfiguredJsonValueCodec`.
+- Effect implementations (`QuietProc`, `OsPipedSubProcess`, `JdkHttpClient`,
+  `CookieScan`) are not `@assumeSafe`; safe code reaches them
+  through a capability only (`SafeModeExposureTest`).
+
+The capability rules, in safe modules ([ADR
+0026](adr/0026-safe-mode-and-effect-capabilities.md) has the reasons, what is
+untracked by design, and what safe mode does and does not guarantee):
+
+1. A method that performs an effect on the caller's thread takes the
+   capability as `(using ...)`.
+2. A capability arrives only as a `using` parameter; no field or other
+   parameter holds one (`NoStoredCapabilityTest`).
+3. Work that runs later on forks, actors or finalizers is charged at the call
+   that starts it.
+4. Leaf code names its exact capabilities; code that runs an agent or starts a
+   stage, and flow-script surface, takes `Host`.
+5. A trait names exact capabilities when the effect is its contract, and takes
+   `Host` when implementations differ in mechanism.
+
+Safe mode does not turn on separation checking; files that need it import
+`separationChecking`.
+
+`lifecycle` takes the PATH probe and the worktree file lock (`WorktreeLock`) as
+values from `flowEntry`. A backend's `*Agents` object, and its `*AgentsTest`,
+lives in the backend's module; `ClaudeAgents` and `CodexAgents` live in
+`runner` (same package), because their session probes look under `os.home`,
+which safe code can't read. A `*Agents.default` takes the capabilities it needs
+as `using`; the `flow(...)` factory slot's `Host` supplies them. `*Agents` builds the disk-reading session
+probe (`CodexBackend.rolloutProbe`) and the factory for the `GitTool` the
+backend reads through, and passes them to the backend: a backend starts
+processes only through its `CliRunner`. A probe or factory that needs a
+directory takes it as an argument, and the backend passes its own `workDir`.
+
+`JsonData` derives schemas with `SchemaDerivation`, because tapir's Magnolia
+`Schema.derived` fails capture checking. It ignores tapir's schema annotations, and the
+`*SchemaParityTest` suites pin its output to tapir's; `SchemaParityCoverageTest`
+fails when a derivation site has no parity entry.
+
+Migrating a module: sbt reports only 100 errors; `set ThisBuild / maxErrors
+:= 2000` shows them all.
+
+#### Compiler workarounds
+
+Revisit on each Scala or library upgrade: undo a workaround, and keep the undo
+if the forced rebuild stays clean.
+
+| Issue (Scala 3.10.1) | Upstream | Workaround | Where |
+|---|---|---|---|
+| Concurrent safe-mode compiles in one JVM report false "Cannot refer to ... from safe code" (shared state in `SafeRefs.checker`); it can stick in a long-lived sbt server (`sbt shutdown`) | [#27737](https://github.com/scala/scala3/issues/27737) | one compile at a time | `build.sbt` `Tags.limit` |
+| `CaptureOps.boxDeeply` crashes on an inline by-name wrapper | [#26783](https://github.com/scala/scala3/issues/26783), fixed on main | non-inline facades | `orca.concurrency` (`useInScope`, `releaseAfterScope`) |
+| An inline argument's proxy loses its captures ("Found `X^{fs}`, Required `X`") | [#27736](https://github.com/scala/scala3/issues/27736) | `discard` is non-inline; on a capturing value use a named `val` instead of `pipe`/`tap` | `prelude` |
+| A zero-field case class pattern (`case A() =>`) fails capture checking | [#27735](https://github.com/scala/scala3/issues/27735) | type pattern `case _: (A[?] \| B[?])` | `DecodedTurn` |
+| `IArray` factories return `IArray^{any}` under strict mutability (on in safe mode and with separation checking) | [#27734](https://github.com/scala/scala3/issues/27734) | build `IArray`s in `trusted` | `prelude.utf8Bytes`, `FileSystem.read*`, `JsonCodec` |
+| Plain code naming an `@experimental` capability marker (`assumeSafe`, `ExclusiveCapability`) fails | by design | `captureChecking` import; `@experimental` test class | `exports.scala`, `FlowControl`, `InStage`, `WorkspaceWrite`, `NoTaintCanaryTest` |
+| `given f(using h: Host): X^{h}` doesn't parse | [#27733](https://github.com/scala/scala3/issues/27733) | parenthesize: `(X^{h})` | capability companions' `fromHost` |
+| `summon` (an inline `x.type` identity) of a given whose result type is a bare capability returns a pure value | [#27832](https://github.com/scala/scala3/issues/27832) | declare a capability given's capture set (`X^{h}`) | capability companions' `fromHost` |
+| An enum-case extractor binding a `Host`-taking function fails capture checking, depending on file order | [#27738](https://github.com/scala/scala3/issues/27738) | typed patterns | `AutonomousDrain` |
+| tapir's `Schema.derived` and `constValueTuple(...).toList` fail capture checking | — | own `SchemaDerivation` | `orca.json` |
+| tapir's `Schema.derived` inlines deprecated `Predef.ArrowAssoc` | — | `-Wconf` for tests | `build.sbt` |
+| `maxBy`/`maxByOption`/`minBy`/`minByOption` take a pure function (standard library) | by design | `map` to `(value, key)` pairs, then `maxByOption(_._2)` | `SetupPreflight` |
+
+#### Waiting on Ox
+
+Revisit when Ox changes:
+
+- **Ox is capture-checked**
+  ([softwaremill/ox#469](https://github.com/softwaremill/ox/issues/469)):
+  drop `unsafeAssumePure` in `concurrency.actor`; rule 3 becomes checkable
+  for forks.
+- **Safe code may reference Ox** (Ox compiled in safe mode, or its API
+  `@assumeSafe`): remove the forwarders in `orca.concurrency` and the
+  prelude's `either`, `catching`, `ok` and `orThrow`; `ox.either` brings back
+  the nesting check.
 
 ## The stage-bound runtime
 
@@ -64,7 +145,8 @@ most easily broken:
 
 - **Capability gating.** `FlowContext` (reads + emit; thread-safe) is not a
   capability, so forks receive it freely. Three compile-time capabilities gate
-  side effects: `FlowControl` (authority to start a stage; thread-affine;
+  flow-level side effects (starting stages, LLM runs, workspace writes),
+  separate from `trusted`'s capabilities and `Host`: `FlowControl` (authority to start a stage; thread-affine;
   unrelated to `FlowContext` — `flow` provides both, and a stage-starting
   helper takes `(using FlowContext, FlowControl)`), and a SPLIT pair of
   stage-bound capability tokens (both in `tools`, `package orca`) — `InStage`,
@@ -94,18 +176,18 @@ most easily broken:
   **Capture-checking status:** enforcement of the fork-boundary rule is per
   compilation unit and currently opt-in. The separation rejection fires only
   in files carrying the `captureChecking`/`separationChecking` language
-  imports *and* only where the fork thunks are widened to the impure
-  `() => T` element type — which `CheckedPar`'s `C^` signature forces at the
-  production call sites, the reviewer fan-outs of `ReviewLoop` and
-  `reviewOnce` (pinned by
-  `CcNegativeCompileTest`; see `CheckedPar`'s scaladoc for the verified
-  mechanics). Everywhere else — user flow scripts, examples, the rest of
-  orca — the rule is enforced at runtime only: a `WorkspaceWrite` is bound to
+  imports *and* only where a local holding the fork thunks is typed with the
+  impure `() => T` element type: that widening hides the token, so the
+  rejection fires there, not at the combinator. The production sites are the
+  reviewer fan-outs of `ReviewLoop` and `reviewOnce`, whose thunk lists are
+  typed this way (pinned by `CcNegativeCompileTest`). Everywhere else — user
+  flow scripts, examples, the rest of orca — the rule is enforced at runtime only: a `WorkspaceWrite` is bound to
   the thread that minted it, and every gated write calls
   `WorkspaceWrite.check`, which throws off that thread (the `FlowControl`/`stage`
   surface has its own R12 owner-thread assert). A new gated write must call
-  `check` first. Ox itself is not yet capture-checked; once
-  it is, rejection moves to `ox.fork` directly and `CheckedPar` is deleted.
+  `check` first. Ox itself is not yet capture-checked
+  ([softwaremill/ox#469](https://github.com/softwaremill/ox/issues/469)); once
+  it is, rejection moves to `ox.fork` directly.
 
 - **Progress log + recovery.** A run commits `.orca/runs/<key>.progress.json`
   (`RunKey`, the prompt hash — so the path is branch-independent) with one entry
@@ -349,7 +431,7 @@ surfacing `--json-schema` output as a visible `StructuredOutput` tool call).
 When a flow breaks with no orca change, suspect the CLI first: reproduce
 with a direct probe (e.g.
 `claude -p "…" --model haiku --json-schema '…'`) before touching orca code,
-then fix at the seam (`JsonSchemaGen`, the backend's decoder)
+then fix at the seam (`JsonSchemas.strict`, the backend's decoder)
 with a test pinning the observed wire shape.
 
 ### Iterating quickly
@@ -384,12 +466,26 @@ with a test pinning the observed wire shape.
 
 ### Scala style
 
+- Load the `direct-style-scala` skill before writing, modifying or reviewing
+  Scala, subagents included.
 - Braceless syntax; explicit return types on every public member.
-- No class-level `var`s outside an Ox actor's state. Mutable state whose
-  updates also write to the terminal or files lives in an actor; other
-  mutable state stays in method bodies, or in an `AtomicReference` over an
-  immutable value updated by a pure function (`CostTracker`,
-  `DeniedToolTracker`).
+- Remove mutable state first: use a fork's return value, a fold, or state a
+  channel or scope already holds. No class-level `var`s outside an Ox actor's
+  state. Mutable state whose updates also write to the terminal or files lives
+  in an actor; other mutable state stays in method bodies, or, when shared
+  across threads, in an `AtomicReference` over an immutable value updated by a
+  pure function (`CostTracker`, `DeniedToolTracker`) — `orca.concurrency.Ref` in safe
+  modules. Safe mode rejects `var` fields outside `caps.Stateful`/`caps.Mutable`
+  classes, so there an actor's state, and state confined to one thread
+  (`StageFrames`), is a `Ref` too: a `Mutable` field would count as a stored
+  capability, and `Mutable` has no atomic update. Keeping safe code off
+  `java.util.concurrent` and mutable collections is review policy: safe mode
+  still accepts `@volatile`, `synchronized`, `AtomicReference(0)` (without
+  `new`) and `java.util.ArrayList()`.
+- Before adding mutable state (a `var`, a mutable collection, an
+  `AtomicReference` or an `orca.concurrency.Ref` field), have one agent
+  research the alternatives and a second critique the recommendation;
+  `.orca/reviewers/orca.md` says what the result must record.
 - Opaque-type aliases for domain string labels (e.g. `Title`, `SessionId`).
 - Recoverable failures return `Either[E, T]` where `E <: OrcaFlowException`;
   system failures throw. Use Ox's `.orThrow` at the call site when the
@@ -558,8 +654,8 @@ number, change it only additively (ADR 0025).
   [ADR 0010](adr/0010-prompts-and-helpers-convention.md): sibling
   `XxxPrompts` object + `instructions: String = …` parameter.
 - Subprocesses launched from a tool **must** capture stderr — go through
-  [`subprocess.QuietProc.call`](tools/src/main/scala/orca/subprocess/QuietProc.scala)
-  or a `CliRunner`. os-lib defaults `os.proc(...).call(...)`'s `stderr` to
+  [`effect.Processes`](trusted/src/main/scala/orca/effect/Processes.scala),
+  a `CliRunner`, or `QuietProc` in plain modules (runner/shell). os-lib defaults `os.proc(...).call(...)`'s `stderr` to
   `Inherit`, which lets subprocess output bypass the renderer's StatusBar
   and tear the spinner row. `CliRunner.spawnPiped` always pipes stderr, so
   its caller must drain `stderrLines` as well as `stdoutLines`. Raw `os.proc`
@@ -567,8 +663,9 @@ number, change it only additively (ADR 0025).
   run, agent session) and `TtyProbe`, which inherits the fd it probes.
 - Every `spawnPiped` child carries a unique `ORCA_TURN_COOKIE`
   (`orca.subprocess.EnvCookie`). `SubprocessSpawn.open` registers `EnvCookieSweep`
-  with the turn scope, so at turn end it scans `/proc/*/environ` for the
-  agent's cookie and REPORTS what is still running — the backstop for work an
+  with the turn scope, so at turn end it asks the process's `survivors()` (a
+  `/proc/*/environ` scan) for what carries the agent's cookie and REPORTS what is still
+  running — the backstop for work an
   agent detached from orca's process tree, which no parent-link teardown can
   reach. opencode's turns spawn nothing (they run on the per-run server), so
   they are not swept; the server's cookie is swept when the server stops.
@@ -582,8 +679,9 @@ number, change it only additively (ADR 0025).
   `OrcaDir.OrcaFile` (only `OrcaDir` creates one) and its `replace`, whose
   rename replaces a leaf symlink instead of following it. Other writes (appends,
   lock files) go inside a directory an `OrcaDir.ensure*` accessor returned, with
-  `os.write` (`CREATE_NEW`, refuses a leaf symlink) over `os.write.over`; a lock
-  file opens with `NOFOLLOW_LINKS`. The
+  `fs.writeNew` (`CREATE_NEW`, refuses a leaf symlink) over `fs.writeOver`
+  (plain modules: `os.write` over `os.write.over`); a lock file opens with
+  `NOFOLLOW_LINKS`. The
   check runs at the earliest `.orca` touch (`FlowLock` → `ensureCache`), ahead
   of any mutation.
 

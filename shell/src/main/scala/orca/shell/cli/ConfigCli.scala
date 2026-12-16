@@ -1,5 +1,6 @@
 package orca.shell.cli
 
+import orca.effect.FileSystem
 import orca.settings.{AgentSettings, AgentSpec}
 import orca.shell.{ShellEnv, Tier}
 import orca.shell.actions.{ConfigAction, EditAction, SettingsEditAction}
@@ -26,7 +27,7 @@ private[cli] object ConfigCli:
       force: Boolean,
       edit: Option[Tier],
       tty: Boolean
-  )(using env: ShellEnv): Int =
+  )(using env: ShellEnv, fs: FileSystem): Int =
     val editConflictsWithFlags =
       planning.isDefined || coding.isDefined || review.isDefined || force
     edit match
@@ -40,7 +41,7 @@ private[cli] object ConfigCli:
           )
         )
       case Some(tier) => runEdit(tier, tty)
-      case None =>
+      case None       =>
         runConfig(env.configHome.settings, planning, coding, review, force)
 
   /** `config`'s behavior over the settings file at `path`. */
@@ -99,7 +100,10 @@ private[cli] object ConfigCli:
     * not a failure: the file is the user's to break, and the editor itself
     * already exited cleanly.
     */
-  private[cli] def runEdit(tier: Tier, tty: Boolean)(using ShellEnv): Int =
+  private[cli] def runEdit(tier: Tier, tty: Boolean)(using
+      ShellEnv,
+      FileSystem
+  ): Int =
     complete:
       for _ <- requireTty("config", tty).left.map(usageFailure)
       yield

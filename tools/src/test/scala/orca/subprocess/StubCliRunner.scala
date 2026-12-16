@@ -1,5 +1,6 @@
 package orca.subprocess
 
+import orca.effect.Processes
 import java.util.concurrent.atomic.AtomicReference
 
 case class CliCall(
@@ -33,7 +34,7 @@ class StubCliRunner(
       stdin: String,
       env: Map[String, String],
       cwd: os.Path
-  ): CliResult =
+  )(using Processes): CliResult =
     val _ =
       recordedCalls.updateAndGet(cs =>
         CliCall(args.toList, stdin, env, cwd) :: cs
@@ -44,7 +45,7 @@ class StubCliRunner(
       args: Seq[String],
       env: Map[String, String],
       cwd: os.Path
-  ): PipedCliProcess =
+  )(using Processes): PipedCliProcess =
     throw new UnsupportedOperationException(
       "StubCliRunner does not support spawnPiped; use FakePipedCliProcess directly"
     )

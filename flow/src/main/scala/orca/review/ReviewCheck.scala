@@ -1,6 +1,7 @@
 package orca.review
 
 import orca.{FlowContext, InStage}
+import orca.effect.Host
 
 /** A check written in Scala — a benchmark, an HTTP probe, a scripted assertion
   * — whose findings [[reviewAndFixLoop]] and [[reviewThenFix]] hand to the
@@ -20,4 +21,4 @@ trait ReviewCheck:
   /** Shown with the check's findings in the run output. */
   def name: String
 
-  def evaluate()(using FlowContext, InStage): ReviewResult
+  def evaluate()(using FlowContext, InStage, Host): ReviewResult

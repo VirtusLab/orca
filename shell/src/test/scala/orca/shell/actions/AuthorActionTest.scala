@@ -1,5 +1,7 @@
 package orca.shell.actions
 
+import orca.testkit.Effects.given
+
 import org.jline.terminal.{Terminal, TerminalBuilder}
 import orca.{OrcaArgs, RunTarget, Uncommitted}
 import orca.shell.{OrcaBuild, ShellEnv, TestShellEnv}
@@ -177,8 +179,7 @@ class AuthorActionTest extends munit.FunSuite:
         val copied =
           sandbox / ".orca" / "cache" / s"orca-api-${OrcaBuild.current.version}" /
             "fork-source" / "implement.sc"
-        promptSourcePathExisted = os.isFile(copied)
-      )
+        promptSourcePathExisted = os.isFile(copied))
 
       val result = AuthorAction.fork(
         source,

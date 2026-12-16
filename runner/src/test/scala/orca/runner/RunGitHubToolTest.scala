@@ -1,5 +1,7 @@
 package orca.runner
 
+import orca.effect.Processes
+import orca.testkit.Effects.given
 import orca.WorkspaceWrite
 import orca.testkit.StubGitHubTool
 import orca.tools.{PrHandle, PrReadiness}
@@ -20,7 +22,7 @@ class RunGitHubToolTest extends munit.FunSuite:
           title: String,
           body: String,
           readiness: Option[PrReadiness]
-      )(using WorkspaceWrite) =
+      )(using WorkspaceWrite, orca.effect.Clock, Processes) =
         seen.add(readiness): Unit
         Right(pr)
     val _ = RunGitHubTool(underlying, PrReadiness.Draft)
@@ -29,7 +31,10 @@ class RunGitHubToolTest extends munit.FunSuite:
 
   test("prHandle is the wrapped tool's"):
     val underlying = new StubGitHubTool:
-      override def prHandle(ref: String): Either[String, PrHandle] = Right(pr)
+      override def prHandle(ref: String)(using
+          orca.effect.Clock,
+          Processes
+      ): Either[String, PrHandle] = Right(pr)
     assertEquals(
       RunGitHubTool(underlying, PrReadiness.Draft).prHandle("x"),
       Right(pr)

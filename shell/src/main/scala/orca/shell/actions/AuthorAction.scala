@@ -1,5 +1,6 @@
 package orca.shell.actions
 
+import orca.effect.FileSystem
 import org.jline.terminal.Terminal
 import orca.{OrcaArgs, OrcaDir, RunTarget, Uncommitted}
 import orca.shell.{OrcaBuild, ShellEnv}
@@ -53,7 +54,7 @@ private[shell] object AuthorAction:
       ui: ShellUi,
       terminal: Terminal,
       launch: FlowLauncher.FlowLaunch
-  )(using ShellEnv): LaunchResult =
+  )(using ShellEnv, FileSystem): LaunchResult =
     val sandbox = AuthoringSandbox.create(destination.flowPath.last)
     val apiDir = extractApiMaterial(sandbox)
     val prompt = FlowAuthoring.initialPrompt(
@@ -83,7 +84,7 @@ private[shell] object AuthorAction:
       ui: ShellUi,
       terminal: Terminal,
       launch: FlowLauncher.FlowLaunch
-  )(using ShellEnv): LaunchResult =
+  )(using ShellEnv, FileSystem): LaunchResult =
     authorFrom(
       source,
       changes,
@@ -105,7 +106,7 @@ private[shell] object AuthorAction:
       ui: ShellUi,
       terminal: Terminal,
       launch: FlowLauncher.FlowLaunch
-  )(using ShellEnv): LaunchResult =
+  )(using ShellEnv, FileSystem): LaunchResult =
     val source = flow.copy(path = destination.flowPath)
     authorFrom(
       source,
@@ -125,7 +126,7 @@ private[shell] object AuthorAction:
       ui: ShellUi,
       terminal: Terminal,
       launch: FlowLauncher.FlowLaunch
-  )(using ShellEnv): LaunchResult =
+  )(using ShellEnv, FileSystem): LaunchResult =
     val sandbox = AuthoringSandbox.create(destination.flowPath.last)
     val apiDir = extractApiMaterial(sandbox)
     val sourcePath = FlowAuthoring.copyForkSource(
@@ -153,7 +154,7 @@ private[shell] object AuthorAction:
       launch
     )
 
-  private def extractApiMaterial(sandbox: os.Path): os.Path =
+  private def extractApiMaterial(sandbox: os.Path)(using FileSystem): os.Path =
     FlowAuthoring.extractApiMaterial(
       OrcaDir.ensureCache(sandbox),
       OrcaBuild.current.version

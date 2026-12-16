@@ -1,5 +1,6 @@
 package orca.shell.cli
 
+import orca.effect.FileSystem
 import orca.RawArgs
 import orca.shell.ShellEnv
 import orca.shell.actions.FlowResolution
@@ -25,7 +26,7 @@ private[cli] object RunCli:
       args: RawArgs,
       honorPin: Boolean,
       tty: Boolean
-  )(using env: ShellEnv): Int =
+  )(using env: ShellEnv, fs: FileSystem): Int =
     complete:
       for
         checked <- args.checked.left.map(usageFailure)
@@ -73,7 +74,7 @@ private[cli] object RunCli:
     prompt match
       case Some(text) if text.trim.nonEmpty => Right(text.trim)
       case Some(_)                          => Left("prompt can't be empty")
-      case None =>
+      case None                             =>
         if tty then
           Left(
             "no prompt given, and stdin is a terminal — " +

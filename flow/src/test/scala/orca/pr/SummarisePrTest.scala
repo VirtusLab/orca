@@ -1,5 +1,6 @@
 package orca.pr
 
+import orca.testkit.Effects.given
 import orca.{FlowContext, TestFlowContext}
 import orca.events.EventDispatcher
 

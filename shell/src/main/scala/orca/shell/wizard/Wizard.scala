@@ -69,7 +69,7 @@ private[shell] class Wizard(
       yield AgentSettings(Some(planning), Some(coding), Some(review))
 
     chosen match
-      case UiOutcome.Cancelled => false
+      case UiOutcome.Cancelled        => false
       case UiOutcome.Selected(agents) =>
         ConfigAction.set(globalSettingsPath, agents)
         true
@@ -137,7 +137,7 @@ private[shell] class Wizard(
       // parse splits a typed `@<level>` off the model
       AgentSpec.parse(AgentSpec(tag, model).render) match
         case Right(typed) if typed.effort.isDefined => UiOutcome.Selected(typed)
-        case Right(typed) =>
+        case Right(typed)                           =>
           UiOutcome.Selected(
             current.fold(typed)(_.repinned(tag, typed.model))
           )

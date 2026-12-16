@@ -1,5 +1,7 @@
 package orca.shell.sessions
 
+import orca.testkit.Effects.given
+
 import orca.{AttemptId, OrcaDir, OrcaFlowException, RunKey, StagePath}
 import orca.agents.{BackendTag, SessionKey}
 import orca.runlog.RunEvent

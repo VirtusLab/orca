@@ -1,5 +1,6 @@
 package orca.shell.actions
 
+import orca.effect.FileSystem
 import orca.OrcaDir
 import orca.StackSettings
 import orca.settings.{SettingsFile, SettingsScope, StackKey}
@@ -26,7 +27,7 @@ private[shell] object StackAction:
     * absent file or one configuring no stack key reported as a no-op, and a
     * malformed file reported as an error instead of surgically edited blind.
     */
-  def status(workDir: os.Path): Either[String, StackStatus] =
+  def status(workDir: os.Path)(using FileSystem): Either[String, StackStatus] =
     val path = OrcaDir.settingsPath(workDir)
     try
       OrcaDir.assertNoOrcaSymlinks(workDir, path)
@@ -50,7 +51,7 @@ private[shell] object StackAction:
     * and writes the result back to the project settings file — so the next flow
     * run re-triggers discovery.
     */
-  def clear(workDir: os.Path, content: String): Unit =
+  def clear(workDir: os.Path, content: String)(using FileSystem): Unit =
     OrcaDir
       .settingsFile(workDir)
       .replace(SettingsFile.stripStackLines(content))
@@ -81,7 +82,7 @@ private[shell] object StackAction:
       stack: StackSettings,
       content: String,
       confirm: () => Boolean
-  ): Unit =
+  )(using FileSystem): Unit =
     ShellOutput.info("Current stack settings:")
     println(renderStackSettings(stack))
     if confirm() then

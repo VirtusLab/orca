@@ -20,6 +20,7 @@ import orca.subprocess.PipedCliProcess
 import orca.util.OrcaDebug
 import orca.backend.gemini.jsonl.{InboundEvent, Role, ToolStatus}
 
+import orca.effect.Host
 import ox.Ox
 
 /** Decodes a `gemini -p <prompt> --output-format stream-json` turn: JSONL →
@@ -63,7 +64,7 @@ private[gemini] object GeminiDecoder
   def init: State =
     State(None, None, Vector.empty, Map.empty, AskUserEchoes.empty)
 
-  def line(state: State, line: String): Out =
+  def line(state: State, line: String)(using Host): Out =
     InboundEvent.parse(line) match
       case InboundEvent.Init(sessionId, model) =>
         Step.continue(
@@ -132,7 +133,7 @@ private[gemini] object GeminiDecoder
     role match
       case Role.User                         => Step.continue(state)
       case Role.Assistant if content.isEmpty => Step.continue(state)
-      case Role.Assistant =>
+      case Role.Assistant                    =>
         Step.continue(
           state.copy(answer = state.answer :+ content),
           TurnEvent.AssistantTextDelta(content)
@@ -167,7 +168,7 @@ private[gemini] object GeminiDecoder
   ): Out =
     state.echoes.consume(id) match
       case Some(rest) => Step.continue(state.copy(echoes = rest))
-      case None =>
+      case None       =>
         Step.continue(
           state,
           TurnEvent.ToolResult(
@@ -209,7 +210,7 @@ private[gemini] object GeminiTurn:
       openingPrompt: Option[String] = None,
       outputSchema: Option[String] = None,
       askUser: AskUserChannel = AskUserChannel.Unavailable
-  )(using Ox): LiveTurn[BackendTag.Gemini.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Gemini.type] =
     DecodedTurn.start(
       StreamSource.fromProcess(process),
       DecodedTurnSpec(

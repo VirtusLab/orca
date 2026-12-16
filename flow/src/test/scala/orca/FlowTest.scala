@@ -1,5 +1,6 @@
 package orca
 
+import orca.testkit.Effects.given
 import orca.events.{EventDispatcher, OrcaEvent, OrcaListener, StageOutcome}
 
 import java.util.concurrent.atomic.AtomicReference

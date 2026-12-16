@@ -1,5 +1,6 @@
 package orca.backend.codex
 
+import orca.testkit.Effects.given
 import orca.agents.{Model, WireSessionId}
 import orca.events.{TurnDebit, Usage}
 import orca.testkit.Usages.usage
@@ -413,7 +414,7 @@ class CodexTurnTest extends munit.FunSuite:
     live.cancel()
     live.awaitResult() match
       case Left(_: OrcaInteractiveCancelled) => ()
-      case other =>
+      case other                             =>
         fail(s"expected Left(OrcaInteractiveCancelled), got: $other")
     assertEquals(process.sigIntCount, 1)
 

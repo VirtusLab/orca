@@ -4,7 +4,8 @@ import orca.{AttemptId, RunKey, StagePath}
 import orca.agents.{BackendTag, SessionKey}
 import orca.events.OrcaEvent
 import orca.runlog.{AttemptOutcome, RunEventLog}
-import orca.testkit.{StageEvents, TempDirs}
+import orca.testkit.{Effects, StageEvents, TempDirs}
+import orca.testkit.Effects.given
 import ox.channels.BufferCapacity
 import ox.supervised
 
@@ -29,8 +30,7 @@ class EventLogRoundTripTest extends munit.FunSuite:
         AttemptId(Instant.now(), pid = 1),
         "0.0.test",
         Some("a-flow.sc"),
-        None,
-        () => Instant.now()
+        None
       )
       log.onEvent(StageEvents.started("code"))
       log.onEvent(

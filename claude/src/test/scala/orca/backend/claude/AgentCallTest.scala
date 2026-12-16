@@ -1,5 +1,6 @@
 package orca.backend.claude
 
+import orca.testkit.Effects.given
 import orca.testkit.{ScriptedBackend, ScriptedTurn}
 import orca.{AgentTurnFailed, OrcaFlowException, OrcaInteractiveCancelled}
 import orca.agents.{
@@ -92,7 +93,7 @@ class AgentCallTest extends munit.FunSuite:
     val listeners: List[OrcaListener] = Nil
     def drive[B <: BackendTag](
         turn: orca.backend.ObservedTurn[B]
-    ): AgentResult[B] =
+    )(using orca.effect.Host): AgentResult[B] =
       throw new UnsupportedOperationException("test stub")
 
   /** Ends an interactive turn at once with `output`, on wire id `wireId`. */
@@ -104,7 +105,7 @@ class AgentCallTest extends munit.FunSuite:
       val listeners: List[OrcaListener] = Nil
       def drive[B <: BackendTag](
           turn: orca.backend.ObservedTurn[B]
-      ): AgentResult[B] =
+      )(using orca.effect.Host): AgentResult[B] =
         AgentResult[B](
           wireId = WireSessionId[B](wireId),
           output = output,
@@ -281,7 +282,7 @@ class AgentCallTest extends munit.FunSuite:
     val backend = new SequencedBackend(List("""{"value":1}""")):
       override protected[orca] def open(
           turn: TurnRequest[BackendTag.ClaudeCode.type]
-      )(using ox.Ox): LiveTurn[BackendTag.ClaudeCode.type] =
+      )(using ox.Ox, orca.effect.Host): LiveTurn[BackendTag.ClaudeCode.type] =
         new ScriptedTurn(
           List(TurnEvent.AssistantToolCall("Read", "{}")),
           Right(reply(turn)),
@@ -488,7 +489,7 @@ class AgentCallTest extends munit.FunSuite:
       val listeners: List[OrcaListener] = Nil
       def drive[B <: BackendTag](
           turn: orca.backend.ObservedTurn[B]
-      ): AgentResult[B] =
+      )(using orca.effect.Host): AgentResult[B] =
         throw new OrcaInteractiveCancelled(
           TurnDebit.Observed(spent, Some(Model("claude-sonnet-5")))
         )
@@ -519,7 +520,7 @@ class AgentCallTest extends munit.FunSuite:
       val listeners: List[OrcaListener] = Nil
       def drive[B <: BackendTag](
           turn: orca.backend.ObservedTurn[B]
-      ): AgentResult[B] =
+      )(using orca.effect.Host): AgentResult[B] =
         throw new AgentTurnFailed(
           "provider error",
           TurnDebit.Observed(spent, Some(Model("claude-sonnet-5")))

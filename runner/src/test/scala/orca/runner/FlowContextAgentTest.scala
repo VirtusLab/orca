@@ -3,6 +3,7 @@ package orca.runner
 import orca.{OrcaArgs, StackSettings, codingAgent, runFlow}
 import orca.agents.Agent
 import orca.testkit.GitRepo
+import orca.testkit.Effects.given
 import orca.runner.terminal.TerminalInteraction
 import ox.supervised
 

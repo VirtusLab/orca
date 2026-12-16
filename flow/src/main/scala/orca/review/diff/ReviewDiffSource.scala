@@ -1,6 +1,7 @@
 package orca.review.diff
 
 import orca.BoundedDiff
+import orca.effect.{FileSystem, Processes}
 import orca.gitref.CommitHash
 import orca.tools.GitTool
 
@@ -11,7 +12,7 @@ private[review] sealed trait ReviewDiffSource:
   /** This round's change set. A sampled source re-samples each round, so every
     * reviewer that round sees the fixer's later edits.
     */
-  def sample(): DiffSample
+  def sample()(using FileSystem, Processes): DiffSample
 
   /** How far back [[sample]] reaches. */
   def coverage: DiffCoverage
@@ -41,7 +42,7 @@ private[review] object ReviewDiffSource:
       git: GitTool,
       coverage: DiffCoverage.Stage | DiffCoverage.Since
   ) extends ReviewDiffSource:
-    def sample(): DiffSample =
+    def sample()(using FileSystem, Processes): DiffSample =
       val changes = git.reviewChanges(coverage.base)
       DiffSample(
         DiffText.Inline(BoundedDiff.reviewPayload(changes)),
@@ -53,5 +54,5 @@ private[review] object ReviewDiffSource:
     * that would need them.
     */
   private case class InFile(fixed: DiffSample) extends ReviewDiffSource:
-    def sample(): DiffSample = fixed
+    def sample()(using FileSystem, Processes): DiffSample = fixed
     def coverage: DiffCoverage = DiffCoverage.Fixed

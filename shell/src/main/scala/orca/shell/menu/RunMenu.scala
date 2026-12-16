@@ -1,5 +1,6 @@
 package orca.shell.menu
 
+import orca.effect.FileSystem
 import org.jline.terminal.Terminal
 import orca.{OrcaArgs, RunTarget, Uncommitted}
 import orca.gitref.BranchName
@@ -55,7 +56,7 @@ private[menu] object RunMenu:
       ui: ShellUi,
       terminal: Terminal,
       launch: FlowLauncher.FlowLaunch
-  )(using env: ShellEnv): Unit =
+  )(using env: ShellEnv, fs: FileSystem): Unit =
     for
       flow <- FlowPicker.listFlows.flatMap(flows =>
         FlowPicker.pickFlow(
@@ -99,7 +100,7 @@ private[menu] object RunMenu:
       ui: ShellUi
   ): UiOutcome[Option[BranchName]] =
     ui.input("Branch name (Enter to derive from the prompt)") match
-      case UiOutcome.Cancelled => UiOutcome.Cancelled
+      case UiOutcome.Cancelled                         => UiOutcome.Cancelled
       case UiOutcome.Selected(raw) if raw.trim.isEmpty =>
         UiOutcome.Selected(None)
       case UiOutcome.Selected(raw) =>
@@ -120,7 +121,7 @@ private[menu] object RunMenu:
       terminal: Terminal,
       run: InterruptedRun,
       launch: FlowLauncher.FlowLaunch
-  )(using ShellEnv): Unit =
+  )(using ShellEnv, FileSystem): Unit =
     FlowResolution.resolveRecorded(run.flow) match
       case Left(message) =>
         ShellOutput.error(

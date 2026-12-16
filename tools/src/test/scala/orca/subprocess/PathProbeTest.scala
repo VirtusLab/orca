@@ -1,5 +1,6 @@
 package orca.subprocess
 
+import orca.testkit.Effects.given
 import orca.testkit.TempDirs
 
 class PathProbeTest extends munit.FunSuite:

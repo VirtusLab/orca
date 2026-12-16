@@ -1,5 +1,6 @@
 package orca.backend.mcp
 
+import orca.testkit.Effects.given
 import ox.{forkDiscard, supervised}
 import ox.channels.BufferCapacity
 

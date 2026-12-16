@@ -1,5 +1,6 @@
 package orca.shell.cli
 
+import orca.effect.FileSystem
 import orca.shell.actions.{StackAction, StackStatus}
 import orca.shell.ui.{ShellOutput, ShellUi, UiOutcome}
 
@@ -16,7 +17,7 @@ private[cli] object StackCli:
       workDir: os.Path,
       yes: Boolean,
       tty: Boolean
-  ): Int =
+  )(using FileSystem): Int =
     StackAction.status(workDir) match
       case Left(message) =>
         Cli.diagnostic(message)
@@ -40,7 +41,7 @@ private[cli] object StackCli:
       workDir: os.Path,
       stack: orca.StackSettings,
       content: String
-  ): Int =
+  )(using FileSystem): Int =
     Cli.withTerminal: terminal =>
       val ui = ShellUi.make(terminal)
       StackAction.clearIfConfirmed(

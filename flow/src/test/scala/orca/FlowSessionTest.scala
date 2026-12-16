@@ -1,6 +1,7 @@
 package orca
 
-import orca.tools.PrReadiness
+import orca.testkit.Effects.given
+import orca.tools.{OsGitTool, PrReadiness}
 
 import munit.FunSuite
 import orca.backend.{
@@ -246,7 +247,7 @@ class FlowSessionTest extends FunSuite:
           resultJson = RawJson("null")
         )
       )
-    val git = new orca.tools.OsGitTool(dir)
+    val git = OsGitTool(dir)
     TestRun(
       new TestFlowControl(store, sessionStore),
       new TestFlowContext(
@@ -777,7 +778,7 @@ class FlowSessionTest extends FunSuite:
         resultJson = RawJson("null")
       )
     )
-    val git = new orca.tools.OsGitTool(dir)
+    val git = OsGitTool(dir)
     val run = TestRun(
       new TestFlowControl(store, sessionStore),
       new TestFlowContext(

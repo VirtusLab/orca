@@ -1,5 +1,6 @@
 package orca.shell.cli
 
+import orca.effect.FileSystem
 import orca.shell.{ShellEnv, Tier}
 import orca.shell.actions.{EditAction, FlowResolution}
 import orca.discovery.Origin
@@ -14,7 +15,8 @@ import Cli.{actionFailure, complete, requireTty, usageFailure, withTerminal}
 private[cli] object EditCli:
 
   def run(flowRef: String, to: Option[Tier], tty: Boolean)(using
-      ShellEnv
+      ShellEnv,
+      FileSystem
   ): Int =
     complete:
       for
@@ -24,7 +26,8 @@ private[cli] object EditCli:
       yield exit
 
   private def editResolved(flow: DiscoveredFlow, to: Option[Tier])(using
-      ShellEnv
+      ShellEnv,
+      FileSystem
   ): Either[CliFailure, Int] =
     if flow.origin != Origin.BuiltIn then
       if to.isDefined then

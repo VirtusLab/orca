@@ -1,5 +1,7 @@
 package orca.shell.menu
 
+import orca.testkit.Effects.given
+
 import orca.{OrcaArgs, RunTarget, Uncommitted}
 import orca.discovery.Origin
 import orca.progress.FlowSource

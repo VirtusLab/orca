@@ -1,5 +1,7 @@
 package orca.shell.menu
 
+import orca.testkit.Effects.given
+
 import orca.discovery.Origin
 import orca.shell.{OrcaBuild, ShellEnv, TestShellEnv, Tier}
 import orca.shell.create.{FlowAuthoring, FlowDestination}

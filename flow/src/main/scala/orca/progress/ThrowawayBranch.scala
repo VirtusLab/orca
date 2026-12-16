@@ -1,5 +1,6 @@
 package orca.progress
 
+import orca.effect.Processes
 import orca.gitref.{BranchName, CommitHash}
 import orca.tools.RuntimeGit
 
@@ -19,6 +20,6 @@ private[orca] object ThrowawayBranch:
       branchMode: BranchMode,
       startingCommit: CommitHash,
       featureBranch: BranchName
-  ): Boolean =
+  )(using Processes): Boolean =
     branchMode == BranchMode.Created &&
       !git.branchHasChangesExcludingOrca(startingCommit, featureBranch)

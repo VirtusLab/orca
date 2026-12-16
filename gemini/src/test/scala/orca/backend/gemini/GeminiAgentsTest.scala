@@ -1,5 +1,6 @@
 package orca.backend.gemini
 
+import orca.testkit.Effects.given
 import orca.backend.SupervisedBackend
 import orca.agents.{AgentConfig, GeminiAgent}
 import orca.subprocess.{FakePipedCliProcess, SpawnStubCliRunner}
@@ -27,7 +28,7 @@ class GeminiAgentsTest extends munit.FunSuite:
       runner: SpawnStubCliRunner,
       config: AgentConfig
   )(body: GeminiAgent => Unit): Unit =
-    SupervisedBackend.using(new GeminiBackend(runner)): backend =>
+    SupervisedBackend.using(new GeminiBackend(runner, os.pwd)): backend =>
       body(TestAgent(backend, config = config))
 
   test("the base tool's pinned model reaches the CLI --model flag"):

@@ -1,5 +1,6 @@
 package orca.shell.cli
 
+import orca.effect.FileSystem
 import orca.shell.ShellEnv
 import orca.shell.actions.{FlowResolution, ViewAction}
 
@@ -13,7 +14,7 @@ private[cli] object ViewCli:
       plain: Boolean,
       color: Boolean,
       tty: Boolean
-  )(using ShellEnv): Int =
+  )(using ShellEnv, FileSystem): Int =
     resolveHighlight(plain, color, tty) match
       case Left(message) =>
         Cli.diagnostic(message)
@@ -41,7 +42,8 @@ private[cli] object ViewCli:
 
   /** `view`'s behavior once `highlight` is decided. */
   private[cli] def runView(flowRef: String, highlight: Boolean)(using
-      ShellEnv
+      ShellEnv,
+      FileSystem
   ): Int =
     FlowResolution.resolve(flowRef) match
       case Left(message) =>

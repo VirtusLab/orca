@@ -1,7 +1,8 @@
 package orca.subprocess
 
+import orca.testkit.Effects.given
 import orca.testkit.ProcessProbe.{alive, awaitDead, awaitTrue}
-import orca.testkit.TempDirs
+import orca.testkit.{Effects, TempDirs}
 import ox.discard
 
 class OsProcCliRunnerTest extends munit.FunSuite:
@@ -143,16 +144,15 @@ class OsProcCliRunnerTest extends munit.FunSuite:
     val home = sys.env.getOrElse("HOME", "")
     assume(home.nonEmpty, "needs an inherited variable to check against")
     val proc = OsProcCliRunner.spawnPiped(
-      Seq("bash", "-c", s"""echo "$$${EnvCookie.VarName}|$$HOME|$$EXTRA""""),
+      Seq(
+        "bash",
+        "-c",
+        s"""echo "$${${EnvCookie.VarName}:+set}|$$HOME|$$EXTRA""""
+      ),
       env = Map("EXTRA" -> "from-caller"),
       cwd = os.pwd
     )
-    try
-      val cookie = proc.envCookie.getOrElse(fail("no cookie was injected"))
-      assertEquals(
-        proc.stdoutLines.next(),
-        s"${cookie.value}|$home|from-caller"
-      )
+    try assertEquals(proc.stdoutLines.next(), s"set|$home|from-caller")
     finally proc.destroyForciblyTree()
 
   test("spawnPiped hands the child's stderr to stderrLines"):

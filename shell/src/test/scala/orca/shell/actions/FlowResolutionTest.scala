@@ -1,5 +1,7 @@
 package orca.shell.actions
 
+import orca.testkit.Effects.given
+
 import orca.progress.FlowSource
 import orca.shell.TestShellEnv
 import orca.testkit.TempDirs

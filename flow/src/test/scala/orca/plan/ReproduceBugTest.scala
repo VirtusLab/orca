@@ -1,5 +1,6 @@
 package orca.plan
 
+import orca.testkit.Effects.given
 import munit.FunSuite
 import orca.{
   InStage,

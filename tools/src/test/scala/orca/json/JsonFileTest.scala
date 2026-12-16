@@ -4,7 +4,8 @@ import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import com.github.plokhotnyuk.jsoniter_scala.macros.JsonCodecMaker
 import munit.FunSuite
 import orca.{OrcaDir, RunKey}
-import orca.testkit.TempDirs
+import orca.testkit.{Effects, TempDirs}
+import orca.testkit.Effects.given
 
 private case class Doc(v: Int)
 private given JsonValueCodec[Doc] = JsonCodecMaker.make
@@ -20,7 +21,10 @@ class JsonFileTest extends FunSuite:
   test("write then read is Loaded"):
     val file = OrcaDir.progressFile(TempDirs.dir(), RunKey.of("p"))
     JsonFile.write(file, Doc(1))
-    assertEquals(JsonFile.read[Doc](file.path), JsonFile.Read.Loaded(Doc(1)))
+    assertEquals(
+      JsonFile.read[Doc](file.path),
+      JsonFile.Read.Loaded(Doc(1))
+    )
 
   test("a file that does not parse is Corrupt, with a reason"):
     val p = path()

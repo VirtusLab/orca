@@ -24,6 +24,7 @@ import orca.backend.pi.rpc.{
   OutboundMessage
 }
 
+import orca.effect.{Host, Processes}
 import ox.Ox
 
 /** pi's stdin. Every write takes one lock: a question's answer (event consumer
@@ -34,9 +35,10 @@ import ox.Ox
 private[pi] final class PiStdin(process: PipedCliProcess):
   private val lock = new AnyRef
 
-  def send(line: String): Unit = lock.synchronized(process.writeLine(line))
+  def send(line: String)(using Processes): Unit =
+    lock.synchronized(process.writeLine(line))
 
-  def close(): Unit = lock.synchronized(process.closeStdin())
+  def close()(using Processes): Unit = lock.synchronized(process.closeStdin())
 
   /** Answer an extension UI request, best-effort. `agent_end` closes stdin
     * while the reader may still hold buffered lines, and a human may still be
@@ -47,7 +49,7 @@ private[pi] final class PiStdin(process: PipedCliProcess):
     * The drop is logged because a broken pipe from pi dying mid-turn looks the
     * same here as a reply that arrived too late.
     */
-  def reply(line: String): Unit =
+  def reply(line: String)(using Processes): Unit =
     try send(line)
     catch
       case e: java.io.IOException =>
@@ -80,7 +82,7 @@ private[pi] final class PiDecoder(
     textStreamedThisMessage = false
   )
 
-  def line(state: State, line: String): Out =
+  def line(state: State, line: String)(using Host): Out =
     InboundEvent.parse(line) match
       case InboundEvent.Response(_, command, success, error) =>
         response(state, command, success, error)
@@ -170,7 +172,7 @@ private[pi] final class PiDecoder(
     * `agent_end`, not per-message. Stdin closes first: the settle then SIGINTs
     * the process, so no command can follow.
     */
-  private def agentEnd(state: State): Out =
+  private def agentEnd(state: State)(using Host): Out =
     stdin.close()
     Step.Settle(
       state,
@@ -190,7 +192,7 @@ private[pi] final class PiDecoder(
       id: String,
       method: String,
       question: String
-  ): Out =
+  )(using Host): Out =
     method match
       case "input" | "editor" =>
         Step.continue(
@@ -257,7 +259,7 @@ private[pi] object PiTurn:
       openingPrompt: Option[String] = None,
       outputSchema: Option[String] = None,
       askUser: AskUserChannel = AskUserChannel.Unavailable
-  )(using Ox): LiveTurn[BackendTag.Pi.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.Pi.type] =
     val stdin = PiStdin(process)
     stdin.send(OutboundMessage.prompt(prompt))
     DecodedTurn.start(

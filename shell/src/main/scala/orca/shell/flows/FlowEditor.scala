@@ -1,5 +1,6 @@
 package orca.shell.flows
 
+import orca.effect.FileSystem
 import orca.shell.{ShellEnv, Tier}
 
 /** Opens a flow in the user's editor (ADR 0021 §6). */
@@ -40,7 +41,8 @@ private[shell] object FlowEditor:
     * name already exists at the destination, rather than overwriting it.
     */
   def customizeTarget(flow: DiscoveredFlow, tier: Tier)(using
-      ShellEnv
+      ShellEnv,
+      FileSystem
   ): Either[String, os.Path] =
     val target = tier.ensureFlowsDir / flow.name
     if os.exists(target) then

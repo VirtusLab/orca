@@ -1,5 +1,6 @@
 package orca.backend.opencode
 
+import orca.testkit.Effects.given
 import orca.testkit.{ScriptedBackend, TestAgent}
 import orca.backend.{AgentResult, TurnRequest}
 import orca.agents.{BackendTag, AgentConfig, OpencodeAgent, ToolSet}

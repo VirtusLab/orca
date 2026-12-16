@@ -1,9 +1,8 @@
 package orca.review
 
 // Compiled under capture checking so `prepare`'s returned narrowing can be a
-// PURE `->` arrow — enforced at compile time not to capture `InStage`. Tapir
-// `derives`/macro-expanding types don't type-check under CC, so
-// [[ReviewerInfo]]/[[ReviewerSelectionRequest]] live in a sibling non-CC file.
+// PURE `->` arrow — enforced at compile time not to capture `InStage`.
+import orca.effect.Host
 import language.experimental.captureChecking
 import language.experimental.separationChecking
 
@@ -44,7 +43,7 @@ trait ReviewerSelector:
       all: List[RosterEntry],
       taskTitle: Title,
       changedFiles: List[String]
-  )(using FlowContext, InStage): List[ReviewBatch] -> List[RosterEntry]
+  )(using FlowContext, InStage, Host): List[ReviewBatch] -> List[RosterEntry]
 
 object ReviewerSelector:
 
@@ -77,7 +76,11 @@ object ReviewerSelector:
         all: List[RosterEntry],
         taskTitle: Title,
         changedFiles: List[String]
-    )(using FlowContext, InStage): List[ReviewBatch] -> List[RosterEntry] =
+    )(using
+        FlowContext,
+        InStage,
+        Host
+    ): List[ReviewBatch] -> List[RosterEntry] =
       _ => all
 
   /** Asks a picker LLM which reviewers are worth running for a given task. The
@@ -118,7 +121,8 @@ object ReviewerSelector:
         changedFiles: List[String]
     )(using
         ctx: FlowContext,
-        ev: InStage
+        ev: InStage,
+        host: Host
     ): List[ReviewBatch] -> List[RosterEntry] =
       agentDriven(ctx.reviewAgent.cheap).prepare(all, taskTitle, changedFiles)
 
@@ -136,7 +140,8 @@ object ReviewerSelector:
         changedFiles: List[String]
     )(using
         ctx: FlowContext,
-        ev: InStage
+        ev: InStage,
+        host: Host
     ): List[ReviewBatch] -> List[RosterEntry] =
       val eligible = eligibleForPicker(all, changedFiles)
       val names =
@@ -208,13 +213,14 @@ object ReviewerSelector:
           changedFiles: List[String]
       )(using
           ctx: FlowContext,
-          ev: InStage
+          ev: InStage,
+          host: Host
       ): List[ReviewBatch] -> List[RosterEntry] =
         val basePick = base.prepare(all, taskTitle, changedFiles)
         history =>
           val active = basePick(history)
           history.headOption match
-            case None => active
+            case None           => active
             case Some(previous) =>
               val reported = previous.reviewersWithFindings
               val narrowed = active.filter(e => reported.exists(_.id == e.id))

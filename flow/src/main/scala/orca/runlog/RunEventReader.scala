@@ -2,10 +2,10 @@ package orca.runlog
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{
   JsonReaderException,
-  JsonValueCodec,
-  readFromString
+  JsonValueCodec
 }
-import com.github.plokhotnyuk.jsoniter_scala.macros.JsonCodecMaker
+import orca.effect.FileSystem
+import orca.json.JsonCodec
 
 import java.io.{IOException, UncheckedIOException}
 import java.nio.file.NoSuchFileException
@@ -17,13 +17,14 @@ import java.nio.file.NoSuchFileException
 private[orca] object RunEventReader:
 
   /** Every event in `path`, in file order. */
-  def read(path: os.Path): List[RunEvent] = readOrError(path).getOrElse(Nil)
+  def read(path: os.Path)(using FileSystem): List[RunEvent] =
+    readOrError(path).getOrElse(Nil)
 
   /** [[read]], but an unreadable file is the error that stopped the read; an
     * absent file still reads as no events.
     */
-  def readOrError(
-      path: os.Path
+  def readOrError(path: os.Path)(using
+      FileSystem
   ): Either[IOException | UncheckedIOException, List[RunEvent]] =
     decodedLines(path)(RunEvent.decodeLine)
 
@@ -34,7 +35,7 @@ private[orca] object RunEventReader:
   def readOnly(
       path: os.Path,
       types: Set[Class[? <: RunEvent]]
-  ): List[RunEvent] =
+  )(using FileSystem): List[RunEvent] =
     val names = types.map(_.getSimpleName)
     decodedLines(path)(line =>
       typeOf(line)
@@ -44,16 +45,21 @@ private[orca] object RunEventReader:
 
   private def decodedLines(path: os.Path)(
       decode: String => Option[RunEvent]
+  )(using
+      fs: FileSystem
   ): Either[IOException | UncheckedIOException, List[RunEvent]] =
-    try Right(os.read.lines.stream(path).flatMap(decode(_)).toList)
+    try Right(fs.collectLines(path)(decode))
     catch
       case _: NoSuchFileException                  => Right(Nil)
       case e: (IOException | UncheckedIOException) => Left(e)
 
+  private def typeOf(line: String): Option[String] =
+    try
+      Some(
+        JsonCodec.readString(line)(using typeOnlyCodec).`type`
+      )
+    catch case _: JsonReaderException => None
+
   private case class TypeOnly(`type`: String)
 
-  private val typeOnlyCodec: JsonValueCodec[TypeOnly] = JsonCodecMaker.make
-
-  private def typeOf(line: String): Option[String] =
-    try Some(readFromString(line)(using typeOnlyCodec).`type`)
-    catch case _: JsonReaderException => None
+  private val typeOnlyCodec: JsonValueCodec[TypeOnly] = JsonCodec.make

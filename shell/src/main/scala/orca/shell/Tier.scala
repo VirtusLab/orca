@@ -1,5 +1,6 @@
 package orca.shell
 
+import orca.effect.FileSystem
 import orca.OrcaDir
 import ox.tap
 
@@ -11,14 +12,16 @@ private[shell] enum Tier:
   case Project, Global
 
 private[shell] object Tier:
+
   extension (tier: Tier)
     /** The tier's flows directory, created if absent: `.orca/flows/` under
       * `workDir`, or the global `flows/`.
       */
-    def ensureFlowsDir(using env: ShellEnv): os.Path =
+    def ensureFlowsDir(using env: ShellEnv, fs: FileSystem): os.Path =
       tier match
-        case Tier.Project => OrcaDir.ensureFlows(env.workDir)
-        case Tier.Global  => env.configHome.flows.tap(os.makeDir.all(_))
+        case Tier.Project =>
+          OrcaDir.ensureFlows(env.workDir)
+        case Tier.Global => env.configHome.flows.tap(os.makeDir.all(_))
 
     /** The tier's settings file: `.orca/settings.properties` under `workDir`,
       * or the global `settings.properties`.

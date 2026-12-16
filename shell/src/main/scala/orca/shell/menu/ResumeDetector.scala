@@ -1,5 +1,6 @@
 package orca.shell.menu
 
+import orca.effect.FileSystem
 import orca.gitref.BranchName
 import orca.json.JsonFile
 import orca.progress.{FlowSource, ProgressHeader, ProgressLog, ProgressScan}
@@ -49,7 +50,7 @@ private[menu] object ResumeDetector:
     * every menu redraw (`ShellMenu.loop`), and a warning on each redraw would
     * spam the terminal for what is, at worst, a missed convenience.
     */
-  def detect(dirs: List[os.Path]): Option[InterruptedRun] =
+  def detect(dirs: List[os.Path])(using FileSystem): Option[InterruptedRun] =
     try
       newestProgressLog(dirs).flatMap: found =>
         JsonFile.read[ProgressLog](found.path) match
@@ -87,7 +88,9 @@ private[menu] object ResumeDetector:
     * logs (different prompts, one branch, or one per worktree) only the newest
     * is ever offered; nothing else about the others is surfaced.
     */
-  private def newestProgressLog(dirs: List[os.Path]): Option[FoundLog] =
+  private def newestProgressLog(dirs: List[os.Path])(using
+      FileSystem
+  ): Option[FoundLog] =
     dirs.flatMap(logsIn).maxByOption(_.mtime)
 
   /** One directory's logs, or none — a directory the shell neither created nor
@@ -96,7 +99,7 @@ private[menu] object ResumeDetector:
     * only itself, not the whole offer. Same rule `ProgressScan.progressLogs`
     * states for a single bad file.
     */
-  private def logsIn(dir: os.Path): List[FoundLog] =
+  private def logsIn(dir: os.Path)(using FileSystem): List[FoundLog] =
     try
       ProgressScan
         .progressLogPaths(dir)

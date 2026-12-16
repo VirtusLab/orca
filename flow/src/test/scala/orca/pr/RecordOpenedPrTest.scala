@@ -1,5 +1,6 @@
 package orca.pr
 
+import orca.testkit.Effects.given
 import munit.FunSuite
 import orca.{OrcaFlowException, stage}
 import orca.progress.PublishedWork
@@ -57,7 +58,7 @@ class RecordOpenedPrTest extends FunSuite:
           // Caught in the fork so the assertion does not race `supervised`'s
           // own cross-thread exception machinery.
           try recordOpenedPr(samplePr)
-          catch case e: Throwable => caught.set(e)
+          catch case e => caught.set(e)
         .join()
       "done"
     val thrown = caught.get()

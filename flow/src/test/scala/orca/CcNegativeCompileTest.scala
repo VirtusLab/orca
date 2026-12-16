@@ -1,92 +1,23 @@
 package orca
 
-import java.nio.file.Files
-
-import scala.collection.mutable.ListBuffer
-
-import dotty.tools.dotc.Main
-import dotty.tools.dotc.core.Contexts.Context
-import dotty.tools.dotc.interfaces.Diagnostic as IDiagnostic
-import dotty.tools.dotc.reporting.{Diagnostic, Reporter}
+import orca.testkit.Dotc
 
 /** Capture-checking enforcement pinned as automated negative-compile tests, so
-  * a compiler upgrade or a wrapper edit can't silently drop it. The checked
-  * fan-out shape — an impure-typed thunk list (`Seq[() => Int]`) routed through
-  * [[orca.CheckedPar]] — must reject an exclusive-capability capture. The
-  * rejection fires at the fixture's impure `Seq[() => Int]` ascription (the
-  * widening that "hides" the exclusive token), not at the wrapper boundary —
-  * see [[orca.CheckedPar]]'s object doc.
+  * a compiler upgrade can't silently drop it. The reviewer fan-out shape — a
+  * thunk list typed `Seq[() => Int]`, run through
+  * [[orca.concurrency.mapParUnordered]] — must reject an exclusive-capability
+  * capture. The rejection fires at that ascription, which hides the token, not
+  * at the combinator: an unascribed thunk list compiles.
   *
-  * An in-process `dotc` is used, not munit's `compileErrors`: that macro runs
-  * only the typer, but capture/separation checking runs post-typer, so a
-  * `compileErrors` version of the exclusive-capture cases would report ZERO
-  * errors and pass vacuously. Invoking the real `dotc`
-  * ([[dotty.tools.dotc.Main]]) against this module's own Test classpath runs
-  * the full checked-compilation pipeline.
-  *
-  * Fixtures declare `package orca` because [[orca.CheckedPar]] is
-  * `private[orca]`. They pass the capability token in as a method parameter
-  * rather than minting it via `InStage.unsafe`: passing an exclusive parameter
-  * into the parallel closures is exactly the smuggling separation checking must
-  * reject, and keeps each fixture to one token, one wrapper call, two closures.
+  * Fixtures pass the capability token in as a method parameter rather than
+  * minting it via `InStage.unsafe`: passing an exclusive parameter into the
+  * parallel closures is exactly the smuggling separation checking must reject,
+  * and keeps each fixture to one token, one combinator call, two closures.
   */
 class CcNegativeCompileTest extends munit.FunSuite:
 
-  /** Collects error/warning diagnostics from a `dotc` run instead of parsing
-    * stdout — a custom [[Reporter]] is the driver API's supported inspection
-    * point.
-    */
-  private class CollectingReporter extends Reporter:
-    val diagnostics: ListBuffer[Diagnostic] = ListBuffer.empty
-    def doReport(dia: Diagnostic)(using Context): Unit =
-      val _ = diagnostics += dia
-
-  /** The Test classpath. Tests are forked, but sbt 2 starts the fork through
-    * its own worker, so `java.class.path` holds only the worker's jars; the
-    * build passes the real classpath as `orca.test.classpath`. Falls back to
-    * `java.class.path` when run outside sbt.
-    */
-  private def classpath: String =
-    sys.props.getOrElse(
-      "orca.test.classpath",
-      System.getProperty("java.class.path")
-    )
-
-  /** Compile one fixture source with `dotc` and return its error messages. Each
-    * call spins a fresh reporter and output dir; the classpath (the expensive
-    * part to assemble) is shared.
-    */
-  private def compileErrorsOf(source: String): List[String] =
-    val srcDir = Files.createTempDirectory("cc-src")
-    val outDir = Files.createTempDirectory("cc-out")
-    try
-      val srcFile = srcDir.resolve("Fixture.scala")
-      Files.writeString(srcFile, source)
-      val reporter = new CollectingReporter
-      val args = Array(
-        "-classpath",
-        classpath,
-        "-d",
-        outDir.toString,
-        srcFile.toString
-      )
-      val _ = Main.process(args, reporter)
-      reporter.diagnostics.toList
-        .filter(_.level >= IDiagnostic.ERROR)
-        .map(_.message)
-    finally
-      deleteRecursively(srcDir)
-      deleteRecursively(outDir)
-
-  private def deleteRecursively(dir: java.nio.file.Path): Unit =
-    if Files.exists(dir) then
-      Files
-        .walk(dir)
-        .sorted(java.util.Comparator.reverseOrder())
-        .forEach(Files.delete)
-
   /** Fan-out fixture whose closures capture a `tok` of the given token type,
-    * routed through the real `orca.CheckedPar.mapParUnordered`. Identical shape
+    * run through the real `orca.concurrency.mapParUnordered`. Identical shape
     * across cases — only the token type varies — so the positive and negative
     * verdicts differ solely by the token's capability kind (shared vs.
     * exclusive), which is precisely what's under test.
@@ -99,14 +30,14 @@ class CcNegativeCompileTest extends munit.FunSuite:
        |  def go(tok: $tokenType): List[Int] =
        |    val tasks: Seq[() => Int] =
        |      Seq(() => { val _ = tok; 1 }, () => { val _ = tok; 2 })
-       |    CheckedPar.mapParUnordered(tasks.size)(tasks)(r => println(r))
+       |    orca.concurrency.mapParUnordered(tasks.size)(tasks)(_.apply())(r => println(r))
        |""".stripMargin
 
   // Meta-test (harness RED guard): proves the harness actually detects
   // compile errors at all — otherwise every negative case below would pass
   // vacuously. A plain type error must surface as a non-empty error list.
   test("harness detects a plain compile error"):
-    val errors = compileErrorsOf(
+    val errors = Dotc.errorsOf(
       "object Broken:\n  val n: Int = \"not an int\"\n"
     )
     assert(
@@ -115,18 +46,18 @@ class CcNegativeCompileTest extends munit.FunSuite:
     )
 
   test("(a) POSITIVE: capturing InStage (shared) compiles"):
-    val errors = compileErrorsOf(fixture("orca.InStage"))
+    val errors = Dotc.errorsOf(fixture("orca.InStage"))
     assert(
       errors.isEmpty,
       s"the load-bearing shared InStage fan-out capture must compile, got: $errors"
     )
 
   test("(b) NEGATIVE: capturing WorkspaceWrite (exclusive) fails to compile"):
-    val errors = compileErrorsOf(fixture("orca.WorkspaceWrite"))
+    val errors = Dotc.errorsOf(fixture("orca.WorkspaceWrite"))
     assertSeparationFailure("WorkspaceWrite", errors)
 
   test("(c) NEGATIVE: capturing FlowControl (exclusive) fails to compile"):
-    val errors = compileErrorsOf(fixture("orca.FlowControl"))
+    val errors = Dotc.errorsOf(fixture("orca.FlowControl"))
     assertSeparationFailure("FlowControl", errors)
 
   /** Assert the fan-out was rejected specifically by separation checking — not
@@ -171,7 +102,7 @@ class CcNegativeCompileTest extends munit.FunSuite:
        |        all: List[RosterEntry],
        |        taskTitle: Title,
        |        changedFiles: List[String]
-       |    )(using ctx: FlowContext, ev: InStage): List[ReviewBatch] -> List[RosterEntry] =
+       |    )(using ctx: FlowContext, ev: InStage, host: orca.effect.Host): List[ReviewBatch] -> List[RosterEntry] =
        |      $body
        |""".stripMargin
 
@@ -179,11 +110,11 @@ class CcNegativeCompileTest extends munit.FunSuite:
     "(d) NEGATIVE: a ReviewerSelector whose returned arrow captures `ev` (InStage) fails to compile"
   ):
     val errors =
-      compileErrorsOf(selectorFixture("history => { val _ = ev; all }"))
+      Dotc.errorsOf(selectorFixture("history => { val _ = ev; all }"))
     assertCaptureEscape(errors)
 
   test("(e) POSITIVE: a pure history-narrowing ReviewerSelector compiles"):
-    val errors = compileErrorsOf(
+    val errors = Dotc.errorsOf(
       selectorFixture(
         "history => history.headOption match { case None => all; " +
           "case Some(batch) => batch.reviewersWithFindings }"
@@ -230,13 +161,13 @@ class CcNegativeCompileTest extends munit.FunSuite:
        |  def needsCtx(using FlowContext): Int = 1
        |  def go(using FlowContext, FlowControl): List[Int] =
        |    val tasks: Seq[() => Int] = Seq(() => needsCtx, () => needsCtx)
-       |    CheckedPar.mapParUnordered(tasks.size)(tasks)(r => println(r))
+       |    orca.concurrency.mapParUnordered(tasks.size)(tasks)(_.apply())(r => println(r))
        |""".stripMargin
 
   test(
     "(f) POSITIVE: a fan-out capturing FlowContext beside a FlowControl compiles"
   ):
-    val errors = compileErrorsOf(contextFixture)
+    val errors = Dotc.errorsOf(contextFixture)
     assert(
       errors.isEmpty,
       s"the fan-out must capture only the FlowContext, got: $errors"

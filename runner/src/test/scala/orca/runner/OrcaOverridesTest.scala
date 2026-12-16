@@ -1,7 +1,8 @@
 package orca.runner
 
 import orca.{FlowContext, OrcaArgs, StackSettings, flow, fs, pi}
-import orca.tools.{FsTool}
+import orca.effect.FileSystem
+import orca.tools.FsTool
 import orca.testkit.{GitRepo, ScriptedBackend, TestAgent}
 import orca.agents.{BackendTag, ClaudeAgent, Model, OpencodeAgent, PiAgent}
 import orca.events.{CostTracker, OrcaEvent, OrcaListener}
@@ -20,12 +21,14 @@ class OrcaOverridesTest extends munit.FunSuite:
 
   test("flow uses a custom FsTool when supplied"):
     val fake = new FsTool:
-      def read(path: String): Option[String] = Some("canned content")
+      def read(path: String)(using FileSystem): Option[String] =
+        Some("canned content")
       def write(path: String, content: String)(using
-          orca.WorkspaceWrite
+          orca.WorkspaceWrite,
+          FileSystem
       ): Unit =
         ()
-      def list(glob: String): List[String] = List("custom")
+      def list(glob: String)(using FileSystem): List[String] = List("custom")
     var observed: Option[String] = None
     supervised:
       val interaction = TerminalInteraction.start(
@@ -94,11 +97,11 @@ class OrcaOverridesTest extends munit.FunSuite:
     assertEquals(observed, "opencode: hi")
 
   test(
-    "the opencode override slot accepts its own default factory (Ox ?=> result)"
+    "the opencode override slot accepts its own default factory ((Ox, Host) ?=> result)"
   ):
-    // The opencode param is `AgentWiring => Ox ?=> OpencodeAgent`, so
+    // The opencode param is `AgentWiring => (Ox, Host) ?=> OpencodeAgent`, so
     // `Some(w => OpencodeAgents.default(w))` — a factory that itself needs an Ox
-    // — compiles at the `flow(...)` argument position, with the Ox resolved
+    // and a Host — compiles at the `flow(...)` argument position, with both resolved
     // where `WiredAgents.build` applies it. Compiles-and-runs: the lead is the
     // claude stub, the body never touches opencode, and opencode's `serve` spawn
     // is lazy, so the flow completes without a real process.

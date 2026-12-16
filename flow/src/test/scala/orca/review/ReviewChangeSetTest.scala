@@ -1,5 +1,6 @@
 package orca.review
 
+import orca.testkit.Effects.given
 import orca.{FlowContext, InStage, TestRun, stage}
 import orca.plan.Title
 import orca.events.EventDispatcher
@@ -379,7 +380,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
           all: List[RosterEntry],
           taskTitle: Title,
           changedFiles: List[String]
-      )(using FlowContext, InStage) =
+      )(using FlowContext, InStage, orca.effect.Host) =
         seen.set(changedFiles)
         _ => all
     import run.given

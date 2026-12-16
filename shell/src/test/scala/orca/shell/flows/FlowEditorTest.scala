@@ -1,5 +1,7 @@
 package orca.shell.flows
 
+import orca.testkit.Effects.given
+
 import orca.discovery.Origin
 import orca.progress.FlowSource
 import orca.shell.{ShellEnv, TestShellEnv, Tier}

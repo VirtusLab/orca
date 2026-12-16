@@ -22,6 +22,7 @@ import orca.backend.claude.streamjson.{
   StreamEventPayload
 }
 
+import orca.effect.Host
 import ox.Ox
 
 /** Decodes one claude stream-json turn: NDJSON → [[InboundMessage]] →
@@ -45,7 +46,7 @@ private[claude] final class ClaudeDecoder(outputSchema: Option[String])
     echoes = AskUserEchoes.empty
   )
 
-  def line(state: State, line: String): Out =
+  def line(state: State, line: String)(using Host): Out =
     InboundMessage.parse(line) match
       case InboundMessage.SystemInit(_, model) =>
         Step.continue(state.copy(initModel = model))
@@ -54,7 +55,7 @@ private[claude] final class ClaudeDecoder(outputSchema: Option[String])
           state.copy(responseIds = state.responseIds ++ messageId),
           content
         )
-      case InboundMessage.User(content) => userMessage(state, content)
+      case InboundMessage.User(content)  => userMessage(state, content)
       case result: InboundMessage.Result =>
         if result.isError then resultError(state, result)
         else resultSuccess(state, result)
@@ -143,7 +144,7 @@ private[claude] final class ClaudeDecoder(outputSchema: Option[String])
   ): TurnEvent =
     PermissionRefusal.toolName(body) match
       case Some(tool) if isError => TurnEvent.ToolDenied(tool)
-      case _ =>
+      case _                     =>
         TurnEvent.ToolResult(
           // claude's tool_result block carries only a tool_use_id, not the
           // name — the grammar legalizes None here (see TurnEvent).
@@ -310,7 +311,7 @@ private[claude] object ClaudeTurn:
       openingPrompt: Option[String] = None,
       outputSchema: Option[String] = None,
       askUser: AskUserChannel = AskUserChannel.Unavailable
-  )(using Ox): LiveTurn[BackendTag.ClaudeCode.type] =
+  )(using Ox, Host): LiveTurn[BackendTag.ClaudeCode.type] =
     DecodedTurn.start(
       StreamSource.fromProcess(process),
       DecodedTurnSpec(

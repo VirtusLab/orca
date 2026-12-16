@@ -1,5 +1,7 @@
 package orca.shell.actions
 
+import orca.testkit.Effects.given
+
 import orca.testkit.{GitRepo, TempDirs}
 
 class ConfigSummaryTest extends munit.FunSuite:
