@@ -138,8 +138,8 @@ class OpencodeBackendTest extends munit.FunSuite:
       val backend = backendOn(new FakeHandle(http))
       val _ = backend.runAutonomous("hi", fresh, AgentConfig())
       assertEquals(
-        http.calls.last.take(2),
-        ("PATCH", "/api/session/ses_server1")
+        http.calls.last,
+        ("PATCH", "/api/session/ses_server1", """{"permissions":[]}""")
       )
 
   test("the prompt carries the agent's system prompt"):

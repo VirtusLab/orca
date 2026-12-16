@@ -96,3 +96,20 @@ class SessionActionTest extends munit.FunSuite:
       SessionAction.validatedWorkDir(dir.toString),
       Left(s"the recorded working directory $dir no longer exists")
     )
+
+  test("prepare reports a non-zero exit with its stderr"):
+    val result = SessionAction.prepare(
+      Seq("sh", "-c", "echo boom >&2; exit 3"),
+      os.temp.dir()
+    )
+    assert(
+      result.left.exists(r => r.contains("exited 3") && r.contains("boom")),
+      result
+    )
+
+  test("prepare reports a missing binary rather than throwing"):
+    assert(
+      SessionAction
+        .prepare(Seq("orca-no-such-binary-xyz"), os.temp.dir())
+        .isLeft
+    )
