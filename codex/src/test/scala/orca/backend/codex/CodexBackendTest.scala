@@ -205,6 +205,43 @@ class CodexBackendTest extends munit.FunSuite:
       assert(secondArgs.contains("resume"), secondArgs)
       assert(secondArgs.contains("thr-server-1"), secondArgs)
 
+  // Linux caps one argv string at 128 KiB (MAX_ARG_STRLEN), so a large prompt
+  // (a review diff) must go over stdin, not argv.
+  private val oversizedPrompt = "large prompt " + ("x" * 140000)
+
+  private def assertPromptSentOverStdin(
+      args: Seq[String],
+      process: FakePipedCliProcess
+  ): Unit =
+    assert(
+      !args.exists(_.contains(oversizedPrompt)),
+      "the prompt must not be passed as an argv element"
+    )
+    assert(
+      process.writes.mkString("\n").contains(oversizedPrompt),
+      "the prompt must be written to stdin"
+    )
+    assert(process.isStdinClosed, "stdin must be closed after the prompt")
+
+  test("a fresh turn sends an oversized prompt over stdin"):
+    val process = successfulProcess()
+    val runner = new SpawnStubCliRunner(List(process))
+    withBackend(runner): backend =>
+      val _ = backend.runAutonomous(oversizedPrompt, clientSid, AgentConfig())
+      assertPromptSentOverStdin(runner.calls.head, process)
+
+  test("a resumed turn sends an oversized prompt over stdin"):
+    val resumed = successfulProcess("thr-server-1")
+    val runner = new SpawnStubCliRunner(
+      List(successfulProcess("thr-server-1"), resumed)
+    )
+    withBackend(runner): backend =>
+      val _ = backend.runAutonomous("first", clientSid, AgentConfig())
+      val _ = backend.runAutonomous(oversizedPrompt, clientSid, AgentConfig())
+      val args = runner.calls(1)
+      assert(args.contains("resume"), args.take(10))
+      assertPromptSentOverStdin(args, resumed)
+
   // Both halves of a resumed read-only turn's restriction, on the wire: the
   // re-applied sandbox (without which the turn would inherit whatever its
   // session was created with) and the prompt rule that backs it up.
