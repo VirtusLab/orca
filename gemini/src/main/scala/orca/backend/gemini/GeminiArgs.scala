@@ -18,30 +18,29 @@ import orca.agents.{
   * registered via a project-local `.gemini/settings.json` merge in the backend,
   * not an argv flag.
   *
-  * gemini headless is one-shot: each `-p` invocation processes one prompt and
+  * gemini headless is one-shot: each invocation reads one prompt from stdin and
   * exits. Multi-turn happens via `--resume <session-id>`, where the id comes
   * from the `init` event of a prior `stream-json` run — see [[headless]] /
   * [[resume]].
   */
 private[gemini] object GeminiArgs:
 
-  /** Single-turn `gemini -p <prompt> --output-format stream-json` invocation.
-    * cwd is set on the OS process spawn (gemini headless has no `-C` flag), so
-    * it isn't rendered here.
+  /** Single-turn `gemini --output-format stream-json` invocation; the prompt
+    * goes to stdin. cwd is set on the OS process spawn (gemini headless has no
+    * `-C` flag), so it isn't rendered here.
     */
-  def headless(prompt: String, config: AgentConfig): Seq[String] =
+  def headless(config: AgentConfig): Seq[String] =
     Seq("gemini") ++
       trustArgs ++
       CliArgs.modelArgs(config) ++
       approvalWiring(config.tools, config.autoApprove).args ++
-      Seq("--output-format", "stream-json", "-p", prompt)
+      Seq("--output-format", "stream-json")
 
-  /** Multi-turn continuation: `gemini --resume <id> -p <prompt>`. The id is the
-    * session id learned from the prior turn's `init` event.
+  /** Multi-turn continuation: `gemini --resume <id>`, the prompt on stdin. The
+    * id is the session id learned from the prior turn's `init` event.
     */
   def resume(
       sessionId: WireSessionId[BackendTag.Gemini.type],
-      prompt: String,
       config: AgentConfig
   ): Seq[String] =
     Seq("gemini") ++
@@ -49,7 +48,7 @@ private[gemini] object GeminiArgs:
       CliArgs.modelArgs(config) ++
       approvalWiring(config.tools, config.autoApprove).args ++
       Seq("--resume", WireSessionId.value(sessionId)) ++
-      Seq("--output-format", "stream-json", "-p", prompt)
+      Seq("--output-format", "stream-json")
 
   /** gemini refuses to run headless in a folder it doesn't consider "trusted"
     * (exit 55) and silently overrides `--approval-mode` back to `default`

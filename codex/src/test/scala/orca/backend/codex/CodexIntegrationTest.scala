@@ -87,7 +87,9 @@ class CodexIntegrationTest extends munit.FunSuite:
         s"expected resumed session to recall '42', got: ${second.output}"
       )
 
-  test("prompts over the argv size limit reach codex on fresh and resumed turns"):
+  test(
+    "prompts over the argv size limit reach codex on fresh and resumed turns"
+  ):
     // Linux caps one argv string at 131072 bytes (MAX_ARG_STRLEN).
     val argvLimit = 131072
     val filler =
