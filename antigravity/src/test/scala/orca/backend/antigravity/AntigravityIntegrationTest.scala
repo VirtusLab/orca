@@ -11,9 +11,9 @@ import orca.agents.{
   TurnDispatch,
   WireSessionId
 }
-import orca.backend.SupervisedBackend
+import orca.backend.{ChannelEvent, SupervisedBackend, TurnEvent}
 import orca.subprocess.OsProcCliRunner
-import orca.testkit.TempDirs
+import orca.testkit.{OpenTurn, TempDirs}
 
 /** End-to-end tests against the real `agy` CLI. Gated on `ORCA_INTEGRATION`;
   * requires `agy` installed and logged in.
@@ -113,3 +113,23 @@ class AntigravityIntegrationTest extends munit.FunSuite:
         config = config.copy(tools = ToolSet.ReadOnly)
       )
     assert(!os.exists(workDir / "w.txt"))
+
+  test("an interactive turn asks the user through ask_user"):
+    withBackend(): backend =>
+      val live = OpenTurn.interactive(backend)(
+        prompt =
+          "Ask the user for their favourite colour with the ask_user tool, " +
+            "then reply with only their answer.",
+        session = fresh,
+        displayPrompt = "ask colour",
+        config = config,
+        outputSchema = None
+      )
+      try
+        live.events.foreach:
+          case TurnEvent.Question(ChannelEvent.UserQuestion(_, respond)) =>
+            respond("TEAL")
+          case _ => ()
+        val Right(result) = live.awaitResult(): @unchecked
+        assert(result.output.toUpperCase.contains("TEAL"), result.output)
+      finally live.cancel()

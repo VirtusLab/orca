@@ -37,7 +37,8 @@ private[backend] object AskUserMcpServer:
     * otherwise the client times out, the agent synthesises a tool failure, and
     * a follow-up `ask_user` fires while the user is still typing. Each consumer
     * converts to its native unit (claude JSON ms, codex TOML sec, gemini
-    * settings.json ms, Netty `FiniteDuration`); keep in sync.
+    * settings.json ms, agy mcp_config.json sec, Netty `FiniteDuration`); keep
+    * in sync.
     */
   private[orca] val ToolTimeout: FiniteDuration = 1.hour
 

@@ -207,6 +207,17 @@ deny set, and adding `mcp(*)` turned the call into an `ERROR` step
 (`Permission denied for mcp(<server>/<tool>). Matches user-configured deny
 rule.`) and the server never ran the tool.
 
+Deny beats allow: `deny: [..., "mcp(*)"]` with `allow: ["mcp(orca/ask_user)"]`
+still denied `orca/ask_user`. No pattern excludes one server: `mcp(zed/*)`
+denied server `zed`, but `mcp(z*)`, `mcp([^o]*)` and `mcp([!o]*)` matched
+nothing. So a turn that denies `mcp(*)` cannot call `ask_user`.
+
+A `tools/call` times out after 3 minutes by default (`MCP tool call to server
+"orca" timed out after 3m0s`, an `ERROR` step). An entry's `timeoutSeconds:
+3600` let a 200 s call finish; `timeout` and `timeout_seconds` are accepted
+but ignored. Every update of an MCP step, `ERROR` included, carries
+`ServerName` and `ToolName`.
+
 ### 9. System prompt
 
 No flag. `systemPrompt`, `customInstructions`, `instructions` and `rules`
@@ -285,17 +296,19 @@ never pruned by agy; orca does not prune it either.
 `.agents/rules/` would edit the user's tree and collide with their own
 files.
 
-**ask_user:** on interactive turns, merge an `mcpServers.orca.url` entry into
-`<workDir>/.agents/mcp_config.json` and restore it at turn end. This is
-`GeminiSettings`' merge/restore/stale-entry design pointed at a different
-file (other servers and unknown keys preserved as `RawJson`, a created
-`.agents/` removed when left empty, same concurrency and crash-safety
-limits). The file needs a row in AGENTS.md's "What a run writes to disk".
-Autonomous turns write nothing. Every tool flag set below uses
-`always-proceed`, so the call needs no allow rule; but the restricted tiers
-deny `mcp(*)`, so `ask_user` on such a turn needs a narrower rule
-(unmeasured). Echo suppression keys on
-the `call_mcp_tool` step's `(conversation_id, step_index)`.
+**ask_user:** on interactive `ToolSet.Full` turns, merge an `mcpServers.orca`
+entry `{url, timeoutSeconds}` (the timeout rendering
+`AskUserMcpServer.ToolTimeout`) into `<workDir>/.agents/mcp_config.json` and
+restore it at turn end. The merge/restore/stale-entry logic is shared with
+gemini's `.gemini/settings.json` (`WorkspaceMcpConfig`: other servers and
+unknown keys preserved as `RawJson`, a created `.agents/` removed when left
+empty, same concurrency and crash-safety limits). `Full` runs under
+`always-proceed`, so the call needs no allow rule. Interactive turns on the
+restricted tool sets cannot ask questions: they deny `mcp(*)`, which no allow
+rule overrides and no pattern narrows (§8), and dropping it would let other
+MCP servers' tools through. They register nothing and get no `ask_user`
+hint. Autonomous turns write nothing. The decoder drops every update of a
+step whose `ServerName`/`ToolName` is exactly `orca`/`ask_user`.
 
 **Tool flags,** passed as `--settings '<json>'` (or `--dangerously-skip-permissions`):
 
@@ -334,10 +347,11 @@ conflicts with a configured effort.
   effect.
 - How the subagent's tokens are billed: they are not on the parent's wire,
   so turn usage under-counts any turn that invokes a subagent.
-- Whether agy times out an MCP `tools/call` that blocks for minutes (a slow
-  human answering `ask_user`), and how it treats an error reply to
-  `server/discover` (the probe stub answered `{}`). Verify both against
-  `AskUserMcpServer` in the gated integration suite.
+- How agy treats an error reply to `server/discover` (the probe stub answered
+  `{}`); the gated `ask_user` integration test passes against
+  `AskUserMcpServer`.
+- Whether `timeoutSeconds` is honoured up to the full hour; only 200 s was
+  measured.
 - Whether agy reads `.agents/mcp_config.json` from an ancestor directory
   when workDir is below the repository root. The docs say it walks up to the
   repository root. The probe used the root.

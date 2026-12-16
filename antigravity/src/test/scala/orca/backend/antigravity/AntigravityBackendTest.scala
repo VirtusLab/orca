@@ -6,6 +6,7 @@ import orca.agents.{
   AgentConfig,
   BackendTag,
   SessionId,
+  ToolSet,
   TurnDispatch,
   WireSessionId
 }
@@ -15,7 +16,7 @@ import orca.subprocess.{
   SpawnStubCliRunner,
   StubCliRunner
 }
-import orca.testkit.TempDirs
+import orca.testkit.{OpenTurn, TempDirs}
 
 class AntigravityBackendTest extends munit.FunSuite:
 
@@ -102,3 +103,54 @@ class AntigravityBackendTest extends munit.FunSuite:
         backend.sessions.dispatchFor(clientId).asTurnDispatch,
         TurnDispatch.Fresh
       )
+
+  private def mcpConfig(workDir: os.Path): os.Path =
+    workDir / ".agents" / "mcp_config.json"
+
+  /** Opens an interactive turn and hands `inTurn` the workDir and the stdin
+    * written, while the turn's resources are still held.
+    */
+  private def interactiveTurn(config: AgentConfig)(
+      inTurn: (os.Path, String) => Unit
+  ): os.Path =
+    val workDir = TempDirs.dir()
+    val process = successfulProcess()
+    SupervisedBackend.using(
+      new AntigravityBackend(new SpawnStubCliRunner(List(process)), workDir)
+    ): backend =>
+      val _ = OpenTurn.interactive(backend)(
+        "q",
+        clientId,
+        displayPrompt = "q",
+        config,
+        outputSchema = None
+      )
+      inTurn(workDir, process.writes.mkString)
+    workDir
+
+  test("an interactive Full turn registers the orca MCP server"):
+    val _ = interactiveTurn(AgentConfig(tools = ToolSet.Full)): (workDir, _) =>
+      val config = os.read(mcpConfig(workDir))
+      assert(config.contains("\"orca\":{\"url\":\"http://127.0.0.1:"), config)
+
+  test("an interactive Full turn folds the ask_user hint into the prompt"):
+    val _ = interactiveTurn(AgentConfig(tools = ToolSet.Full)): (_, stdin) =>
+      assert(stdin.contains("`ask_user`"), stdin)
+
+  test("the MCP registration is undone when the turn ends"):
+    val workDir =
+      interactiveTurn(AgentConfig(tools = ToolSet.Full))((_, _) => ())
+    assert(!os.exists(workDir / ".agents"), os.list(workDir))
+
+  test("an interactive ReadOnly turn cannot ask: no server, no hint"):
+    val _ = interactiveTurn(AgentConfig(tools = ToolSet.ReadOnly)):
+      (workDir, stdin) =>
+        assert(!os.exists(mcpConfig(workDir)), os.list(workDir))
+        assert(!stdin.contains("`ask_user`"), stdin)
+
+  test("an autonomous turn registers no MCP server"):
+    val workDir = TempDirs.dir()
+    val runner = new SpawnStubCliRunner(List(successfulProcess()))
+    SupervisedBackend.using(new AntigravityBackend(runner, workDir)): backend =>
+      val _ = backend.runAutonomous("q", clientId, AgentConfig())
+      assert(!os.exists(mcpConfig(workDir)), os.list(workDir))

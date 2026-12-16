@@ -62,7 +62,12 @@ private[antigravity] object AntigravityArgs:
     if config.model.exists(AntigravityModels.carriesEffort) then Seq.empty
     else CliArgs.flag("--effort", effort)(identity)
 
-  private case class ApprovalWiring(args: Seq[String], cell: EnforcementCell)
+  /** `deny` holds the rules the turn runs under; none means every permission is
+    * skipped.
+    */
+  private case class ApprovalWiring(deny: Seq[String], cell: EnforcementCell):
+    def args: Seq[String] =
+      if deny.isEmpty then SkipPermissions else denySettings(deny)
 
   // Deny rules need the `name(*)` form: agy accepts a bare name and ignores it.
   private val DenyWrites: Seq[String] = Seq("write_file(*)", "command(*)")
@@ -80,6 +85,12 @@ private[antigravity] object AntigravityArgs:
       s"""{"toolPermission":"always-proceed","permissions":{"deny":[$quoted]}}"""
     )
 
+  /** Whether the flags for `tools` let an MCP call run. agy has no way to
+    * exempt one server from an `mcp(*)` deny rule.
+    */
+  def runsMcp(tools: ToolSet, autoApprove: AutoApprove): Boolean =
+    !approvalWiring(tools, autoApprove).deny.contains(DenyMcp)
+
   private val SkipPermissions: Seq[String] =
     Seq("--dangerously-skip-permissions")
 
@@ -93,7 +104,7 @@ private[antigravity] object AntigravityArgs:
     tools match
       case ToolSet.ReadOnly =>
         ApprovalWiring(
-          denySettings(DenyWrites :+ DenyReadUrl :+ DenyMcp),
+          DenyWrites :+ DenyReadUrl :+ DenyMcp,
           EnforcementCell(
             Enforcement.Hard,
             "deny rules `write_file(*)`, `command(*)` and `mcp(*)` blocked edits, writes, shell and MCP tools from the workspace's `.agents/mcp_config.json`, subagents included (agy 1.5.32, measured 2026-12-16); `search_web` stays callable, since no rule denies it"
@@ -101,7 +112,7 @@ private[antigravity] object AntigravityArgs:
         )
       case ToolSet.NetworkOnly =>
         ApprovalWiring(
-          denySettings(DenyWrites :+ DenyMcp),
+          DenyWrites :+ DenyMcp,
           EnforcementCell(
             Enforcement.Hard,
             "deny rules `write_file(*)`, `command(*)` and `mcp(*)` blocked edits, writes, shell and MCP tools from the workspace's `.agents/mcp_config.json`, subagents included (agy 1.5.32, measured 2026-12-16); `search_web` is the network grant"
@@ -109,7 +120,7 @@ private[antigravity] object AntigravityArgs:
         )
       case ToolSet.NoTools =>
         ApprovalWiring(
-          denySettings(DenyReads +: DenyWrites :+ DenyReadUrl :+ DenyMcp),
+          DenyReads +: DenyWrites :+ DenyReadUrl :+ DenyMcp,
           EnforcementCell(
             Enforcement.PromptOnly,
             "deny rules blocked reads, writes, shell and MCP tools (agy 1.5.32, measured 2026-12-16), but no setting removes tools: `search_web` and subagent orchestration stay callable, so only the prompt withholds tool calls"
@@ -119,7 +130,7 @@ private[antigravity] object AntigravityArgs:
         autoApprove match
           case AutoApprove.All =>
             ApprovalWiring(
-              SkipPermissions,
+              Seq.empty,
               EnforcementCell(
                 Enforcement.Hard,
                 "`--dangerously-skip-permissions` (`always-proceed`) ran every tool (agy 1.5.32, measured 2026-12-16)"
@@ -127,7 +138,7 @@ private[antigravity] object AntigravityArgs:
             )
           case AutoApprove.Only(_) =>
             ApprovalWiring(
-              SkipPermissions,
+              Seq.empty,
               EnforcementCell(
                 Enforcement.Ignored,
                 "an allow list needs `request-review`, where every unlisted tool ends a headless turn with an empty answer and workspace writes are never gated (agy 1.5.32, measured 2026-12-16), so any `Only` set is widened to `--dangerously-skip-permissions`"

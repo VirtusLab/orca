@@ -89,8 +89,11 @@ stream-json`. Bare `antigravity` pins Gemini 4 Hydrogen. The model accessor is
 and is ignored for a model id that names its own effort
 (`gemini-4-hydrogen-high`).
 
-Structured output uses agy's `--json-schema`. Interactive calls cannot ask
-clarifying questions yet. The restricted tool sets deny tools by rule, but
+Structured output uses agy's `--json-schema`. Interactive calls with the full
+tool set can ask clarifying questions through Orca's `ask_user` bridge, which
+Orca registers in `.agents/mcp_config.json` for the turn. With a restricted
+tool set they cannot, since the rule that denies MCP tools also denies
+`ask_user`. The restricted tool sets deny tools by rule, but
 `search_web` cannot be denied, so `withReadOnly` still allows web search, and
 `NoTools` is enforced only by the prompt. A tool call agy denies in headless
 mode ends the turn as a failure.

@@ -13,13 +13,22 @@ import orca.backend.{
   TurnRequest
 }
 import orca.backend.antigravity.streamjson.OutboundMessage
+import orca.backend.mcp.{AskUserMcpServer, AskUserSession}
 import orca.effect.Host
 import orca.subprocess.CliRunner
+import orca.concurrency.defaultBufferCapacity
 import ox.Ox
 
 /** Antigravity CLI backend: each turn spawns `agy` with stream-json on both
   * stdin and stdout (ADR 0027). A conversation is resumed with `--conversation
   * <id>`, the id agy reported in the previous turn's `init` event.
+  *
+  * An interactive `ToolSet.Full` turn stands up the `ask_user` MCP host bridge
+  * ([[AskUserMcpServer]]) and registers it in the workspace's
+  * `.agents/mcp_config.json` ([[AntigravityMcpConfig]]). Interactive turns on
+  * the other tool sets cannot ask questions: their `mcp(*)` deny rule blocks
+  * every MCP call, an allow rule does not override it, and agy's rule patterns
+  * cannot exclude one server (agy 1.5.32, ADR 0027).
   */
 private[orca] class AntigravityBackend(
     cli: CliRunner,
@@ -61,6 +70,16 @@ private[orca] class AntigravityBackend(
       turn: TurnRequest[BackendTag.Antigravity.type]
   )(using Ox, Host): LiveTurn[BackendTag.Antigravity.type] =
     import turn.*
+    val askUser: Option[AskUserSession] =
+      Option.when(
+        mode.isInteractive && AntigravityArgs.runsMcp(
+          config.tools,
+          config.autoApprove
+        )
+      ):
+        val session = AskUserSession.allocate()
+        AntigravityMcpConfig.register(workDir, session.server.url)
+        session
     val effort = config.effort.map(EffortSupport.antigravity.wire)
     SubprocessSpawn.open("agy", events) {
       val args = dispatch match
@@ -72,7 +91,11 @@ private[orca] class AntigravityBackend(
     } { process =>
       process.writeLine(
         OutboundMessage.user(
-          SystemPromptComposer.foldIntoPrompt(config, prompt)
+          SystemPromptComposer.foldIntoPrompt(
+            config,
+            prompt,
+            extraHint = Option.when(askUser.isDefined)(AskUserMcpServer.Hint)
+          )
         )
       )
       process.closeStdin()
@@ -81,6 +104,7 @@ private[orca] class AntigravityBackend(
         configuredModel = config.model,
         openingPrompt = mode.openingPrompt,
         outputSchema = outputSchema,
-        askUser = AskUserChannel.Unavailable
+        askUser =
+          askUser.fold(AskUserChannel.Unavailable)(AskUserChannel.Mcp(_))
       )
     }

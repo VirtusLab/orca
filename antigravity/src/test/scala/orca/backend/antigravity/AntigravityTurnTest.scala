@@ -6,13 +6,15 @@ import orca.agents.{BackendTag, Model, WireSessionId}
 import orca.backend.{
   AgentResult,
   AskUserChannel,
+  ChannelEvent,
   LiveTurn,
   TurnEvent,
   TurnEventConformance
 }
+import orca.backend.mcp.AskUserSession
 import orca.events.Usage
 import orca.subprocess.FakePipedCliProcess
-import ox.{Ox, supervised}
+import ox.{Ox, forkUser, supervised}
 
 class AntigravityTurnTest extends munit.FunSuite:
 
@@ -118,15 +120,78 @@ class AntigravityTurnTest extends munit.FunSuite:
       events.toString
     )
 
+  /** The tool names shown for one MCP step on `server`/`tool` that goes
+    * `ACTIVE` then `finalState`.
+    */
+  private def shownMcpCall(server: String, tool: String, finalState: String)(
+      using Ox
+  ): List[TurnEvent] =
+    val step =
+      s""""conversation_id":"c","step_index":1,"step_type":"tool","tool_name":"call_mcp_tool","tool_info":{"name":"call_mcp_tool","parameters":{"Arguments":{},"ServerName":"$server","ToolName":"$tool"}"""
+    val (events, _) = succeeded(
+      replay(
+        List(
+          """{"event":"init","conversation_id":"c"}""",
+          s"""{"event":"step_update","step_update":{"state":"ACTIVE",$step}}}""",
+          s"""{"event":"step_update","step_update":{"state":"$finalState",$step,"output":"ok","error":{"message":"no"}}}}""",
+          """{"event":"result","result":{"conversation_id":"c","status":"SUCCESS","response":""}}"""
+        )
+      )
+    )
+    events.filter:
+      case _: (TurnEvent.AssistantToolCall | TurnEvent.ToolResult) => true
+      case _                                                       => false
+
   liveTest("an MCP call is named after its server and tool"):
+    assertEquals(
+      shownMcpCall("github", "get_issue", "DONE").collect:
+        case TurnEvent.AssistantToolCall(name, _) => name
+      ,
+      List("github/get_issue")
+    )
+
+  liveTest("a failed orca ask_user step is dropped"):
+    assertEquals(shownMcpCall("orca", "ask_user", "ERROR"), Nil)
+
+  liveTest("another server's ask_user tool is shown"):
+    assertEquals(shownMcpCall("other", "ask_user", "DONE").size, 2)
+
+  liveTest("an orca tool other than ask_user is shown"):
+    assertEquals(shownMcpCall("orca", "ask_user_later", "DONE").size, 2)
+
+  liveTest("every update of an orca ask_user step is dropped"):
     val (events, _) = succeeded(replay(resource("mcp-call.jsonl")))
     assert(
-      events.exists:
-        case TurnEvent.AssistantToolCall("orca/ask_user", _) => true
-        case _                                               => false
+      !events.exists:
+        case TurnEvent.AssistantToolCall(name, _)   => name.contains("ask_user")
+        case TurnEvent.ToolResult(name, _, content) =>
+          name.exists(_.contains("ask_user")) || content.contains("TEAL")
+        case _ => false
       ,
       events.toString
     )
+
+  liveTest("an ask_user question surfaces as a UserQuestion and is answered"):
+    val askUser = AskUserSession.allocate()
+    val process = new FakePipedCliProcess()
+    val live = AntigravityTurn(
+      process,
+      configuredModel = None,
+      openingPrompt = None,
+      outputSchema = None,
+      askUser = AskUserChannel.Mcp(askUser)
+    )
+    assert(live.canAskUser)
+    val answer = forkUser(askUser.bridge.ask("Which colour?"))
+    live.events.next() match
+      case TurnEvent.Question(ChannelEvent.UserQuestion(question, respond)) =>
+        assertEquals(question, "Which colour?")
+        respond("teal")
+      case other => fail(s"expected a question; got: $other")
+    assertEquals(answer.join(), "teal")
+    process.closeStdout()
+    process.closeStderr()
+    val _ = live.events.toList
 
   liveTest("turn usage sums every model request's usage"):
     val (_, result) = succeeded(replay(resource("tool-calls.jsonl")))

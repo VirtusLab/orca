@@ -22,6 +22,7 @@ import orca.backend.antigravity.streamjson.{
   StepRef,
   StepState
 }
+import orca.backend.mcp.AskUserMcpServer
 import orca.effect.Host
 import orca.subprocess.PipedCliProcess
 import ox.Ox
@@ -32,6 +33,9 @@ import ox.Ox
   * A message is one model request: an `agent_response` step's text plus the
   * tool calls it made, which agy reports after that step. Turn usage is the sum
   * of the step usages, since `result.usage` covers the whole conversation.
+  * Every update of an `ask_user` MCP step is dropped: the bridge already
+  * surfaced the question, and each update names the server and tool, so no call
+  * has to be remembered.
   *
   * @param configuredModel
   *   the `--model` the turn was spawned with, reported when `init` names none
@@ -67,6 +71,8 @@ private[antigravity] final class AntigravityDecoder(
         )
       case InboundEvent.AgentResponse(step, _, textDelta, usage) =>
         agentResponse(state, step, textDelta, usage)
+      case InboundEvent.ToolStep(_, _, _, _, Some(AskUser), _, _) =>
+        Step.continue(state)
       case InboundEvent.ToolStep(
             step,
             stepState,
@@ -207,6 +213,10 @@ private[antigravity] final class AntigravityDecoder(
       mcp: Option[McpTarget]
   ): String =
     mcp.fold(toolName.getOrElse(UnnamedTool))(t => s"${t.server}/${t.tool}")
+
+  /** The `ask_user` tool as agy names an MCP call to it. */
+  private val AskUser =
+    McpTarget(AskUserMcpServer.ServerName, AskUserMcpServer.ToolSlug)
 
   private val SubagentTool = "invoke_subagent"
   private val UnnamedTool = "tool"
