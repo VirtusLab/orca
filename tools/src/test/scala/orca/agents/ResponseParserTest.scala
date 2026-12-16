@@ -5,8 +5,6 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.ConfiguredJsonValueCodec
 case class ParsedSample(name: String, count: Int)
     derives ConfiguredJsonValueCodec
 
-// A list-valued payload, for the input-envelope regression.
-
 class ResponseParserTest extends munit.FunSuite:
   private val expected = ParsedSample("widget", 3)
 

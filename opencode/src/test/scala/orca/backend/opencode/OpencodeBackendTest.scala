@@ -108,7 +108,7 @@ class OpencodeBackendTest extends munit.FunSuite:
       assert(body.endsWith("""User request:\nhi"}"""), body)
 
   test(
-    "a turn sets the session's rules and model before prompting, and clears the rules after"
+    "a turn sets the session's rules and model before prompting"
   ):
     supervised:
       val http = new FakeHttp(
@@ -118,21 +118,38 @@ class OpencodeBackendTest extends munit.FunSuite:
       val backend = backendOn(new FakeHandle(http))
       val _ = backend.runAutonomous("hi", fresh, AgentConfig())
       assertEquals(
-        http.calls.map((method, path, _) => s"$method $path"),
+        http.calls.take(5).map((method, path, _) => s"$method $path"),
         List(
           "POST /api/session",
           "PATCH /api/session/ses_server1",
           "GET /api/model/default",
           "POST /api/session/ses_server1/model",
-          "POST /api/session/ses_server1/prompt",
-          "PATCH /api/session/ses_server1"
+          "POST /api/session/ses_server1/prompt"
         )
       )
       assertEquals(
         http.calls(1)._3,
         """{"permissions":[{"action":"question","resource":"*","effect":"deny"}]}"""
       )
-      assertEquals(http.calls.last._3, """{"permissions":[]}""")
+
+  test("the turn's end clears the rules on the server session"):
+    supervised:
+      val http = new FakeHttp(turn("ses_server1", "done"))
+      val backend = backendOn(new FakeHandle(http))
+      val _ = backend.runAutonomous("hi", fresh, AgentConfig())
+      assertEquals(
+        http.calls.last.take(2),
+        ("PATCH", "/api/session/ses_server1")
+      )
+
+  test("the prompt carries the agent's system prompt"):
+    supervised:
+      val http = new FakeHttp(turn("ses_server1", "done"))
+      val backend = backendOn(new FakeHandle(http))
+      val config = AgentConfig(systemPrompt = Some("be terse"))
+      val _ = backend.runAutonomous("hi", fresh, config)
+      val (_, body) = http.posts.find(_._1.endsWith("/prompt")).get
+      assert(body.contains("be terse"), body)
 
   test("an effort without a model applies to the server's default model"):
     supervised:

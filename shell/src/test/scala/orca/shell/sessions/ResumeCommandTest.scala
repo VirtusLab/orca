@@ -58,6 +58,12 @@ class ResumeCommandTest extends munit.FunSuite:
       )
     )
 
+  test("an opencode session with an invalid wireId gets no preparation"):
+    assertEquals(
+      ResumeCommand.preparation(session(BackendTag.Opencode, Some("-rf"))),
+      None
+    )
+
   test("other harnesses resume without preparation"):
     assertEquals(
       ResumeCommand.preparation(

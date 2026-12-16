@@ -106,6 +106,20 @@ private[shell] object SessionAction:
     * resume"/"resume failed" message without ever spawning a process on the
     * former; Right carries the resumed child's exit code.
     */
+  /** Runs a [[ResumeCommand.preparation]]; Left says why it failed. */
+  private def prepare(
+      argv: Seq[String],
+      workDir: os.Path
+  ): Either[String, Unit] =
+    try
+      val result = QuietProc.call(argv, cwd = workDir)
+      if result.exitCode == 0 then Right(())
+      else
+        Left(
+          s"`${argv.take(2).mkString(" ")}` exited ${result.exitCode}: ${result.err.text().trim}"
+        )
+    catch case NonFatal(e) => Left(e.getMessage)
+
   def resume(
       terminal: Terminal,
       selection: SessionSelection
@@ -128,9 +142,10 @@ private[shell] object SessionAction:
             ResumeCommand
               .preparation(selection.session)
               .foreach: prep =>
-                try
-                  val _ = QuietProc.call(prep, cwd = workDir)
-                catch case NonFatal(_) => ()
+                prepare(prep, workDir).left.foreach: reason =>
+                  ShellOutput.info(
+                    s"couldn't clear orca's tool limits on this session, so the agent may refuse tools — $reason"
+                  )
             try
               val exitCode = ChildTerminal.withChild(terminal):
                 Spawn.inheritingStdio(argv, workDir)
