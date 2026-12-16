@@ -971,5 +971,6 @@ class AgentTest extends munit.FunSuite:
     def retry(
         failedResponse: String,
         parseError: String,
+        outputSchema: String,
         mode: StructuredOutputMode
     ): String = ???

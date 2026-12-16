@@ -43,11 +43,26 @@ class DefaultPromptsTest extends munit.FunSuite:
     assert(!prompt.contains("raw JSON only"))
 
   test("retry prompt for a RawText backend repeats the raw-JSON rules"):
-    val prompt = DefaultPrompts
-      .retry(failed, parseError, StructuredOutputMode.RawText)
+    val prompt = DefaultPrompts.retry(
+      failedResponse = failed,
+      parseError = parseError,
+      outputSchema = schema,
+      mode = StructuredOutputMode.RawText
+    )
     assert(prompt.contains(failed))
     assert(prompt.contains(parseError))
     assert(prompt.contains("no markdown code fences"))
+
+  test("retry prompt for a RawText backend ends with the schema"):
+    // The terminal shows the corrective prompt as one truncated line, so the
+    // parse error must come before the schema.
+    val prompt = DefaultPrompts.retry(
+      failedResponse = failed,
+      parseError = parseError,
+      outputSchema = schema,
+      mode = StructuredOutputMode.RawText
+    )
+    assert(prompt.stripTrailing.endsWith(schema), prompt)
 
   test("retry turn on a RawText backend repeats the output schema"):
     // A RawText backend has no schema flag, and the schema went out once,
@@ -85,12 +100,17 @@ class DefaultPromptsTest extends munit.FunSuite:
   test("retry prompt for a Tool backend asks for the tool call instead"):
     // A corrective turn that asked for raw JSON would talk the model out of the
     // tool call the drain and the result extraction both expect.
-    val prompt = DefaultPrompts
-      .retry(failed, parseError, StructuredOutputMode.Tool)
+    val prompt = DefaultPrompts.retry(
+      failedResponse = failed,
+      parseError = parseError,
+      outputSchema = schema,
+      mode = StructuredOutputMode.Tool
+    )
     assert(prompt.contains(failed))
     assert(prompt.contains(parseError))
     assert(prompt.contains("calling the StructuredOutput tool"))
     assert(!prompt.contains("raw JSON only"))
+    assert(!prompt.contains(schema))
 
   test(
     "interactive prompt embeds input and schema and does not ask for a marker"
