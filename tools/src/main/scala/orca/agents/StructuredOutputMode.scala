@@ -15,6 +15,6 @@ enum StructuredOutputMode:
 
   /** The final reply text IS the JSON value. Whatever the CLI constrains on
     * top, the prompt is the only contract that holds on every turn, so it ships
-    * the schema and the raw-JSON rules. Codex, gemini, pi.
+    * the schema and the raw-JSON rules. Codex, gemini, antigravity, pi.
     */
   case RawText

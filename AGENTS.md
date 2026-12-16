@@ -207,9 +207,11 @@ most easily broken:
   opencode persists sessions in its own global on-disk store independent of
   orca's per-run `opencode serve` process, so a fresh server spawned after a
   kill/restart resumes a committed `resumeWireId` the same way the file-probed
-  backends do, live-verified 2026-07-08) — and the `IdScheme`: `ClientClaimed`
+  backends do, live-verified 2026-07-08; antigravity's probe looks the id up
+  in `agy conversations list`, agy's store for every directory) — and the
+  `IdScheme`: `ClientClaimed`
   (claude/pi — the client id IS the wire id, put on the wire at spawn) or
-  `ServerMinted` (codex/gemini/opencode — the server mints the wire id, learned
+  `ServerMinted` (codex/gemini/antigravity/opencode — the server mints the wire id, learned
   from the protocol and registered after the turn). `Agent` is a final class
   over one `AgentBackend` instance; its `dispatchFor` / `resumeWireId` /
   `rehydrateResumeWireId` read that backend's `sessions`, and every builder

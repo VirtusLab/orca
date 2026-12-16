@@ -367,9 +367,9 @@ final class Agent[B <: BackendTag] private (
   /** The [[WireSessionId]] to resume `client` ([[SessionId]], orca's stable
     * handle) against, or `None` if unknown or not durably resumable — equal to
     * `client` where the client id IS the wire id (claude, pi), a learned
-    * server-thread id for codex/gemini/opencode, `None` for a backend whose
-    * sessions don't outlive the attempt. The flow runtime reads this after a
-    * turn to persist it into the session store.
+    * server-thread id for codex/gemini/antigravity/opencode, `None` for a
+    * backend whose sessions don't outlive the attempt. The flow runtime reads
+    * this after a turn to persist it into the session store.
     */
   private[orca] def resumeWireId(
       client: SessionId[B]

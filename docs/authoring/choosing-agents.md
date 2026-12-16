@@ -74,8 +74,9 @@ val limited =
 ```
 
 `AutoApprove.Only` fits interactive flows, where a human answers anything
-outside the set. Only claude enforces the set per tool; codex and gemini
-cannot restrict per tool, so `Only` becomes full auto-approval there.
+outside the set. Only claude enforces the set per tool; codex, gemini and
+antigravity cannot restrict per tool, so `Only` becomes full auto-approval
+there.
 
 ```{warning}
 In an autonomous turn nobody can answer the prompt, so a call outside the set

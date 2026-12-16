@@ -40,9 +40,10 @@ private[backend] object SystemPromptComposer:
     * wait for a result that can never arrive.
     *
     * The rule states the turn boundary rather than a process model, because the
-    * two differ per backend: claude, codex, gemini and pi are spawned per turn,
-    * while opencode's agent runs inside a `serve` process shared by the whole
-    * run, where a background command genuinely does survive.
+    * two differ per backend: claude, codex, gemini, antigravity and pi are
+    * spawned per turn, while opencode's agent runs inside a `serve` process
+    * shared by the whole run, where a background command genuinely does
+    * survive.
     */
   val BackgroundWorkAbandonedAtTurnEnd: String =
     PromptResource.load(

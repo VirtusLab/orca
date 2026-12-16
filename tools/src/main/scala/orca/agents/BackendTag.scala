@@ -50,9 +50,9 @@ private[orca] object SessionId:
 
   /** Returns `true` iff `id` is safe to embed in a file path, regex, or URL
     * without further escaping: 1–200 characters from `[A-Za-z0-9_-]`, covering
-    * all legitimate ids (UUIDs for claude/codex/gemini; `ses_…` for opencode).
-    * Rejects `.`, `/`, `*`, `[`, `?`, `#`, `..` and anything else that could
-    * enable path traversal, regex injection, or URL injection.
+    * all legitimate ids (UUIDs for claude/codex/gemini/antigravity; `ses_…` for
+    * opencode). Rejects `.`, `/`, `*`, `[`, `?`, `#`, `..` and anything else
+    * that could enable path traversal, regex injection, or URL injection.
     *
     * The predicate behind [[parse]] and the write-policy guards
     * ([[orca.backend.SessionSupport.register]] /
@@ -83,10 +83,10 @@ private[orca] object SessionId:
 
 /** The id a backend actually resumes a conversation against on the wire —
   * distinct from [[SessionId]], orca's stable client handle. For claude (and
-  * pi's claimed ids) the two coincide; for codex/gemini/opencode the wire id is
-  * a server-minted thread id learned from the protocol. A separate opaque type
-  * makes returning a wire id as the caller's handle — or resuming against a
-  * client id — a compile error.
+  * pi's claimed ids) the two coincide; for codex/gemini/antigravity/opencode
+  * the wire id is a server-minted thread id learned from the protocol. A
+  * separate opaque type makes returning a wire id as the caller's handle — or
+  * resuming against a client id — a compile error.
   */
 private[orca] opaque type WireSessionId[B <: BackendTag] = String
 

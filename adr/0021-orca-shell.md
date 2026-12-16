@@ -277,6 +277,11 @@ rather than the brief's optional step: it is instant and side-effect-free,
 so a skip option would only produce worse defaults. No `--version` probing
 in v1 (consistent with discovery's "resolves ≠ is-right" stance).
 
+> **Amendment (2026-12-16).** Binary and settings names can differ: detection
+> probes each tag's `BackendTag.binary`, not its settings name. Antigravity is
+> `antigravity` in settings and `agy` on `PATH`; the other harnesses' binary
+> equals their settings name. Antigravity follows Gemini in the order.
+
 Step 2 — preferred harness for planning / coding / review, then a model step
 for that harness. claude and codex get a curated select (values are
 CLI-resolved ALIASES — `fable`/`opus`/`sonnet` for claude,
