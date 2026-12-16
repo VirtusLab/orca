@@ -105,14 +105,14 @@ class GeminiIntegrationTest extends munit.FunSuite:
     withBackend: backend =>
       val session = fresh
       val freshTurn = backend.runAutonomous(
-        prompt = oversized(4127, 8361),
+        prompt = oversized(first = 4127, second = 8361),
         session = session,
         config = unsandboxed
       )
-      assertBoth(freshTurn.output, 4127, 8361)
+      assertBoth(freshTurn.output, first = 4127, second = 8361)
       val resumedTurn = backend.runAutonomous(
-        prompt = oversized(5309, 7243),
+        prompt = oversized(first = 5309, second = 7243),
         session = session,
         config = unsandboxed
       )
-      assertBoth(resumedTurn.output, 5309, 7243)
+      assertBoth(resumedTurn.output, first = 5309, second = 7243)

@@ -252,13 +252,12 @@ class GeminiBackendTest extends munit.FunSuite:
   test("a prompt over gemini's stdin limit fails before spawning"):
     val runner = new SpawnStubCliRunner(List(successfulProcess()))
     withBackend(runner): backend =>
-      val ex = intercept[OrcaFlowException]:
+      val _ = intercept[GeminiPrompt.TooLarge]:
         backend.runAutonomous(
-          "x" * GeminiBackend.MaxStdinBytes,
+          "x" * GeminiPrompt.MaxStdinBytes,
           clientSid,
           AgentConfig()
         )
-      assert(ex.getMessage.contains("stdin"), ex.getMessage)
     assert(runner.calls.isEmpty, runner.calls.size)
 
   test("a prompt write gemini exited before reading still reports the exit"):

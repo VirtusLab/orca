@@ -20,12 +20,11 @@ import orca.backend.{
   SubprocessSpawn,
   SystemPromptComposer
 }
-import orca.OrcaFlowException
 import orca.backend.mcp.{AskUserMcpServer, AskUserSession}
 import orca.effect.Host
 import orca.subprocess.CliRunner
 import orca.concurrency.defaultBufferCapacity
-import orca.prelude.utf8Bytes
+import orca.prelude.orThrow
 import ox.Ox
 
 /** Gemini backend. Both autonomous and interactive paths drive `gemini
@@ -113,12 +112,7 @@ private[orca] class GeminiBackend(
       prompt,
       extraHint = Option.when(askUser.isDefined)(AskUserMcpServer.Hint)
     )
-    // `writeLine` appends a newline, which counts towards the limit.
-    val promptBytes = utf8Bytes(finalPrompt).length + 1
-    if promptBytes > GeminiBackend.MaxStdinBytes then
-      throw OrcaFlowException(
-        s"gemini prompt is $promptBytes bytes; gemini reads at most ${GeminiBackend.MaxStdinBytes} bytes of stdin and would drop the rest"
-      )
+    val stdinPrompt = GeminiPrompt(finalPrompt).orThrow
     SubprocessSpawn.open("gemini", events) {
       val args = dispatch match
         case Dispatch.Resume(serverId, _) =>
@@ -131,7 +125,7 @@ private[orca] class GeminiBackend(
       // `--resume` turns alike, and reads stdin as empty if nothing arrives
       // within 500 ms of starting to read (gemini-cli 0.50.0 source, probed
       // 2026-12-16).
-      SubprocessSpawn.sendPrompt(process, finalPrompt)
+      SubprocessSpawn.sendPrompt(process, stdinPrompt.text)
       GeminiTurn(
         process,
         openingPrompt = mode.openingPrompt,
@@ -140,10 +134,3 @@ private[orca] class GeminiBackend(
           askUser.fold(AskUserChannel.Unavailable)(AskUserChannel.Mcp(_))
       )
     }
-
-private[gemini] object GeminiBackend:
-
-  /** gemini truncates stdin past this many bytes and runs the turn on the rest
-    * (gemini-cli 0.50.0 `readStdin`).
-    */
-  val MaxStdinBytes: Int = 8 * 1024 * 1024
