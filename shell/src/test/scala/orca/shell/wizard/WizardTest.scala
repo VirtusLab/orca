@@ -680,6 +680,7 @@ class WizardTest extends munit.FunSuite:
     assertEquals(ModelCatalog.curated(BackendTag.Opencode), Nil)
     assertEquals(ModelCatalog.curated(BackendTag.Pi), Nil)
     assertEquals(ModelCatalog.curated(BackendTag.Gemini), Nil)
+    assertEquals(ModelCatalog.curated(BackendTag.Antigravity), Nil)
     assertEquals(
       ModelCatalog.curated(BackendTag.Codex).map(_._1),
       List("gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna")
@@ -728,12 +729,17 @@ class WizardTest extends munit.FunSuite:
     )
 
   test(
-    "freeTextHint hints at the opencode and pi model formats, nothing elsewhere"
+    "freeTextHint hints at the opencode, pi and antigravity model formats, nothing elsewhere"
   ):
     assert(
       ModelCatalog.freeTextHint(BackendTag.Opencode).contains("provider/model")
     )
     assert(ModelCatalog.freeTextHint(BackendTag.Pi).contains(":thinking"))
+    assert(
+      ModelCatalog
+        .freeTextHint(BackendTag.Antigravity)
+        .contains("gemini-4-hydrogen-high")
+    )
     assertEquals(ModelCatalog.freeTextHint(BackendTag.Gemini), "")
 
   test(

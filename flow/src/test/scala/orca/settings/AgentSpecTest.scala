@@ -87,6 +87,22 @@ class AgentSpecTest extends FunSuite:
       )
     )
 
+  test("parse of antigravity:model@effort sets the effort"):
+    assertEquals(
+      fields("antigravity:gemini-4-hydrogen@xhigh"),
+      Right(
+        (BackendTag.Antigravity, Some("gemini-4-hydrogen"), Some(Effort.XHigh))
+      )
+    )
+
+  test("parse of an effort antigravity does not accept is a Left"):
+    assertEquals(
+      AgentSpec.parse("antigravity@minimal"),
+      Left(
+        "antigravity has no `minimal` effort; it accepts low, medium, high, xhigh"
+      )
+    )
+
   test("parse of an effort on gemini is a Left"):
     assertEquals(
       AgentSpec.parse("gemini@high"),
