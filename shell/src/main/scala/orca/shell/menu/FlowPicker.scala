@@ -1,5 +1,6 @@
 package orca.shell.menu
 
+import orca.effect.FileSystem
 import orca.shell.ShellEnv
 import orca.shell.actions.FlowResolution
 import orca.shell.flows.DiscoveredFlow
@@ -12,7 +13,7 @@ private[menu] object FlowPicker:
     * guard tripping, or built-in extraction hitting a full-disk/permission
     * error) is reported and the caller gets `None`.
     */
-  def listFlows(using ShellEnv): Option[List[DiscoveredFlow]] =
+  def listFlows(using ShellEnv, FileSystem): Option[List[DiscoveredFlow]] =
     FlowResolution.list match
       case Left(message) =>
         ShellOutput.error(message)
@@ -24,7 +25,8 @@ private[menu] object FlowPicker:
     * Cancelled, so the menu redraws instead of the shell crashing.
     */
   def selectFlow(ui: ShellUi, title: String)(using
-      ShellEnv
+      ShellEnv,
+      FileSystem
   ): Option[DiscoveredFlow] =
     listFlows.flatMap(pickFlow(ui, title, _))
 

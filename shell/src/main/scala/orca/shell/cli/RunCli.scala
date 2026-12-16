@@ -1,5 +1,6 @@
 package orca.shell.cli
 
+import orca.effect.FileSystem
 import orca.RawArgs
 import orca.shell.ShellEnv
 import orca.shell.actions.FlowResolution
@@ -25,7 +26,7 @@ private[cli] object RunCli:
       args: RawArgs,
       honorPin: Boolean,
       tty: Boolean
-  )(using env: ShellEnv): Int =
+  )(using env: ShellEnv, fs: FileSystem): Int =
     complete:
       for
         checked <- args.checked.left.map(usageFailure)

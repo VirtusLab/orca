@@ -1,5 +1,6 @@
 package orca.shell.create
 
+import orca.effect.FileSystem
 import orca.agents.BackendTag
 import orca.settings.{AgentSpec, SettingsFile, SettingsScope}
 import orca.shell.{OrcaBuild, ShellEnv, Tier}
@@ -286,7 +287,8 @@ private[shell] object FlowAuthoring:
     * overwritten. A dangling symlink counts as a collision.
     */
   def prepareTarget(tier: Tier, fileName: String)(using
-      ShellEnv
+      ShellEnv,
+      FileSystem
   ): Either[String, FlowDestination] =
     val flowPath = tier.ensureFlowsDir / normalizedFileName(fileName)
     if os.exists(flowPath, followLinks = false) then
@@ -299,7 +301,8 @@ private[shell] object FlowAuthoring:
     * name is uniquified rather than refused.
     */
   def prepareAutoTarget(tier: Tier, baseName: String)(using
-      ShellEnv
+      ShellEnv,
+      FileSystem
   ): FlowDestination =
     val normalized = normalizedFileName(baseName)
     val stem = normalized.stripSuffix(".sc")
@@ -333,7 +336,8 @@ private[shell] object FlowAuthoring:
     * propagating as an uncaught exception.
     */
   def safePrepareTarget(tier: Tier, fileName: String)(using
-      ShellEnv
+      ShellEnv,
+      FileSystem
   ): Either[String, FlowDestination] =
     try prepareTarget(tier, fileName)
     catch

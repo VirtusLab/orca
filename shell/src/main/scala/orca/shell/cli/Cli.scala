@@ -16,7 +16,7 @@ import orca.shell.{ShellEnv, Tier, WorktreeScan}
 import orca.shell.run.LaunchResult
 import orca.shell.sessions.ObservedStatus
 import orca.shell.ui.ShellUi
-import orca.effect.TtyProbe
+import orca.effect.{Host, TtyProbe}
 
 /** Exit codes shared by every subcommand (ADR 0021 §10/§4). */
 private[shell] object ExitCodes:
@@ -95,13 +95,13 @@ private[shell] object Cli:
         case "global"  => Right(Tier.Global)
         case other     => Left(s"expected 'project' or 'global', got '$other'")
 
-  private def parser(using ShellEnv): ParserForMethods[CliCommands] =
+  private def parser(using ShellEnv, Host): ParserForMethods[CliCommands] =
     ParserForMethods(CliCommands())
 
   /** Every subcommand's dispatch name, kebab-mapped from its method name —
     * `Main.main`'s single source of truth for "is this token a subcommand".
     */
-  def commandNames(using ShellEnv): Set[String] =
+  def commandNames(using ShellEnv, Host): Set[String] =
     parser.mains.value.map(_.name(nameMapper)).toSet
 
   /** Runs `args` (the full argv, subcommand name included) and returns the
@@ -113,7 +113,7 @@ private[shell] object Cli:
     * unresolvable subcommand) is a usage error, `Right` is the invoked method's
     * own returned exit code.
     */
-  def dispatch(args: Seq[String])(using ShellEnv): Int =
+  def dispatch(args: Seq[String])(using ShellEnv, Host): Int =
     require(
       args.nonEmpty,
       "dispatch requires a non-empty argv — Main.main only calls this after " +
@@ -135,9 +135,9 @@ private[shell] object Cli:
   /** `orca <name> --help`'s text: `name`'s own mainargs-rendered signature and
     * arg docs, or `None` if `name` isn't a known subcommand.
     */
-  private[cli] def commandHelp(name: String)(using
-      ShellEnv
-  ): Option[String] =
+  private[cli] def commandHelp(
+      name: String
+  )(using ShellEnv, Host): Option[String] =
     parser.mains.value
       .find(_.name(nameMapper) == name)
       .map: m =>
@@ -198,7 +198,7 @@ private[shell] object Cli:
   * `actions/` layer the interactive menu also calls, so behavior matches the
   * menu's prompting flows, minus the prompts.
   */
-private[cli] class CliCommands(using env: ShellEnv):
+private[cli] class CliCommands(using env: ShellEnv, host: Host):
   import Cli.isTty
 
   @main(

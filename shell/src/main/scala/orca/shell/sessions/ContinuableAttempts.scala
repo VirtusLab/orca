@@ -1,7 +1,7 @@
 package orca.shell.sessions
 
+import orca.effect.FileSystem
 import orca.{AttemptId, OrcaDir}
-import orca.runner.LiveHost.given
 import orca.runlog.{RunEvent, RunEventReader}
 
 import java.time.Instant
@@ -62,7 +62,7 @@ private[shell] object ContinuableAttempts:
       own: os.Path,
       otherWorktrees: List[os.Path],
       processAlive: AttemptRecord => Boolean
-  ): AttemptListing =
+  )(using FileSystem): AttemptListing =
     val perDir =
       readRunsDir(own, processAlive) ::
         otherWorktrees.map(guarded(_, processAlive))
@@ -85,7 +85,7 @@ private[shell] object ContinuableAttempts:
   def newestSessionCount(
       own: os.Path,
       otherWorktrees: List[os.Path]
-  ): Option[Int] =
+  )(using FileSystem): Option[Int] =
     val logs = datedEventLogs(own) ++
       otherWorktrees.flatMap(dir => Try(datedEventLogs(dir)).getOrElse(Nil))
     newestWithSessions(logs.sortBy(-_.mtime), None).map(_.sessions)
@@ -97,7 +97,9 @@ private[shell] object ContinuableAttempts:
   /** `workDir`'s event logs with their mtimes; a log that vanished since it was
     * listed (pruned) is left out.
     */
-  private def datedEventLogs(workDir: os.Path): List[DatedLog] =
+  private def datedEventLogs(workDir: os.Path)(using
+      FileSystem
+  ): List[DatedLog] =
     val dir = OrcaDir.cacheRunsPath(workDir)
     OrcaDir.assertNoOrcaSymlinks(workDir, dir)
     if !os.exists(dir) then Nil
@@ -109,7 +111,7 @@ private[shell] object ContinuableAttempts:
   @tailrec private def newestWithSessions(
       logs: List[DatedLog],
       newest: Option[AttemptSessions]
-  ): Option[AttemptSessions] =
+  )(using FileSystem): Option[AttemptSessions] =
     logs match
       case log :: rest
           if !newest.exists(n => log.mtime < n.startedAt.toEpochMilli) =>
@@ -126,7 +128,9 @@ private[shell] object ContinuableAttempts:
   /** The attempts in `log` that [[list]] would offer, with their session
     * counts.
     */
-  private def attemptsWithSessions(log: os.Path): List[AttemptSessions] =
+  private def attemptsWithSessions(
+      log: os.Path
+  )(using FileSystem): List[AttemptSessions] =
     RunEventReader
       .readOnly(log, CountedTypes)
       .groupBy(_.attempt)
@@ -138,7 +142,7 @@ private[shell] object ContinuableAttempts:
   private def guarded(
       workDir: os.Path,
       processAlive: AttemptRecord => Boolean
-  ): AttemptListing =
+  )(using FileSystem): AttemptListing =
     try readRunsDir(workDir, processAlive)
     catch
       case NonFatal(e) =>
@@ -154,7 +158,7 @@ private[shell] object ContinuableAttempts:
   private def readRunsDir(
       workDir: os.Path,
       processAlive: AttemptRecord => Boolean
-  ): AttemptListing =
+  )(using FileSystem): AttemptListing =
     val dir = OrcaDir.cacheRunsPath(workDir)
     OrcaDir.assertNoOrcaSymlinks(workDir, dir)
     if !os.exists(dir) then AttemptListing(Nil, Nil)
@@ -165,7 +169,9 @@ private[shell] object ContinuableAttempts:
   /** The event log of every run under `dir`, refusing a symlinked run directory
     * or log as [[list]] refuses a symlinked `.orca`.
     */
-  private def eventLogs(workDir: os.Path, dir: os.Path): List[os.Path] =
+  private def eventLogs(workDir: os.Path, dir: os.Path)(using
+      FileSystem
+  ): List[os.Path] =
     os.list(dir)
       .toList
       .map(_ / OrcaDir.EventLogName)
@@ -176,7 +182,7 @@ private[shell] object ContinuableAttempts:
   private def readEventLog(
       file: os.Path,
       processAlive: AttemptRecord => Boolean
-  ): AttemptListing =
+  )(using FileSystem): AttemptListing =
     readEvents(file) match
       case Left(warning) => AttemptListing(Nil, List(warning))
       case Right(events) => listAttempts(file, events, processAlive)
@@ -184,7 +190,9 @@ private[shell] object ContinuableAttempts:
   /** Every decodable event in `file`. An unreadable file is a warning: its
     * attempts would otherwise drop out of the listing unnoticed.
     */
-  private def readEvents(file: os.Path): Either[String, List[RunEvent]] =
+  private def readEvents(
+      file: os.Path
+  )(using FileSystem): Either[String, List[RunEvent]] =
     RunEventReader
       .readOrError(file)
       .left

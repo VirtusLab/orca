@@ -1,6 +1,6 @@
 package orca.shell.actions
 
-import orca.runner.LiveHost.given
+import orca.effect.{FileSystem, Processes}
 import orca.gitref.Head
 import orca.lifecycle.RoleAgents
 import orca.settings.{AgentSpec, StackKey}
@@ -55,7 +55,7 @@ private[shell] object ConfigSummary:
     * branch to name — `workDir` isn't a git repo, or git failed for any other
     * reason. Best-effort like the other lines here: the menu must still paint.
     */
-  def branchLine(workDir: os.Path): Option[String] =
+  def branchLine(workDir: os.Path)(using Processes): Option[String] =
     scala.util
       .Try(
         new OsGitTool(workDir).head()
@@ -75,7 +75,7 @@ private[shell] object ConfigSummary:
     * [[StackAction.status]]'s own error as a one-line warning instead of
     * crashing.
     */
-  def stackLine(workDir: os.Path): String =
+  def stackLine(workDir: os.Path)(using FileSystem): String =
     StackAction.status(workDir) match
       case Left(error) => s"stack: $error"
       case Right(StackStatus.NoSettings | StackStatus.NoStackConfigured) =>

@@ -1,7 +1,7 @@
 package orca.shell
 
+import orca.effect.FileSystem
 import orca.OrcaDir
-import orca.runner.LiveHost.given
 import ox.tap
 
 /** Where the shell writes a flow or settings file: the project's committed
@@ -17,7 +17,7 @@ private[shell] object Tier:
     /** The tier's flows directory, created if absent: `.orca/flows/` under
       * `workDir`, or the global `flows/`.
       */
-    def ensureFlowsDir(using env: ShellEnv): os.Path =
+    def ensureFlowsDir(using env: ShellEnv, fs: FileSystem): os.Path =
       tier match
         case Tier.Project =>
           OrcaDir.ensureFlows(env.workDir)

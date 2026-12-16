@@ -1,5 +1,6 @@
 package orca.shell.menu
 
+import orca.effect.{FileSystem, Host}
 import org.jline.terminal.Terminal
 import orca.shell.{ScanDirs, ShellEnv, WorktreeScan}
 import orca.shell.actions.{ConfigSummary, EditAction, SessionAction, ViewAction}
@@ -43,7 +44,9 @@ private[shell] object ShellMenu:
     * so it is re-read per redraw rather than printed once with the startup
     * summary.
     */
-  @tailrec def loop(context: MenuContext)(using env: ShellEnv): Unit =
+  @tailrec def loop(
+      context: MenuContext
+  )(using env: ShellEnv, host: Host): Unit =
     val scanDirs = WorktreeScan.dirs(env.workDir)
     val continueSessionCount =
       ContinuableAttempts.newestSessionCount(scanDirs.own, scanDirs.worktrees)
@@ -63,7 +66,7 @@ private[shell] object ShellMenu:
       context: MenuContext,
       resumeOffer: Option[InterruptedRun],
       scanDirs: ScanDirs
-  )(using ShellEnv): Unit =
+  )(using ShellEnv, FileSystem): Unit =
     import context.{terminal, ui}
     val spawnEditor: SpawnEditor = EditAction.editInPlace
     val launch: FlowLauncher.FlowLaunch = FlowLauncher.runAnnounced
@@ -95,7 +98,7 @@ private[shell] object ShellMenu:
 
   /** Every continuable session in `scanDirs`, printing the listing's warnings.
     */
-  private def sessionIndex(scanDirs: ScanDirs): SessionIndex =
+  private def sessionIndex(scanDirs: ScanDirs)(using FileSystem): SessionIndex =
     val AttemptListing(attempts, warnings) =
       ContinuableAttempts.list(
         scanDirs.own,
@@ -109,7 +112,10 @@ private[shell] object ShellMenu:
     * menu redraws on the next loop iteration, so no pager is needed (ADR 0021
     * §6).
     */
-  private def viewFlow(ui: ShellUi, tty: Boolean)(using ShellEnv): Unit =
+  private def viewFlow(ui: ShellUi, tty: Boolean)(using
+      ShellEnv,
+      FileSystem
+  ): Unit =
     FlowPicker
       .selectFlow(ui, "View which flow?")
       .foreach: flow =>
@@ -128,7 +134,7 @@ private[shell] object ShellMenu:
       terminal: Terminal,
       index: SessionIndex,
       expanded: Boolean
-  ): Unit =
+  )(using FileSystem): Unit =
     ui.select(
       "Continue which session?",
       SessionPicker.sessionRows(index, expanded)

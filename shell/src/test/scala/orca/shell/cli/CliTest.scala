@@ -1,5 +1,7 @@
 package orca.shell.cli
 
+import orca.testkit.Effects.given
+
 import mainargs.{ParserForMethods, TokensReader}
 import orca.StagePath
 import orca.agents.{BackendTag, SessionKey}

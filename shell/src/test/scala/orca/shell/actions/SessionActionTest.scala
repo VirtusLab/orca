@@ -1,5 +1,7 @@
 package orca.shell.actions
 
+import orca.testkit.Effects.given
+
 import orca.StagePath
 import orca.shell.sessions.{AttemptRecord, RecordedSession}
 import orca.shell.sessions.EventLogFixtures.{attemptRecord, durable, selection}

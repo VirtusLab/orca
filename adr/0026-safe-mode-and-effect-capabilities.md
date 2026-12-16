@@ -41,9 +41,9 @@ capability (`SafeModeExposureTest`).
 `orca.effect`. Each is a `caps.SharedCapability` whose members perform the
 effect. `Host` bundles all six, and each capability's companion derives it from
 a `Host` in scope. Each `live` mint is `private[orca]` and not `@assumeSafe`, so
-only tests and `orca.runner.LiveHost` (production's one mint, imported by
-`flow(...)` and the shell) create one; a flow body gets a `Host` from
-`flow(...)`.
+only tests and the entry points (`flow(...)` and the shell's `Main`) create
+one; everything below them takes it as `using`, and a flow body gets a `Host`
+from `flow(...)`.
 
 ### Rules
 

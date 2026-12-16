@@ -1,5 +1,7 @@
 package orca.shell.actions
 
+import orca.testkit.Effects.given
+
 import org.jline.terminal.{Terminal, TerminalBuilder}
 import orca.{OrcaArgs, RunTarget, Uncommitted}
 import orca.shell.{OrcaBuild, ShellEnv, TestShellEnv}

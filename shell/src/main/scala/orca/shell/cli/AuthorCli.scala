@@ -1,5 +1,6 @@
 package orca.shell.cli
 
+import orca.effect.FileSystem
 import org.jline.terminal.Terminal
 import orca.shell.{ShellEnv, Tier}
 import orca.shell.actions.{AuthorAction, FlowResolution}
@@ -26,7 +27,7 @@ private[cli] object AuthorCli:
       name: Option[String],
       tier: Tier,
       tty: Boolean
-  )(using ShellEnv): Int =
+  )(using ShellEnv, FileSystem): Int =
     runAuthor(
       command = "create",
       tty = tty,
@@ -52,7 +53,7 @@ private[cli] object AuthorCli:
       name: Option[String],
       tier: Tier,
       tty: Boolean
-  )(using ShellEnv): Int =
+  )(using ShellEnv, FileSystem): Int =
     runAuthor(
       command = "fork",
       tty = tty,
@@ -91,7 +92,7 @@ private[cli] object AuthorCli:
       resolveSource: => Either[CliFailure, S],
       defaultFileName: S => String,
       launch: (S, FlowDestination, ShellUi, Terminal) => LaunchResult
-  )(using ShellEnv): Int =
+  )(using ShellEnv, FileSystem): Int =
     complete:
       for
         _ <- requireTty(command, tty).left.map(usageFailure)
@@ -112,7 +113,7 @@ private[cli] object AuthorCli:
       tier: Tier,
       name: Option[String],
       autoName: => String
-  )(using ShellEnv): Either[CliFailure, FlowDestination] =
+  )(using ShellEnv, FileSystem): Either[CliFailure, FlowDestination] =
     name match
       case Some(explicit) =>
         for

@@ -1,5 +1,6 @@
 package orca.shell.cli
 
+import orca.effect.FileSystem
 import orca.shell.ScanDirs
 import orca.shell.actions.SessionAction
 import orca.shell.sessions.{
@@ -32,7 +33,7 @@ private[cli] object ContinueCli:
       json: Boolean,
       tty: Boolean,
       processAlive: AttemptRecord => Boolean
-  ): Int =
+  )(using FileSystem): Int =
     val AttemptListing(attempts, warnings) =
       ContinuableAttempts.list(dirs.own, dirs.worktrees, processAlive)
     warnings.foreach(Cli.diagnostic)
@@ -53,6 +54,6 @@ private[cli] object ContinueCli:
     */
   private def resumeSelected(
       selection: SessionSelection
-  ): Either[CliFailure, Int] =
+  )(using FileSystem): Either[CliFailure, Int] =
     Cli.diagnostic(SessionAction.resumeNotice(selection))
     withTerminal(SessionAction.resume(_, selection)).left.map(actionFailure)

@@ -1,5 +1,6 @@
 package orca.shell.menu
 
+import orca.effect.FileSystem
 import org.jline.terminal.Terminal
 import orca.discovery.Origin
 import orca.shell.{OrcaBuild, ShellEnv, Tier}
@@ -44,7 +45,7 @@ private[menu] object AuthoringMenu:
       ui: ShellUi,
       terminal: Terminal,
       spawnEditor: SpawnEditor
-  )(using ShellEnv): Unit =
+  )(using ShellEnv, FileSystem): Unit =
     for
       flow <- FlowPicker.selectFlow(ui, "Edit which flow?")
       mode <- pickChangeMode(ui)
@@ -62,7 +63,8 @@ private[menu] object AuthoringMenu:
     * or the copy is refused.
     */
   private[menu] def editDestination(ui: ShellUi, flow: DiscoveredFlow)(using
-      ShellEnv
+      ShellEnv,
+      FileSystem
   ): Option[FlowDestination] =
     flow.origin match
       case Origin.Project => Some(FlowDestination.of(Tier.Project, flow.path))
@@ -84,7 +86,7 @@ private[menu] object AuthoringMenu:
       terminal: Terminal,
       flow: DiscoveredFlow,
       destination: FlowDestination
-  )(using ShellEnv): Unit =
+  )(using ShellEnv, FileSystem): Unit =
     promptDescription(ui, "Describe the changes for the edit").foreach:
       changes =>
         AuthorAction
@@ -105,7 +107,7 @@ private[menu] object AuthoringMenu:
       ui: ShellUi,
       terminal: Terminal,
       spawnEditor: SpawnEditor
-  )(using ShellEnv): Unit =
+  )(using ShellEnv, FileSystem): Unit =
     pickChangeMode(ui).foreach:
       case ChangeMode.Hand  => createNewFlowByHand(ui, terminal, spawnEditor)
       case ChangeMode.Agent => createNewFlowByAgent(ui, terminal)
@@ -118,7 +120,7 @@ private[menu] object AuthoringMenu:
       ui: ShellUi,
       terminal: Terminal,
       spawnEditor: SpawnEditor
-  )(using ShellEnv): Unit =
+  )(using ShellEnv, FileSystem): Unit =
     for
       tier <- pickTier(ui, "Where should the new flow be saved:")
       target <- promptNewFlowFilename(ui, tier)
@@ -134,7 +136,8 @@ private[menu] object AuthoringMenu:
     * starting the whole flow over.
     */
   @tailrec private def promptNewFlowFilename(ui: ShellUi, tier: Tier)(using
-      ShellEnv
+      ShellEnv,
+      FileSystem
   ): Option[FlowDestination] =
     ui.input("Filename for the new flow", default = Some("new-flow.sc")) match
       case UiOutcome.Cancelled      => None
@@ -158,7 +161,8 @@ private[menu] object AuthoringMenu:
     * to the menu without launching anything.
     */
   private def createNewFlowByAgent(ui: ShellUi, terminal: Terminal)(using
-      ShellEnv
+      ShellEnv,
+      FileSystem
   ): Unit =
     for
       tier <- pickTier(ui, "Where should the new flow be saved:")
@@ -181,7 +185,7 @@ private[menu] object AuthoringMenu:
       ui: ShellUi,
       terminal: Terminal,
       spawnEditor: SpawnEditor
-  )(using ShellEnv): Unit =
+  )(using ShellEnv, FileSystem): Unit =
     for
       source <- FlowPicker.selectFlow(ui, "Fork which flow?")
       tier <- pickTier(ui, "Where should the fork be saved:")
@@ -203,7 +207,7 @@ private[menu] object AuthoringMenu:
       source: DiscoveredFlow,
       tier: Tier,
       spawnEditor: SpawnEditor
-  )(using ShellEnv): Unit =
+  )(using ShellEnv, FileSystem): Unit =
     val target = FlowAuthoring.prepareAutoTarget(
       tier,
       FlowAuthoring.forkFilenameDefault(source.name)
@@ -220,7 +224,7 @@ private[menu] object AuthoringMenu:
       terminal: Terminal,
       source: DiscoveredFlow,
       tier: Tier
-  )(using ShellEnv): Unit =
+  )(using ShellEnv, FileSystem): Unit =
     promptDescription(ui, "Describe the changes for the fork").foreach:
       changes =>
         ShellOutput.info("picking a filename…")

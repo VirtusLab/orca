@@ -1,5 +1,6 @@
 package orca.shell.cli
 
+import orca.effect.FileSystem
 import orca.shell.ShellEnv
 import orca.shell.actions.FlowResolution
 
@@ -8,7 +9,7 @@ import orca.shell.actions.FlowResolution
   */
 private[cli] object ListCli:
 
-  private[cli] def runList(json: Boolean)(using ShellEnv): Int =
+  private[cli] def runList(json: Boolean)(using ShellEnv, FileSystem): Int =
     FlowResolution.list match
       case Left(message) =>
         Cli.diagnostic(message)

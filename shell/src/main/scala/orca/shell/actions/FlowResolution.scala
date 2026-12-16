@@ -1,7 +1,7 @@
 package orca.shell.actions
 
+import orca.effect.FileSystem
 import orca.OrcaDir
-import orca.runner.LiveHost.given
 import orca.shell.{OrcaBuild, ShellEnv}
 import orca.discovery.Origin
 import orca.progress.FlowSource
@@ -29,7 +29,10 @@ private[shell] object FlowResolution:
     * flow picker uses. Left on either the guard or the built-in extraction
     * failing (full-disk, permission error, …).
     */
-  def list(using env: ShellEnv): Either[String, List[DiscoveredFlow]] =
+  def list(using
+      env: ShellEnv,
+      fs: FileSystem
+  ): Either[String, List[DiscoveredFlow]] =
     val projectFlows = OrcaDir.flowsPath(env.workDir)
     try
       OrcaDir.assertNoOrcaSymlinks(env.workDir, projectFlows)
@@ -51,9 +54,9 @@ private[shell] object FlowResolution:
     * Project matches how it behaves (edited in place, never offered a
     * customize-into-a-tier step).
     */
-  def resolve(ref: String)(using
-      env: ShellEnv
-  ): Either[String, DiscoveredFlow] =
+  def resolve(
+      ref: String
+  )(using env: ShellEnv, fs: FileSystem): Either[String, DiscoveredFlow] =
     val asPath = Try(os.Path(ref, env.workDir)).toOption
     val pathHit = asPath.filter(p =>
       (ref.contains("/") || ref.endsWith(".sc")) && os.isFile(p)
@@ -67,7 +70,9 @@ private[shell] object FlowResolution:
   /** Looks `ref` up in [[list]] only (`.sc` suffix optional), never reading it
     * as a path.
     */
-  def byName(ref: String)(using ShellEnv): Either[String, DiscoveredFlow] =
+  def byName(
+      ref: String
+  )(using ShellEnv, FileSystem): Either[String, DiscoveredFlow] =
     val name = if ref.endsWith(".sc") then ref else s"$ref.sc"
     list.flatMap: flows =>
       flows
@@ -77,9 +82,9 @@ private[shell] object FlowResolution:
   /** The flow a run recorded as `source`: a catalog name looked up again in the
     * shell's catalog, or the recorded file itself.
     */
-  def resolveRecorded(source: FlowSource)(using
-      ShellEnv
-  ): Either[String, DiscoveredFlow] =
+  def resolveRecorded(
+      source: FlowSource
+  )(using ShellEnv, FileSystem): Either[String, DiscoveredFlow] =
     source match
       case FlowSource.Catalog(name) => byName(name)
       case FlowSource.File(path)    =>

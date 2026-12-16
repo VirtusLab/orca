@@ -1,5 +1,6 @@
 package orca.shell.actions
 
+import orca.effect.FileSystem
 import org.jline.terminal.Terminal
 import orca.shell.{ShellEnv, Tier}
 import orca.shell.flows.{DiscoveredFlow, FlowEditor}
@@ -27,7 +28,7 @@ private[shell] object EditAction:
       terminal: Terminal,
       flow: DiscoveredFlow,
       tier: Tier
-  )(using ShellEnv): Either[String, Int] =
+  )(using ShellEnv, FileSystem): Either[String, Int] =
     FlowEditor
       .customizeTarget(flow, tier)
       .map(path => editInPlace(terminal, path))

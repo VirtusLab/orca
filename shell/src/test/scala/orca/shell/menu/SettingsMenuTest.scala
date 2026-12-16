@@ -1,5 +1,7 @@
 package orca.shell.menu
 
+import orca.testkit.Effects.given
+
 import orca.settings.{SettingsFile, SettingsScope}
 import orca.shell.{ShellEnv, TestShellEnv, Tier}
 import orca.shell.actions.{SettingsEditAction, StackAction}

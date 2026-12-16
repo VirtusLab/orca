@@ -1,8 +1,8 @@
 package orca.shell.actions
 
+import orca.effect.FileSystem
 import orca.OrcaDir
 import orca.agents.BackendTag
-import orca.runner.LiveHost.given
 import orca.settings.{AgentSettings, AgentSpec, SettingsFile}
 import orca.shell.{ShellEnv, Tier}
 import ox.discard
@@ -42,7 +42,7 @@ private[shell] object SettingsEditAction:
     * the wizard and `orca config`. Project: [[ProjectTemplate]] — guarded by
     * [[OrcaDir]] the same way every other `.orca` write is.
     */
-  def ensureExists(tier: Tier)(using env: ShellEnv): Unit =
+  def ensureExists(tier: Tier)(using env: ShellEnv, fs: FileSystem): Unit =
     val path = tier.settingsPath
     tier match
       case Tier.Global =>

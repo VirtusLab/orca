@@ -1,5 +1,7 @@
 package orca.shell.create
 
+import orca.testkit.Effects.given
+
 import orca.agents.BackendTag
 import orca.settings.AgentSpec
 import orca.shell.{OrcaBuild, ShellEnv, TestShellEnv, Tier}

@@ -1,6 +1,6 @@
 package orca.shell
 
-import orca.runner.LiveHost.given
+import orca.effect.Processes
 import orca.OrcaDir
 import orca.tools.Worktrees
 
@@ -54,7 +54,7 @@ private[shell] object WorktreeScan:
     * carries that branch's log — and its `userPrompt` is the prompt the resume
     * offer would hand an agent verbatim.
     */
-  def dirs(workDir: os.Path): ScanDirs =
+  def dirs(workDir: os.Path)(using Processes): ScanDirs =
     val root = OrcaDir.worktreesPath(workDir)
     ScanDirs(
       workDir,
