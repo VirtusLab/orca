@@ -32,8 +32,8 @@ private[shell] object ModelCatalog:
         )
       case BackendTag.Codex =>
         List(
-          "gpt-6.1-sol" -> "recommended",
-          "gpt-6-astra" -> "most capable",
+          "gpt-6.2-sol" -> "recommended",
+          "gpt-6.3-astra" -> "most capable",
           "gpt-6-luna" -> "fast"
         )
       case _ => Nil

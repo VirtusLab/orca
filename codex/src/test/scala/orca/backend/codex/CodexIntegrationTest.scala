@@ -139,7 +139,7 @@ class CodexIntegrationTest extends munit.FunSuite:
         prompt = "Reply with the single word: READY.",
         session = fresh,
         config = AgentConfig(
-          model = Some(Model("gpt-6.1-sol")),
+          model = Some(Model("gpt-6.2-sol")),
           systemPrompt = Some("You are a terse reviewer."),
           tools = ToolSet.ReadOnly
         )

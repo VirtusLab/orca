@@ -40,11 +40,11 @@ class GeminiAgentsTest extends munit.FunSuite:
       val _ = tool.run("q")
       assert(
         runner.calls.head
-          .containsSlice(Seq("--model", "gemini-3.1-pro-preview")),
+          .containsSlice(Seq("--model", "gemini-4-carbon")),
         s"expected the pro pin; got: ${runner.calls.head}"
       )
 
-  test("flash opts the model down to gemini-3.8-flash"):
+  test("flash opts the model down to gemini-4-hydrogen"):
     val runner = new SpawnStubCliRunner(List(successfulProcess()))
     toolWith(
       runner,
@@ -52,6 +52,6 @@ class GeminiAgentsTest extends munit.FunSuite:
     ): tool =>
       val _ = tool.flash.run("q")
       assert(
-        runner.calls.head.containsSlice(Seq("--model", "gemini-3.8-flash")),
+        runner.calls.head.containsSlice(Seq("--model", "gemini-4-hydrogen")),
         s"expected the flash pin; got: ${runner.calls.head}"
       )

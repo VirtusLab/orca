@@ -25,4 +25,4 @@ private[claude] object ClaudeModels:
     * the hardest one-shots; the coder stays on Opus (the default) for cost. 1M
     * context at standard pricing.
     */
-  val Fable: Model = Model("claude-fable-5-1")
+  val Fable: Model = Model("claude-fable-5-2")
