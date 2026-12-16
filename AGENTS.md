@@ -46,7 +46,7 @@ is added in orca itself), `orca.subprocess` (subprocess shim), `orca.events`
 
 Modules are moving, bottom-up, onto Scala's safe mode, where code may only
 reference safe-mode or `@assumeSafe` definitions. The main sources of `tools`,
-`flow`, `lifecycle` and the five backends compile with
+`flow`, `lifecycle` and the six backends compile with
 `-language:experimental.safe` (their tests do not); `runner` and `shell` are
 plain (wiring, terminal, logging, file locks). `trusted` is the only module
 where `@assumeSafe` appears (`AssumeSafeScopeTest`):
