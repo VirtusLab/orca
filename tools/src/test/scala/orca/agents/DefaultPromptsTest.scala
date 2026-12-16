@@ -65,9 +65,12 @@ class DefaultPromptsTest extends munit.FunSuite:
     assert(prompt.stripTrailing.endsWith(schema), prompt)
 
   test("retry turn on a RawText backend repeats the output schema"):
-    // A RawText backend has no schema flag, and the schema went out once,
-    // possibly many turns back, so the corrective turn must carry it.
+    // Repeat the schema so the corrective turn carries the full output contract.
     given orca.InStage = orca.InStage.unsafe
+    // The reply callback is the only place the sent turns are visible. The refs
+    // are method-local and written on the test thread; an actor would add a
+    // scope for two writes, and `AtomicReference` matches the other recording
+    // tests in this module.
     val prompts = AtomicReference[List[String]](Nil)
     val schemas = AtomicReference[Option[String]](None)
     val backend = ScriptedBackend.replying(BackendTag.Pi): turn =>
