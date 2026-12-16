@@ -36,7 +36,7 @@ private[terminal] object ReadOnlyTools:
     "ls",
     // opencode
     "list",
-    // gemini
+    // gemini, antigravity
     "read_file",
     "read_many_files",
     "search_file_content",

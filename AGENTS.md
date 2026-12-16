@@ -319,13 +319,13 @@ most easily broken:
   which walks the full (backend × ToolSet × AutoApprove × dispatch) product.
   Don't hand-edit it: when the test fails, paste the block it prints.
 
-  | tools, approve         | ClaudeCode | Codex         | Opencode | Pi         | Gemini     |
-  |------------------------|------------|---------------|----------|------------|------------|
-  | ReadOnly, *            | Hard       | Hard          | Hard     | Hard       | PromptOnly |
-  | NetworkOnly, *         | Hard       | PromptOnly    | Hard     | PromptOnly | PromptOnly |
-  | Full, All              | Hard       | Hard          | Ignored  | Ignored    | Hard       |
-  | Full, Only(_) / Only() | Hard       | SandboxApprox | Ignored  | Ignored    | Ignored    |
-  | NoTools, *             | Hard       | PromptOnly    | Hard     | Hard       | PromptOnly |
+  | tools, approve         | ClaudeCode | Codex         | Opencode | Pi         | Gemini     | Antigravity |
+  |------------------------|------------|---------------|----------|------------|------------|-------------|
+  | ReadOnly, *            | Hard       | Hard          | Hard     | Hard       | PromptOnly | Hard        |
+  | NetworkOnly, *         | Hard       | PromptOnly    | Hard     | PromptOnly | PromptOnly | Hard        |
+  | Full, All              | Hard       | Hard          | Ignored  | Ignored    | Hard       | Hard        |
+  | Full, Only(_) / Only() | Hard       | SandboxApprox | Ignored  | Ignored    | Ignored    | Ignored     |
+  | NoTools, *             | Hard       | PromptOnly    | Hard     | Hard       | PromptOnly | PromptOnly  |
 
   A resumed turn is classified the same, except:
   - Codex, Full, Only(_) / Only(): Ignored, not SandboxApprox
@@ -350,6 +350,8 @@ most easily broken:
   - opencode: `webfetch` left unset, so the server's own default decides
     (`ReadOnly` disables it by name).
   - pi: `bash` — pi has no web tool, and `bash` also writes.
+  - antigravity: `search_web` — no deny rule blocks it, so `ReadOnly` grants
+    it too.
 
 - **Turn events.** The event grammar (message boundaries, `Option` tool
   names) is specified on `TurnEvent`'s scaladoc and pinned per backend

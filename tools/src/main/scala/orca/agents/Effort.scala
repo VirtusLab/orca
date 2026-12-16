@@ -45,11 +45,12 @@ object EffortSupport:
     */
   private[orca] def forTag(tag: BackendTag): Option[EffortSupport[?]] =
     tag match
-      case BackendTag.ClaudeCode => Some(claude)
-      case BackendTag.Codex      => Some(codex)
-      case BackendTag.Opencode   => Some(opencode)
-      case BackendTag.Pi         => Some(pi)
-      case BackendTag.Gemini     => None
+      case BackendTag.ClaudeCode  => Some(claude)
+      case BackendTag.Codex       => Some(codex)
+      case BackendTag.Opencode    => Some(opencode)
+      case BackendTag.Pi          => Some(pi)
+      case BackendTag.Antigravity => Some(antigravity)
+      case BackendTag.Gemini      => None
 
   private val lowToMax: Map[Effort, String] = Map(
     Effort.Low -> "low",
@@ -83,3 +84,9 @@ object EffortSupport:
       BackendTag.Opencode,
       lowToMax + (Effort.Off -> "none") + (Effort.Minimal -> "minimal")
     )
+
+  /** `none` and `max` are listed by `agy --help` but rejected by every model
+    * (agy 1.5.32, ADR 0027).
+    */
+  given antigravity: EffortSupport[BackendTag.Antigravity.type] =
+    EffortSupport(BackendTag.Antigravity, lowToMax - Effort.Max)

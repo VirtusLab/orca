@@ -3,6 +3,7 @@ package orca.runner
 import orca.AgentSet
 import orca.agents.{
   Agent,
+  AntigravityAgent,
   BackendTag,
   ClaudeAgent,
   CodexAgent,
@@ -11,6 +12,7 @@ import orca.agents.{
   PiAgent
 }
 import orca.backend.AgentWiring
+import orca.backend.antigravity.AntigravityAgents
 import orca.backend.claude.ClaudeAgents
 import orca.backend.codex.CodexAgents
 import orca.backend.gemini.GeminiAgents
@@ -19,20 +21,21 @@ import orca.backend.pi.PiAgents
 import orca.effect.Host
 import ox.{ResourceScope, releaseAfterScope}
 
-/** The five agents wired for one attempt — the [[orca.AgentSet]] the
-  * `flow(...)` lead selector resolves against. Built (via
-  * [[WiredAgents.build]]) before the `FlowContext` exists; the attempt's
-  * resource scope closes them (see [[WiredAgents.closeAfterScope]]).
+/** The six agents wired for one attempt — the [[orca.AgentSet]] the `flow(...)`
+  * lead selector resolves against. Built (via [[WiredAgents.build]]) before the
+  * `FlowContext` exists; the attempt's resource scope closes them (see
+  * [[WiredAgents.closeAfterScope]]).
   */
 private[orca] final class WiredAgents(
     val claude: ClaudeAgent,
     val codex: CodexAgent,
     val opencode: OpencodeAgent,
     val pi: PiAgent,
-    val gemini: GeminiAgent
+    val gemini: GeminiAgent,
+    val antigravity: AntigravityAgent
 ) extends AgentSet:
 
-  /** The five wired agents keyed by backend tag, derived from
+  /** The six wired agents keyed by backend tag, derived from
     * [[AgentSet.agentFor]] — the single place the tag-to-agent mapping is
     * written out — rather than restating it here.
     */
@@ -70,7 +73,10 @@ private[orca] object WiredAgents:
         wiring.pi.map(_(agentWiring)).getOrElse(PiAgents.default(agentWiring)),
       gemini = wiring.gemini
         .map(_(agentWiring))
-        .getOrElse(GeminiAgents.default(agentWiring))
+        .getOrElse(GeminiAgents.default(agentWiring)),
+      antigravity = wiring.antigravity
+        .map(_(agentWiring))
+        .getOrElse(AntigravityAgents.default(agentWiring))
     )
 
   /** Closes `agents` when the enclosing scope ends. */

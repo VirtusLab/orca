@@ -12,17 +12,21 @@ import orca.effect.Random
   * Persisted in the run's event log, and emitted, as its case name.
   */
 enum BackendTag:
-  case ClaudeCode, Codex, Opencode, Pi, Gemini
+  case ClaudeCode, Codex, Opencode, Pi, Gemini, Antigravity
 
-  /** The harness's name in settings and messages, which is also its CLI binary:
-    * `claude`, `codex`, ….
-    */
+  /** The harness's name in settings and messages: `claude`, `codex`, …. */
   private[orca] def harnessName: String = this match
-    case ClaudeCode => "claude"
-    case Codex      => "codex"
-    case Opencode   => "opencode"
-    case Pi         => "pi"
-    case Gemini     => "gemini"
+    case ClaudeCode  => "claude"
+    case Codex       => "codex"
+    case Opencode    => "opencode"
+    case Pi          => "pi"
+    case Gemini      => "gemini"
+    case Antigravity => "antigravity"
+
+  /** The harness's CLI executable, as run and looked up on `PATH`. */
+  private[orca] def binary: String = this match
+    case Antigravity                                 => "agy"
+    case ClaudeCode | Codex | Opencode | Pi | Gemini => harnessName
 
 object BackendTag:
   given codec: JsonCodec[BackendTag] =

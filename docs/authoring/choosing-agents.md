@@ -29,6 +29,7 @@ specific model, name the harness. Any other model can be pinned with
 - claude: haiku
 - codex: mini
 - gemini: flash
+- antigravity: low
 - opencode: luna when the provider is openai, else haiku
 - pi: no cheaper model; `pi.cheap` is `pi`
 
@@ -57,6 +58,8 @@ What `NetworkOnly` grants differs per harness:
 - codex: network access inside the `workspace-write` sandbox. Codex has no
   read-only-with-network sandbox.
 - gemini: `web_fetch`.
+- antigravity: `search_web`, which no rule can deny, so `ReadOnly` grants it
+  too. See [Backends](../api/backends.md#antigravity).
 - opencode: `webfetch` is left to the server's default.
 - pi: `bash`. Pi has no web tool, and `bash` also writes.
 
@@ -86,13 +89,13 @@ A `ToolSet` requests a restriction, and each harness enforces it differently.
 When a harness cannot enforce the requested limit, the turn's output is marked
 with `!`.
 
-| `ToolSet`, `AutoApprove` | Claude Code | Codex | OpenCode | Pi | Gemini |
-|---|---|---|---|---|---|
-| ReadOnly, * | Hard | Hard | Hard | Hard | PromptOnly |
-| NetworkOnly, * | Hard | PromptOnly | Hard | PromptOnly | PromptOnly |
-| Full, All | Hard | Hard | Ignored | Ignored | Hard |
-| Full, Only(_) | Hard | SandboxApprox | Ignored | Ignored | Ignored |
-| NoTools, * | Hard | PromptOnly | Hard | Hard | PromptOnly |
+| `ToolSet`, `AutoApprove` | Claude Code | Codex | OpenCode | Pi | Gemini | Antigravity |
+|---|---|---|---|---|---|---|
+| ReadOnly, * | Hard | Hard | Hard | Hard | PromptOnly | Hard |
+| NetworkOnly, * | Hard | PromptOnly | Hard | PromptOnly | PromptOnly | Hard |
+| Full, All | Hard | Hard | Ignored | Ignored | Hard | Hard |
+| Full, Only(_) | Hard | SandboxApprox | Ignored | Ignored | Ignored | Ignored |
+| NoTools, * | Hard | PromptOnly | Hard | Hard | PromptOnly | PromptOnly |
 
 The values mean:
 
@@ -118,13 +121,14 @@ in [Talking to agents](talking-to-agents.md).
 switches to a cheaper model. The levels are `Off`, `Minimal`, `Low`, `Medium`,
 `High`, `XHigh` and `Max`, and each harness accepts some of them:
 
-| Harness  | Levels                             | Sent as                         |
-|----------|------------------------------------|---------------------------------|
-| claude   | `Low` to `Max`                     | `--effort`                      |
-| codex    | all                                | `-c model_reasoning_effort=...` |
-| pi       | all but `Max`                      | `--thinking`                    |
-| opencode | all; the model decides which apply | the message's `variant`         |
-| gemini   | none; does not compile             |                                 |
+| Harness     | Levels                             | Sent as                         |
+|-------------|------------------------------------|---------------------------------|
+| claude      | `Low` to `Max`                     | `--effort`                      |
+| codex       | all                                | `-c model_reasoning_effort=...` |
+| pi          | all but `Max`                      | `--thinking`                    |
+| opencode    | all; the model decides which apply | the message's `variant`         |
+| gemini      | none; does not compile             |                                 |
+| antigravity | `Low` to `XHigh`                   | `--effort`                      |
 
 `withEffort` throws on a level the harness does not accept. In settings and
 `orca config`, write the level after `@`, as in `claude:sonnet@high`; see

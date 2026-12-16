@@ -180,6 +180,14 @@ object Pricing:
   /** When every row of [[default]] was last checked. */
   private val ShippedRatesAsOf: LocalDate = LocalDate.of(2026, 10, 8)
 
+  private val Gemini4Hydrogen: ModelPricing = ModelPricing(
+    inputUsdPerMillion = 1.50,
+    cacheReadUsdPerMillion = 0.075,
+    outputUsdPerMillion = 7.50,
+    cacheWriteUsdPerMillion = 1.50,
+    ratesAsOf = ShippedRatesAsOf
+  )
+
   /** Default community-maintained pricing snapshot, in USD per million tokens.
     * Override by passing your own [[PricingTable]] to `flow(pricing = …)`.
     * These numbers go stale whenever a provider repacks its tiers, so re-check
@@ -341,13 +349,7 @@ object Pricing:
       cacheWriteUsdPerMillion = 3,
       ratesAsOf = ShippedRatesAsOf
     ),
-    Model("gemini-4-hydrogen") -> ModelPricing(
-      inputUsdPerMillion = 1.50,
-      cacheReadUsdPerMillion = 0.075,
-      outputUsdPerMillion = 7.50,
-      cacheWriteUsdPerMillion = 1.50,
-      ratesAsOf = ShippedRatesAsOf
-    ),
+    Model("gemini-4-hydrogen") -> Gemini4Hydrogen,
     Model("gemini-3.1-pro-preview") -> ModelPricing(
       inputUsdPerMillion = 2,
       cacheReadUsdPerMillion = 0.20,
@@ -385,4 +387,7 @@ object Pricing:
       cacheWriteUsdPerMillion = 0.30,
       ratesAsOf = ShippedRatesAsOf
     )
-  )
+  ) ++
+    // agy's ids for `gemini-4-hydrogen` at a fixed effort (ADR 0027).
+    Seq("low", "medium", "high", "xhigh").map: effort =>
+      Model(s"gemini-4-hydrogen-$effort") -> Gemini4Hydrogen

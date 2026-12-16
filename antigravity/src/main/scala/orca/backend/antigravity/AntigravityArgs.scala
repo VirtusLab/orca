@@ -3,6 +3,8 @@ package orca.backend.antigravity
 import orca.backend.CliArgs
 import orca.agents.{
   AgentConfig,
+  BackendTag,
+  WireSessionId,
   AutoApprove,
   Enforcement,
   EnforcementCell,
@@ -42,13 +44,13 @@ private[antigravity] object AntigravityArgs:
     * agy applies the invocation's permissions, not the conversation's.
     */
   def resume(
-      conversationId: String,
+      conversationId: WireSessionId[BackendTag.Antigravity.type],
       config: AgentConfig,
       effort: Option[String],
       outputSchema: Option[String]
   ): Seq[String] =
     headless(config, effort, outputSchema) ++
-      Seq("--conversation", conversationId)
+      Seq("--conversation", conversationId.value)
 
   /** agy fails a turn whose `--model` names an effort and also gets `--effort`,
     * so the model id's suffix wins.
@@ -91,18 +93,18 @@ private[antigravity] object AntigravityArgs:
     tools match
       case ToolSet.ReadOnly =>
         ApprovalWiring(
-          denySettings(DenyWrites :+ DenyReadUrl),
+          denySettings(DenyWrites :+ DenyReadUrl :+ DenyMcp),
           EnforcementCell(
             Enforcement.Hard,
-            "deny rules `write_file(*)` and `command(*)` blocked edits, writes and shell, subagents included (agy 1.5.32, measured 2026-12-16); `search_web` stays callable, since no rule denies it"
+            "deny rules `write_file(*)`, `command(*)` and `mcp(*)` blocked edits, writes, shell and MCP tools from the workspace's `.agents/mcp_config.json`, subagents included (agy 1.5.32, measured 2026-12-16); `search_web` stays callable, since no rule denies it"
           )
         )
       case ToolSet.NetworkOnly =>
         ApprovalWiring(
-          denySettings(DenyWrites),
+          denySettings(DenyWrites :+ DenyMcp),
           EnforcementCell(
             Enforcement.Hard,
-            "deny rules `write_file(*)` and `command(*)` blocked edits, writes and shell, subagents included (agy 1.5.32, measured 2026-12-16); `search_web` is the network grant"
+            "deny rules `write_file(*)`, `command(*)` and `mcp(*)` blocked edits, writes, shell and MCP tools from the workspace's `.agents/mcp_config.json`, subagents included (agy 1.5.32, measured 2026-12-16); `search_web` is the network grant"
           )
         )
       case ToolSet.NoTools =>
@@ -110,7 +112,7 @@ private[antigravity] object AntigravityArgs:
           denySettings(DenyReads +: DenyWrites :+ DenyReadUrl :+ DenyMcp),
           EnforcementCell(
             Enforcement.PromptOnly,
-            "deny rules blocked reads, writes and shell (agy 1.5.32, measured 2026-12-16), but no setting removes tools: `search_web` and subagent orchestration stay callable (and `mcp(*)` is unmeasured), so only the prompt withholds tool calls"
+            "deny rules blocked reads, writes, shell and MCP tools (agy 1.5.32, measured 2026-12-16), but no setting removes tools: `search_web` and subagent orchestration stay callable, so only the prompt withholds tool calls"
           )
         )
       case ToolSet.Full =>

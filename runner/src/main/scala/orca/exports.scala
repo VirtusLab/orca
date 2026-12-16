@@ -35,6 +35,7 @@ export orca.agents.{
   OpencodeAgent,
   PiAgent,
   GeminiAgent,
+  AntigravityAgent,
   AgentCall,
   AutonomousAgentCall,
   InteractiveAgentCall,
@@ -145,6 +146,8 @@ export orca.backend.codex.CodexAgents
 export orca.backend.codex.CodexAgents.mini
 export orca.backend.gemini.GeminiAgents
 export orca.backend.gemini.GeminiAgents.flash
+export orca.backend.antigravity.AntigravityAgents
+export orca.backend.antigravity.AntigravityAgents.low
 export orca.backend.pi.PiAgents
 export orca.backend.opencode.OpencodeAgents
 export orca.backend.opencode.OpencodeAgents.{

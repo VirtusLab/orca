@@ -1,8 +1,8 @@
 # Backends
 
-A **backend** is a harness as a flow sees it. There are five of them,
-available in a flow body as the agents `claude`, `codex`, `opencode`, `pi` and
-`gemini`. They all expose the same calls, described in
+A **backend** is a harness as a flow sees it. There are six of them,
+available in a flow body as the agents `claude`, `codex`, `opencode`, `pi`,
+`gemini` and `antigravity`. They all expose the same calls, described in
 [Talking to agents](../authoring/talking-to-agents.md):
 
 - durable: `session(name, seed): FlowSession`, then `.run(prompt)` or
@@ -14,7 +14,7 @@ available in a flow body as the agents `claude`, `codex`, `opencode`, `pi` and
 Note that `interactive` exists only on `resultAs[O]`. [`FlowSession` and
 `Chat`](data-structures.md#conversations) are the handles you get back.
 
-All five backends also share the builders `withModel`, `withCheapModel`,
+All six backends also share the builders `withModel`, `withCheapModel`,
 `withAutoApprove`, `withSystemPrompt`, `withName`, `withReadOnly`,
 `withNetworkOnly` and `withSelfManagedGit`; see
 [Choosing agents](../authoring/choosing-agents.md) for what each one does. All
@@ -79,6 +79,21 @@ id.
 
 Structured output is prompt-enforced, since Gemini has no schema flag.
 `withReadOnly` maps to `--approval-mode plan`.
+
+## `antigravity`
+
+Google's Antigravity CLI, run as `agy`, driven via `agy --output-format
+stream-json`. Bare `antigravity` pins Gemini 4 Hydrogen. The model accessor is
+`low`, which is `gemini-4-hydrogen-low`; `cheap` picks low, and
+`withModel(Model)` sets any model id. `withEffort` accepts `Low` to `XHigh`,
+and is ignored for a model id that names its own effort
+(`gemini-4-hydrogen-high`).
+
+Structured output uses agy's `--json-schema`. Interactive calls cannot ask
+clarifying questions yet. The restricted tool sets deny tools by rule, but
+`search_web` cannot be denied, so `withReadOnly` still allows web search, and
+`NoTools` is enforced only by the prompt. A tool call agy denies in headless
+mode ends the turn as a failure.
 
 ## Tool set enforcement and settings
 

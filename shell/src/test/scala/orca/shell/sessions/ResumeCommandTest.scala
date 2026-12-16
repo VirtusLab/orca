@@ -43,6 +43,13 @@ class ResumeCommandTest extends munit.FunSuite:
       Right(Seq("opencode", "--session", id))
     )
 
+  test("antigravity resumes via `agy --conversation <id>`"):
+    val id = "b9a19f7e-74d6-45d2-a5ea-29577a10dff0"
+    assertEquals(
+      build(session(BackendTag.Antigravity, Some(id))),
+      Right(Seq("agy", "--conversation", id))
+    )
+
   test("gemini resumes via `gemini --resume <index>` once the index is known"):
     val uuid = "aaaa1234-5678-4abc-9def-000000000003"
     assertEquals(

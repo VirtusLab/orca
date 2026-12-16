@@ -6,6 +6,7 @@ import orca.{AgentSet, OrcaArgs, StackSettings, flow, runFlow}
 import orca.agents.{
   Agent,
   AgentConfig,
+  AntigravityAgent,
   BackendTag,
   ClaudeAgent,
   CodexAgent,
@@ -26,7 +27,7 @@ import java.util.concurrent.atomic.AtomicReference
 /** Pins the foreign-agent handling: a per-role override (`codingAgent =
   * Some(...)`) can return an agent built from a backend that isn't wired into
   * this run — event-blind (built against its own `AgentWiring`, not this run's
-  * dispatcher). `runFlow` closes all five wired agents and every foreign role
+  * dispatcher). `runFlow` closes all six wired agents and every foreign role
   * agent when the run ends, so a foreign role agent's backend is closed too.
   * `runFlow` separately warns per role when it resolves a foreign agent,
   * comparing backends ([[orca.agents.Agent.sharesBackendWith]]), not `Agent`
@@ -161,7 +162,8 @@ class LeadAgentIdentityTest extends munit.FunSuite:
               codex = Some(_ => agents.codex),
               opencode = Some(_ => agents.opencode),
               pi = Some(_ => agents.pi),
-              gemini = Some(_ => agents.gemini)
+              gemini = Some(_ => agents.gemini),
+              antigravity = Some(_ => agents.antigravity)
             )
           )
         ):
@@ -220,7 +222,8 @@ class LeadAgentIdentityTest extends munit.FunSuite:
               codex = Some(_ => agents.codex),
               opencode = Some(_ => agents.opencode),
               pi = Some(_ => agents.pi),
-              gemini = Some(_ => agents.gemini)
+              gemini = Some(_ => agents.gemini),
+              antigravity = Some(_ => agents.antigravity)
             )
           )
         ):
@@ -253,19 +256,23 @@ class LeadAgentIdentityTest extends munit.FunSuite:
     private val opencodeBackend = ScriptedBackend.unused(BackendTag.Opencode)
     private val piBackend = ScriptedBackend.unused(BackendTag.Pi)
     private val geminiBackend = ScriptedBackend.unused(BackendTag.Gemini)
+    private val antigravityBackend =
+      ScriptedBackend.unused(BackendTag.Antigravity)
 
     val claude: ClaudeAgent = TestAgent(claudeBackend)
     val codex: CodexAgent = TestAgent(codexBackend)
     val opencode: OpencodeAgent = TestAgent(opencodeBackend)
     val pi: PiAgent = TestAgent(piBackend)
     val gemini: GeminiAgent = TestAgent(geminiBackend)
+    val antigravity: AntigravityAgent = TestAgent(antigravityBackend)
 
     def closed(tag: BackendTag): Boolean = tag match
-      case BackendTag.ClaudeCode => claudeBackend.isClosed
-      case BackendTag.Codex      => codexBackend.isClosed
-      case BackendTag.Opencode   => opencodeBackend.isClosed
-      case BackendTag.Pi         => piBackend.isClosed
-      case BackendTag.Gemini     => geminiBackend.isClosed
+      case BackendTag.ClaudeCode  => claudeBackend.isClosed
+      case BackendTag.Codex       => codexBackend.isClosed
+      case BackendTag.Opencode    => opencodeBackend.isClosed
+      case BackendTag.Pi          => piBackend.isClosed
+      case BackendTag.Gemini      => geminiBackend.isClosed
+      case BackendTag.Antigravity => antigravityBackend.isClosed
 
   private class RecordingListener extends OrcaListener:
     private val seen = new AtomicReference[List[OrcaEvent]](Nil)

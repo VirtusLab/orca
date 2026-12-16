@@ -2,6 +2,7 @@ package orca.backend.antigravity
 
 import orca.agents.{
   AgentConfig,
+  WireSessionId,
   AutoApprove,
   Enforcement,
   Model,
@@ -72,23 +73,24 @@ class AntigravityArgsTest extends munit.FunSuite:
   test("resume appends --conversation to the fresh argv"):
     val config = AgentConfig(tools = ToolSet.ReadOnly)
     assertEquals(
-      AntigravityArgs.resume("conv-1", config, Some("high"), None),
+      AntigravityArgs
+        .resume(WireSessionId("conv-1"), config, Some("high"), None),
       headless(config, Some("high")) ++ Seq("--conversation", "conv-1")
     )
 
-  test("ReadOnly denies writes, shell and read_url"):
+  test("ReadOnly denies writes, shell, read_url and mcp"):
     val args = headless(AgentConfig(tools = ToolSet.ReadOnly))
     assert(
       args.containsSlice(
-        settings("write_file(*)", "command(*)", "read_url(*)")
+        settings("write_file(*)", "command(*)", "read_url(*)", "mcp(*)")
       ),
       args.toString
     )
 
-  test("NetworkOnly denies writes and shell"):
+  test("NetworkOnly denies writes, shell and mcp"):
     val args = headless(AgentConfig(tools = ToolSet.NetworkOnly))
     assert(
-      args.containsSlice(settings("write_file(*)", "command(*)")),
+      args.containsSlice(settings("write_file(*)", "command(*)", "mcp(*)")),
       args.toString
     )
 

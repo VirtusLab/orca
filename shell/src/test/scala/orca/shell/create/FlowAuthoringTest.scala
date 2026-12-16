@@ -224,6 +224,15 @@ class FlowAuthoringTest extends munit.FunSuite:
       Seq("gemini", "--model", "gemini-2.5-flash", "-p", "suggest a name")
     )
 
+  test("slugArgv: antigravity runs agy with the pin before -p"):
+    assertEquals(
+      FlowAuthoring.slugArgv(
+        AgentSpec(BackendTag.Antigravity, Some("gemini-4-hydrogen-low")),
+        "suggest a name"
+      ),
+      Seq("agy", "--model", "gemini-4-hydrogen-low", "-p", "suggest a name")
+    )
+
   test("slugArgv: opencode uses the run subcommand"):
     assertEquals(
       FlowAuthoring.slugArgv(unpinned(BackendTag.Opencode), "suggest a name"),

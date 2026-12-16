@@ -31,10 +31,9 @@ private[shell] object ResumeCommand:
     * harness's branch, with the already-validated wire id — a non-applicable
     * lookup is never called, so it can't be mistaken for a failed one.
     *
-    * Binary names come from [[orca.agents.BackendTag.harnessName]]. Also
-    * rejects a blank wireId or one starting with `-` — passed straight into an
-    * argv slot, such a value could otherwise be parsed as a flag by the harness
-    * CLI.
+    * Binary names come from [[orca.agents.BackendTag.binary]]. Also rejects a
+    * blank wireId or one starting with `-` — passed straight into an argv slot,
+    * such a value could otherwise be parsed as a flag by the harness CLI.
     */
   def build(
       s: RecordedSession,
@@ -45,13 +44,15 @@ private[shell] object ResumeCommand:
       if wireId.isBlank || wireId.startsWith("-") then
         Left(s"recorded wireId `$wireId` is not a valid session id")
       else
-        val binary = s.backend.harnessName
+        val binary = s.backend.binary
         s.backend match
           case BackendTag.ClaudeCode =>
             Right(Seq(binary, "--resume", wireId))
-          case BackendTag.Codex    => Right(Seq(binary, "resume", wireId))
-          case BackendTag.Opencode => Right(Seq(binary, "--session", wireId))
-          case BackendTag.Gemini   =>
+          case BackendTag.Codex       => Right(Seq(binary, "resume", wireId))
+          case BackendTag.Opencode    => Right(Seq(binary, "--session", wireId))
+          case BackendTag.Antigravity =>
+            Right(Seq(binary, "--conversation", wireId))
+          case BackendTag.Gemini =>
             geminiIndex(wireId) match
               case Some(index) =>
                 Right(Seq(binary, "--resume", index.toString))

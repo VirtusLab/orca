@@ -7,6 +7,8 @@ import orca.testkit.TestAgent
 import orca.testkit.Usages.usage
 import orca.backend.claude.ClaudeAgents
 import orca.backend.codex.CodexAgents
+import orca.backend.antigravity.AntigravityAgents
+import orca.backend.antigravity.AntigravityAgents.low
 import orca.backend.gemini.GeminiAgents
 
 /** The pins live in the backend modules, the price table in flow — neither side
@@ -46,3 +48,14 @@ class DefaultModelsPricedTest extends munit.FunSuite:
 
   test("the default gemini agent pins a model the default price table knows"):
     assertDefaultModelPriced("gemini", GeminiAgents.default(wiring))
+
+  test(
+    "the default antigravity agent pins a model the default price table knows"
+  ):
+    assertDefaultModelPriced("antigravity", AntigravityAgents.default(wiring))
+
+  test("the antigravity low tier pins a model the default price table knows"):
+    assertDefaultModelPriced(
+      "antigravity",
+      AntigravityAgents.default(wiring).low
+    )

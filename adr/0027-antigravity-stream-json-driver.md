@@ -200,8 +200,12 @@ and the model read that file with `read_file` before calling.
 An MCP call is a `tool` step named `call_mcp_tool` with
 `parameters: {ServerName, ToolName, Arguments}` and the text result as
 `output`. [`mcp-call`] Under `request-review` it is soft-denied (`action:
-mcp`) unless `permissions.allow` has `mcp(orca/*)`; under `always-proceed`,
-including the ReadOnly deny set below, it runs. [`denied-headless-mcp`]
+mcp`) unless `permissions.allow` has `mcp(orca/*)`; under `always-proceed`
+it runs. [`denied-headless-mcp`] A deny rule `mcp(*)` blocks it: a stdio
+server from `.agents/mcp_config.json` ran under the write/command/read_url
+deny set, and adding `mcp(*)` turned the call into an `ERROR` step
+(`Permission denied for mcp(<server>/<tool>). Matches user-configured deny
+rule.`) and the server never ran the tool.
 
 ### 9. System prompt
 
@@ -288,18 +292,20 @@ file (other servers and unknown keys preserved as `RawJson`, a created
 `.agents/` removed when left empty, same concurrency and crash-safety
 limits). The file needs a row in AGENTS.md's "What a run writes to disk".
 Autonomous turns write nothing. Every tool flag set below uses
-`always-proceed`, so the call needs no allow rule. Echo suppression keys on
+`always-proceed`, so the call needs no allow rule; but the restricted tiers
+deny `mcp(*)`, so `ask_user` on such a turn needs a narrower rule
+(unmeasured). Echo suppression keys on
 the `call_mcp_tool` step's `(conversation_id, step_index)`.
 
 **Tool flags,** passed as `--settings '<json>'` (or `--dangerously-skip-permissions`):
 
 | ToolSet, AutoApprove | Flags | Enforcement | Rationale |
 | --- | --- | --- | --- |
-| ReadOnly, * | `{"toolPermission":"always-proceed","permissions":{"deny":["write_file(*)","command(*)","read_url(*)"]}}` | Hard | edits, writes and shell denied by rule, including in subagents (measured). Superset: `search_web` cannot be denied |
-| NetworkOnly, * | `{"toolPermission":"always-proceed","permissions":{"deny":["write_file(*)","command(*)"]}}` | Hard | as ReadOnly; grants `search_web` |
+| ReadOnly, * | `{"toolPermission":"always-proceed","permissions":{"deny":["write_file(*)","command(*)","read_url(*)","mcp(*)"]}}` | Hard | edits, writes, shell and MCP tools denied by rule, including in subagents (measured). Superset: `search_web` cannot be denied |
+| NetworkOnly, * | `{"toolPermission":"always-proceed","permissions":{"deny":["write_file(*)","command(*)","mcp(*)"]}}` | Hard | as ReadOnly; grants `search_web` |
 | Full, All | `--dangerously-skip-permissions` | Hard | `always-proceed`: every tool ran |
 | Full, Only(_) / Only() | `--dangerously-skip-permissions` | Ignored | an allow list needs `request-review`, where every unlisted tool ends the turn with an empty answer, and `request-review` never gates workspace writes. Widened to all, as gemini does |
-| NoTools, * | `{"toolPermission":"always-proceed","permissions":{"deny":["read_file(*)","write_file(*)","command(*)","read_url(*)","mcp(*)"]}}`, no MCP file | PromptOnly | reads, writes and shell denied (measured); `mcp(*)` is the documented rule form, unmeasured, and no MCP server is configured anyway. But `search_web` and subagent orchestration stay callable and tools cannot be removed, so only the prompt withholds tool calls |
+| NoTools, * | `{"toolPermission":"always-proceed","permissions":{"deny":["read_file(*)","write_file(*)","command(*)","read_url(*)","mcp(*)"]}}`, no MCP file | PromptOnly | reads, writes, shell and MCP tools denied (measured). But `search_web` and subagent orchestration stay callable and tools cannot be removed, so only the prompt withholds tool calls |
 
 A resumed turn gets the same flags (settings are per invocation, measured),
 so resumed cells equal fresh ones. `--mode` and `--sandbox` are not used:
@@ -308,7 +314,7 @@ accept-edits behaves as the default, and auto/sandbox depend on host
 support (unavailable here).
 
 **Models and effort.** The default pin is `gemini-4-hydrogen` (priced in
-`Pricing.scala`; suffixed ids hit it by prefix). `cheapModel` is
+`Pricing.scala`, which prices the effort-suffixed ids at the same rates). `cheapModel` is
 `gemini-4-hydrogen-low`. `EffortSupport` for the tag maps
 `Low/Medium/High/XHigh` to `low/medium/high/xhigh`; `Off`, `Minimal` and
 `Max` are unsupported, since agy rejects the turn. `--effort` is rendered

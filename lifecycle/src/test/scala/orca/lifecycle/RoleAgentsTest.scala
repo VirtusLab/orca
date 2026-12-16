@@ -8,6 +8,7 @@ import orca.agents.{
   ClaudeAgent,
   CodexAgent,
   GeminiAgent,
+  AntigravityAgent,
   Model,
   OpencodeAgent,
   PiAgent
@@ -332,14 +333,16 @@ class RoleAgentsTest extends munit.FunSuite:
       codex: CodexAgent = stub(BackendTag.Codex),
       opencode: OpencodeAgent = stub(BackendTag.Opencode),
       pi: PiAgent = stub(BackendTag.Pi),
-      gemini: GeminiAgent = stub(BackendTag.Gemini)
+      gemini: GeminiAgent = stub(BackendTag.Gemini),
+      antigravity: AntigravityAgent = stub(BackendTag.Antigravity)
   ): AgentSet =
-    WiredSet(claude, codex, opencode, pi, gemini)
+    WiredSet(claude, codex, opencode, pi, gemini, antigravity)
 
   private final class WiredSet(
       val claude: ClaudeAgent,
       val codex: CodexAgent,
       val opencode: OpencodeAgent,
       val pi: PiAgent,
-      val gemini: GeminiAgent
+      val gemini: GeminiAgent,
+      val antigravity: AntigravityAgent
   ) extends AgentSet
