@@ -9,6 +9,6 @@ private[opencode] object OpencodeModels:
   val AnthropicOpus: Model = OpencodeModel("anthropic", "claude-opus-5-5")
   val AnthropicSonnet: Model = OpencodeModel("anthropic", "claude-sonnet-5-5")
   val AnthropicHaiku: Model = OpencodeModel("anthropic", "claude-haiku-5-5")
-  val OpenaiAstra: Model = OpencodeModel("openai", "gpt-6-astra")
-  val OpenaiSol: Model = OpencodeModel("openai", "gpt-6.1-sol")
+  val OpenaiAstra: Model = OpencodeModel("openai", "gpt-6.3-astra")
+  val OpenaiSol: Model = OpencodeModel("openai", "gpt-6.2-sol")
   val OpenaiLuna: Model = OpencodeModel("openai", "gpt-6-luna")

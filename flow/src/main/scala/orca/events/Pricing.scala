@@ -191,11 +191,13 @@ object Pricing:
     // from the CLI, so these are mostly safety nets for sessions that didn't
     // surface the field — and the CLI computes that figure at these same
     // sticker rates.
+    Model("claude-fable-5-2") -> anthropic(8, BigDecimal("0.20")),
     Model("claude-fable-5-1") -> anthropic(10, BigDecimal("0.25")),
     Model("claude-fable-5") -> anthropic(10),
     // Invitation-only, so no backend default pins it and
     // `DefaultModelsPricedTest` never reaches these rows — without them a
     // mythos turn shows tokens against no dollars.
+    Model("claude-mythos-5-2") -> anthropic(8, BigDecimal("0.20")),
     Model("claude-mythos-5-1") -> anthropic(10, BigDecimal("0.25")),
     Model("claude-mythos-5") -> anthropic(10),
     Model("claude-opus-5-5") -> anthropic(4, BigDecimal("0.20")),
@@ -218,11 +220,32 @@ object Pricing:
     // input; earlier models have no write charge, so their rate is plain
     // input. These are the short-context rates: prompts above 272K tokens
     // bill higher, so long-context turns are under-estimated.
+    Model("gpt-6.3-astra") -> ModelPricing(
+      inputUsdPerMillion = 8,
+      cacheReadUsdPerMillion = 0.40,
+      outputUsdPerMillion = 40,
+      cacheWriteUsdPerMillion = 10,
+      ratesAsOf = ShippedRatesAsOf
+    ),
+    Model("gpt-6.2-astra") -> ModelPricing(
+      inputUsdPerMillion = 8,
+      cacheReadUsdPerMillion = 0.40,
+      outputUsdPerMillion = 40,
+      cacheWriteUsdPerMillion = 10,
+      ratesAsOf = ShippedRatesAsOf
+    ),
     Model("gpt-6-astra") -> ModelPricing(
       inputUsdPerMillion = 10,
       cacheReadUsdPerMillion = 1,
       outputUsdPerMillion = 50,
       cacheWriteUsdPerMillion = 12.50,
+      ratesAsOf = ShippedRatesAsOf
+    ),
+    Model("gpt-6.2-sol") -> ModelPricing(
+      inputUsdPerMillion = 2,
+      cacheReadUsdPerMillion = 0.10,
+      outputUsdPerMillion = 10,
+      cacheWriteUsdPerMillion = 2.50,
       ratesAsOf = ShippedRatesAsOf
     ),
     Model("gpt-6.1-sol") -> ModelPricing(
@@ -304,6 +327,27 @@ object Pricing:
     // inert — the adapter never reports writes — and is set to the input
     // rate: implicit caching has no write charge, and explicit caching bills
     // storage per hour, which a token count can't express.
+    Model("gemini-4-carbon") -> ModelPricing(
+      inputUsdPerMillion = 4,
+      cacheReadUsdPerMillion = 0.20,
+      outputUsdPerMillion = 20,
+      cacheWriteUsdPerMillion = 4,
+      ratesAsOf = ShippedRatesAsOf
+    ),
+    Model("gemini-4-neon") -> ModelPricing(
+      inputUsdPerMillion = 3,
+      cacheReadUsdPerMillion = 0.15,
+      outputUsdPerMillion = 15,
+      cacheWriteUsdPerMillion = 3,
+      ratesAsOf = ShippedRatesAsOf
+    ),
+    Model("gemini-4-hydrogen") -> ModelPricing(
+      inputUsdPerMillion = 1.50,
+      cacheReadUsdPerMillion = 0.075,
+      outputUsdPerMillion = 7.50,
+      cacheWriteUsdPerMillion = 1.50,
+      ratesAsOf = ShippedRatesAsOf
+    ),
     Model("gemini-3.1-pro-preview") -> ModelPricing(
       inputUsdPerMillion = 2,
       cacheReadUsdPerMillion = 0.20,
