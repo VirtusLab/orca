@@ -62,6 +62,14 @@ class AntigravityBackendTest extends munit.FunSuite:
     val stdin = process.writes.mkString
     assert(stdin.contains("be terse") && stdin.contains("list files"), stdin)
 
+  test("a turn closes agy's stdin after writing the prompt"):
+    val process = successfulProcess()
+    val runner = new SpawnStubCliRunner(List(process))
+    SupervisedBackend.using(new AntigravityBackend(runner, TempDirs.dir())):
+      backend =>
+        val _ = backend.runAutonomous("list files", clientId, AgentConfig())
+    assert(process.isStdinClosed)
+
   test("a registered session resumes with --conversation <wire id>"):
     val runner = new SpawnStubCliRunner(List(successfulProcess()))
     SupervisedBackend.using(new AntigravityBackend(runner, TempDirs.dir())):

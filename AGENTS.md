@@ -46,7 +46,7 @@ is added in orca itself), `orca.subprocess` (subprocess shim), `orca.events`
 
 Modules are moving, bottom-up, onto Scala's safe mode, where code may only
 reference safe-mode or `@assumeSafe` definitions. The main sources of `tools`,
-`flow`, `lifecycle` and the six backends compile with
+`flow`, `lifecycle` and the backends compile with
 `-language:experimental.safe` (their tests do not); `runner` and `shell` are
 plain (wiring, terminal, logging, file locks). `trusted` is the only module
 where `@assumeSafe` appears (`AssumeSafeScopeTest`):
@@ -323,8 +323,8 @@ most easily broken:
 
   | tools, approve         | ClaudeCode | Codex         | Opencode | Pi         | Gemini     | Antigravity |
   |------------------------|------------|---------------|----------|------------|------------|-------------|
-  | ReadOnly, *            | Hard       | Hard          | Hard     | Hard       | PromptOnly | Hard        |
-  | NetworkOnly, *         | Hard       | PromptOnly    | Hard     | PromptOnly | PromptOnly | Hard        |
+  | ReadOnly, *            | Hard       | Hard          | Hard     | Hard       | PromptOnly | PromptOnly  |
+  | NetworkOnly, *         | Hard       | PromptOnly    | Hard     | PromptOnly | PromptOnly | PromptOnly  |
   | Full, All              | Hard       | Hard          | Ignored  | Ignored    | Hard       | Hard        |
   | Full, Only(_) / Only() | Hard       | SandboxApprox | Ignored  | Ignored    | Ignored    | Ignored     |
   | NoTools, *             | Hard       | PromptOnly    | Hard     | Hard       | PromptOnly | PromptOnly  |

@@ -314,8 +314,8 @@ step whose `ServerName`/`ToolName` is exactly `orca`/`ask_user`.
 
 | ToolSet, AutoApprove | Flags | Enforcement | Rationale |
 | --- | --- | --- | --- |
-| ReadOnly, * | `{"toolPermission":"always-proceed","permissions":{"deny":["write_file(*)","command(*)","read_url(*)","mcp(*)"]}}` | Hard | edits, writes, shell and MCP tools denied by rule, including in subagents (measured). Superset: `search_web` cannot be denied |
-| NetworkOnly, * | `{"toolPermission":"always-proceed","permissions":{"deny":["write_file(*)","command(*)","mcp(*)"]}}` | Hard | as ReadOnly; grants `search_web` |
+| ReadOnly, * | `{"toolPermission":"always-proceed","permissions":{"deny":["write_file(*)","command(*)","read_url(*)","mcp(*)"]}}` | PromptOnly | edits, writes, shell and MCP calls denied by rule, including in subagents (measured). But tools cannot be removed, and whether the tools under "Not measured" or a workspace MCP server's startup command get past the rules is unmeasured. `search_web` cannot be denied |
+| NetworkOnly, * | `{"toolPermission":"always-proceed","permissions":{"deny":["write_file(*)","command(*)","mcp(*)"]}}` | PromptOnly | as ReadOnly; grants `search_web` |
 | Full, All | `--dangerously-skip-permissions` | Hard | `always-proceed`: every tool ran |
 | Full, Only(_) / Only() | `--dangerously-skip-permissions` | Ignored | an allow list needs `request-review`, where every unlisted tool ends the turn with an empty answer, and `request-review` never gates workspace writes. Widened to all, as gemini does |
 | NoTools, * | `{"toolPermission":"always-proceed","permissions":{"deny":["read_file(*)","write_file(*)","command(*)","read_url(*)","mcp(*)"]}}`, no MCP file | PromptOnly | reads, writes, shell and MCP tools denied (measured). But `search_web` and subagent orchestration stay callable and tools cannot be removed, so only the prompt withholds tool calls |
@@ -342,6 +342,9 @@ conflicts with a configured effort.
 - Whether `schedule`, `run_workflow`, `swarm`, `manage_task` and
   `send_message` can write or run commands outside the `write_file`/`command`
   rules. They were not exercised.
+- Whether agy launches a stdio server's `command` from
+  `.agents/mcp_config.json` at startup under an `mcp(*)` deny rule. Only the
+  tool call was measured to be denied.
 - `--sandbox` and `--mode auto` on a host that supports them: this machine
   has AppArmor-restricted user namespaces, and `--sandbox` had no visible
   effect.

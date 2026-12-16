@@ -1,6 +1,6 @@
 package orca.backend.antigravity
 
-import orca.agents.Model
+import orca.agents.{EffortSupport, Model}
 
 /** The model ids orca pins for agy (ADR 0027). */
 private[antigravity] object AntigravityModels:
@@ -13,7 +13,7 @@ private[antigravity] object AntigravityModels:
 
   /** The effort suffixes agy's model ids carry (`gemini-4-hydrogen-high`). */
   private val EffortSuffixes: Seq[String] =
-    Seq("low", "medium", "high", "xhigh").map("-" + _)
+    EffortSupport.antigravity.wireValues.map("-" + _)
 
   /** Whether `model`'s id names its own effort. agy rejects `--effort` next to
     * such an id.

@@ -93,9 +93,10 @@ Structured output uses agy's `--json-schema`. Interactive calls with the full
 tool set can ask clarifying questions through Orca's `ask_user` bridge, which
 Orca registers in `.agents/mcp_config.json` for the turn. With a restricted
 tool set they cannot, since the rule that denies MCP tools also denies
-`ask_user`. The restricted tool sets deny tools by rule, but
-`search_web` cannot be denied, so `withReadOnly` still allows web search, and
-`NoTools` is enforced only by the prompt. A tool call agy denies in headless
+`ask_user`. The restricted tool sets deny writes, shell and MCP calls by rule,
+but agy cannot remove tools and some were never checked against the rules, so
+Orca treats every restricted tool set as enforced only by the prompt.
+`search_web` cannot be denied, so `withReadOnly` still allows web search. A tool call agy denies in headless
 mode ends the turn as a failure.
 
 ## Tool set enforcement and settings

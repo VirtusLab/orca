@@ -2,6 +2,7 @@ package orca.backend.antigravity
 
 import orca.agents.{
   AgentConfig,
+  Effort,
   WireSessionId,
   AutoApprove,
   Enforcement,
@@ -14,10 +15,9 @@ class AntigravityArgsTest extends munit.FunSuite:
 
   private def headless(
       config: AgentConfig,
-      effort: Option[String] = None,
       outputSchema: Option[String] = None
   ): Seq[String] =
-    AntigravityArgs.headless(config, effort, outputSchema)
+    AntigravityArgs.headless(config, outputSchema = outputSchema)
 
   private def settings(deny: String*): Seq[String] =
     Seq(
@@ -50,8 +50,10 @@ class AntigravityArgsTest extends munit.FunSuite:
 
   test("headless passes --effort for a model without an effort suffix"):
     val args = headless(
-      AgentConfig(model = Some(AntigravityModels.Default)),
-      effort = Some("xhigh")
+      AgentConfig(
+        model = Some(AntigravityModels.Default),
+        effort = Some(Effort.XHigh)
+      )
     )
     assert(args.containsSlice(Seq("--effort", "xhigh")), args.toString)
 
@@ -59,8 +61,7 @@ class AntigravityArgsTest extends munit.FunSuite:
     test(s"headless drops --effort for a model ending in -$suffix"):
       val model = s"gemini-4-hydrogen-$suffix"
       val args = headless(
-        AgentConfig(model = Some(Model(model))),
-        effort = Some("max")
+        AgentConfig(model = Some(Model(model)), effort = Some(Effort.High))
       )
       assert(args.containsSlice(Seq("--model", model)), args.toString)
       assert(!args.contains("--effort"), args.toString)
@@ -71,11 +72,12 @@ class AntigravityArgsTest extends munit.FunSuite:
     assert(args.containsSlice(Seq("--json-schema", schema)), args.toString)
 
   test("resume appends --conversation to the fresh argv"):
-    val config = AgentConfig(tools = ToolSet.ReadOnly)
+    val config =
+      AgentConfig(tools = ToolSet.ReadOnly, effort = Some(Effort.High))
     assertEquals(
       AntigravityArgs
-        .resume(WireSessionId("conv-1"), config, Some("high"), None),
-      headless(config, Some("high")) ++ Seq("--conversation", "conv-1")
+        .resume(WireSessionId("conv-1"), config, outputSchema = None),
+      headless(config) ++ Seq("--conversation", "conv-1")
     )
 
   test("ReadOnly denies writes, shell, read_url and mcp"):
@@ -126,10 +128,10 @@ class AntigravityArgsTest extends munit.FunSuite:
     assert(args.contains("--dangerously-skip-permissions"), args.toString)
 
   private val expectedLevels: Seq[(ToolSet, AutoApprove, Enforcement)] = Seq(
-    (ToolSet.ReadOnly, AutoApprove.All, Enforcement.Hard),
-    (ToolSet.ReadOnly, AutoApprove.Only(Set.empty), Enforcement.Hard),
-    (ToolSet.NetworkOnly, AutoApprove.All, Enforcement.Hard),
-    (ToolSet.NetworkOnly, AutoApprove.Only(Set.empty), Enforcement.Hard),
+    (ToolSet.ReadOnly, AutoApprove.All, Enforcement.PromptOnly),
+    (ToolSet.ReadOnly, AutoApprove.Only(Set.empty), Enforcement.PromptOnly),
+    (ToolSet.NetworkOnly, AutoApprove.All, Enforcement.PromptOnly),
+    (ToolSet.NetworkOnly, AutoApprove.Only(Set.empty), Enforcement.PromptOnly),
     (ToolSet.NoTools, AutoApprove.All, Enforcement.PromptOnly),
     (ToolSet.NoTools, AutoApprove.Only(Set.empty), Enforcement.PromptOnly),
     (ToolSet.Full, AutoApprove.All, Enforcement.Hard),

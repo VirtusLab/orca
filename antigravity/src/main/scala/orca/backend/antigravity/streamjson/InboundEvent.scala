@@ -15,23 +15,18 @@ private[antigravity] object StepState:
     case "ERROR"  => Error
     case other    => Unknown(other)
 
-/** A step's wire `step_type`. agy itself emits the literal `unknown` (for
-  * example for a headless `ask_question`), which parses to
-  * `Unknown("unknown")`.
+/** A step's wire `step_type`, as far as the decoder tells steps apart. agy
+  * itself emits the literal `unknown` (for example for a headless
+  * `ask_question`), which parses to `Unknown("unknown")`.
   */
 private[antigravity] enum StepType:
-  case UserInput, AgentResponse, Tool, Finish, SystemMessage, ErrorMessage,
-    Subagent
+  case AgentResponse, Tool, Subagent
   case Unknown(raw: String)
 
 private[antigravity] object StepType:
   def of(raw: String): StepType = raw match
-    case "user_input"     => UserInput
     case "agent_response" => AgentResponse
     case "tool"           => Tool
-    case "finish"         => Finish
-    case "system_message" => SystemMessage
-    case "error_message"  => ErrorMessage
     case "subagent"       => Subagent
     case other            => Unknown(other)
 
@@ -64,7 +59,6 @@ private[antigravity] enum InboundEvent:
     */
   case AgentResponse(
       step: StepRef,
-      state: StepState,
       textDelta: Option[String],
       usage: Option[Usage]
   )
@@ -88,13 +82,15 @@ private[antigravity] enum InboundEvent:
     */
   case SubagentStep(step: StepRef, state: StepState, roles: List[String])
 
-  /** Any other step, which carries nothing the decoder shows. */
-  case OtherStep(step: StepRef, state: StepState, stepType: StepType)
+  /** Any other step (`user_input`, `finish`, …), which carries nothing the
+    * decoder shows.
+    */
+  case OtherStep
 
   /** Last line of a turn. `conversationId` is `None` when agy failed before
     * opening one. `structuredOutput` is the raw JSON agy parsed against
-    * `--json-schema`. `usage` is cumulative over the whole conversation, not
-    * this turn.
+    * `--json-schema`. The wire's `usage` is cumulative over the whole
+    * conversation, not this turn, so it is not read.
     */
   case Result(
       conversationId: Option[String],
@@ -102,8 +98,7 @@ private[antigravity] enum InboundEvent:
       response: String,
       error: Option[String],
       structuredOutput: Option[String],
-      deniedActions: List[DeniedAction],
-      usage: Usage
+      deniedActions: List[DeniedAction]
   )
   case Unknown(rawEvent: String)
 
@@ -128,7 +123,7 @@ private[antigravity] object InboundEvent:
     val state = StepState.of(w.state)
     StepType.of(w.step_type) match
       case StepType.AgentResponse =>
-        AgentResponse(step, state, w.text_delta, w.usage.map(stepUsage))
+        AgentResponse(step, w.text_delta, w.usage.map(usageOf))
       case StepType.Tool =>
         val name = w.tool_name
         val info = w.tool_info.getOrElse(ToolInfoWire())
@@ -146,7 +141,7 @@ private[antigravity] object InboundEvent:
         val subagents =
           w.subagent_info.map(_.subagents).getOrElse(Nil)
         SubagentStep(step, state, subagents.flatMap(_.role))
-      case other => OtherStep(step, state, other)
+      case StepType.Unknown(_) => OtherStep
 
   private def mcpTarget(info: ToolInfoWire): Option[McpTarget] =
     info.parameters.flatMap: raw =>
@@ -154,7 +149,7 @@ private[antigravity] object InboundEvent:
       for
         server <- p.ServerName
         tool <- p.ToolName
-      yield McpTarget(server, tool)
+      yield McpTarget(server = server, tool = tool)
 
   private def parseResult(line: String): InboundEvent =
     val w = JsonCodec.readString[ResultEnvelope](line).result
@@ -165,16 +160,17 @@ private[antigravity] object InboundEvent:
       error = w.error.filter(_.nonEmpty),
       structuredOutput = w.structured_output.map(_.value),
       deniedActions = w.denied_actions.map: d =>
-        DeniedAction(d.action.getOrElse(""), d.display_name.getOrElse("")),
-      usage = usageOf(w.usage.getOrElse(UsageWire()), apiCalls = None)
+        DeniedAction(
+          action = d.action.filter(_.nonEmpty),
+          displayName = d.display_name.filter(_.nonEmpty)
+        )
     )
 
-  private def stepUsage(w: UsageWire): Usage = usageOf(w, apiCalls = Some(1L))
-
-  // `input_tokens` excludes `cache_read_tokens`, and `thinking_tokens` is part
-  // of `output_tokens` (ADR 0027, finding 6), so the wire maps onto `Usage`'s
-  // disjoint axes as is. agy reports no cache writes.
-  private def usageOf(w: UsageWire, apiCalls: Option[Long]): Usage =
+  // One step's usage, from one model request. `input_tokens` excludes
+  // `cache_read_tokens`, and `thinking_tokens` is part of `output_tokens` (ADR
+  // 0027, finding 6), so the wire maps onto `Usage`'s disjoint axes as is. agy
+  // reports no cache writes.
+  private def usageOf(w: UsageWire): Usage =
     Usage(
       freshInputTokens = w.input_tokens,
       cacheReadInputTokens = w.cache_read_tokens,
@@ -182,7 +178,7 @@ private[antigravity] object InboundEvent:
       outputTokens = w.output_tokens,
       reasoningOutputTokens = w.thinking_tokens,
       cost = None,
-      apiCalls = apiCalls
+      apiCalls = Some(1L)
     )
 
   // --- Wire shapes ---
@@ -247,8 +243,7 @@ private[antigravity] object InboundEvent:
       response: Option[String] = None,
       error: Option[String] = None,
       structured_output: Option[RawJson] = None,
-      denied_actions: List[DeniedActionWire] = Nil,
-      usage: Option[UsageWire] = None
+      denied_actions: List[DeniedActionWire] = Nil
   ) derives JsonCodec
 
   private case class ResultEnvelope(result: ResultWire) derives JsonCodec

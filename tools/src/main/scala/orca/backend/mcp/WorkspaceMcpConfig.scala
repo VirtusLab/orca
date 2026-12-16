@@ -61,14 +61,15 @@ private[backend] final class WorkspaceMcpConfig(
     val dirPath = workDir / dir
     val filePath = dirPath / file
     val _ =
-      TurnResources.use(merge(dir = dirPath, file = filePath, mcpUrl = mcpUrl)):
-        (prior, orcaCreatedDir) =>
-          val fs = summon[FileSystem]
-          prior match
-            case Some(content) => fs.writeOver(filePath, content)
-            case None          => fs.remove(filePath)
-          if orcaCreatedDir && fs.exists(dirPath) && fs.list(dirPath).isEmpty
-          then fs.remove(dirPath)
+      TurnResources.use(
+        merge(dirPath = dirPath, filePath = filePath, mcpUrl = mcpUrl)
+      ): (prior, orcaCreatedDir) =>
+        val fs = summon[FileSystem]
+        prior match
+          case Some(content) => fs.writeOver(filePath, content)
+          case None          => fs.remove(filePath)
+        if orcaCreatedDir && fs.exists(dirPath) && fs.list(dirPath).isEmpty
+        then fs.remove(dirPath)
 
   /** Inject `mcpServers.orca` into the top-level object of `content`,
     * preserving every other key.
@@ -98,22 +99,23 @@ private[backend] final class WorkspaceMcpConfig(
         else top + ("mcpServers" -> RawJson(JsonCodec.writeString(rest)))
       Option.when(stripped.nonEmpty)(JsonCodec.writeString(stripped))
 
-  /** Writes the merged `file`; returns its prior content (`None` for no file)
-    * and whether orca created `dir`.
+  /** Writes the merged `filePath`; returns its prior content (`None` for no
+    * file) and whether orca created `dirPath`.
     */
-  private def merge(dir: os.Path, file: os.Path, mcpUrl: String)(using
+  private def merge(dirPath: os.Path, filePath: os.Path, mcpUrl: String)(using
       fs: FileSystem
   ): (Option[String], Boolean) =
-    refuseSymlink(dir)
-    refuseSymlink(file)
-    val dirExisted = fs.exists(dir)
-    val fileExisted = fs.exists(file)
+    refuseSymlink(dirPath)
+    refuseSymlink(filePath)
+    val dirExisted = fs.exists(dirPath)
+    val fileExisted = fs.exists(filePath)
     val prior =
-      if fileExisted then withoutStaleOrca(content = fs.read(file)) else None
+      if fileExisted then withoutStaleOrca(content = fs.read(filePath))
+      else None
     // A file holding only a stale entry means orca created the directory.
     val orcaCreatedDir = !dirExisted || (fileExisted && prior.isEmpty)
     fs.writeOver(
-      file,
+      filePath,
       withOrca(content = prior.getOrElse("{}"), mcpUrl = mcpUrl)
     )
     (prior, orcaCreatedDir)

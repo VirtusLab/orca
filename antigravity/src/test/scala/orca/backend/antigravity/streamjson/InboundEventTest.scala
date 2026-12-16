@@ -63,7 +63,6 @@ class InboundEventTest extends munit.FunSuite:
       InboundEvent.parse(l),
       InboundEvent.AgentResponse(
         StepRef("c1", 2),
-        StepState.Active,
         Some("hello"),
         None
       )
@@ -73,7 +72,7 @@ class InboundEventTest extends munit.FunSuite:
     val l =
       """{"event":"step_update","step_update":{"conversation_id":"c1","step_index":2,"state":"DONE","step_type":"agent_response","text_delta":"\n","duration_seconds":1.83,"usage":{"input_tokens":11732,"output_tokens":23,"thinking_tokens":21,"cache_read_tokens":0,"total_tokens":11755}}}"""
     InboundEvent.parse(l) match
-      case InboundEvent.AgentResponse(_, StepState.Done, Some("\n"), usage) =>
+      case InboundEvent.AgentResponse(_, Some("\n"), usage) =>
         assertEquals(
           usage,
           Some(
@@ -92,7 +91,7 @@ class InboundEventTest extends munit.FunSuite:
 
   test("cache reads are not subtracted from input_tokens"):
     InboundEvent.parse(line("resume", "\"step_index\":5", "DONE")) match
-      case InboundEvent.AgentResponse(_, _, _, Some(usage)) =>
+      case InboundEvent.AgentResponse(_, _, Some(usage)) =>
         assertEquals(
           (usage.freshInputTokens, usage.cacheReadInputTokens),
           (2436L, 9498L)
@@ -153,23 +152,23 @@ class InboundEventTest extends munit.FunSuite:
       )
     )
 
-  test("a step agy itself types as unknown keeps the raw type"):
-    InboundEvent.parse(
-      line("ask-question-headless", "\"step_type\":\"unknown\"")
-    ) match
-      case InboundEvent.OtherStep(_, _, stepType) =>
-        assertEquals(stepType, StepType.Unknown("unknown"))
-      case other => fail(s"unexpected $other")
+  test("a step agy itself types as unknown is another step"):
+    assertEquals(
+      InboundEvent.parse(
+        line("ask-question-headless", "\"step_type\":\"unknown\"")
+      ),
+      InboundEvent.OtherStep
+    )
 
   test("an unrecognised state keeps the raw value"):
     val l =
-      """{"event":"step_update","step_update":{"conversation_id":"c1","step_index":0,"state":"PAUSED","step_type":"user_input"}}"""
+      """{"event":"step_update","step_update":{"conversation_id":"c1","step_index":0,"state":"PAUSED","step_type":"subagent"}}"""
     assertEquals(
       InboundEvent.parse(l),
-      InboundEvent.OtherStep(
+      InboundEvent.SubagentStep(
         StepRef("c1", 0),
         StepState.Unknown("PAUSED"),
-        StepType.UserInput
+        Nil
       )
     )
 
@@ -202,16 +201,7 @@ class InboundEventTest extends munit.FunSuite:
         response = "hello\n",
         error = None,
         structuredOutput = None,
-        deniedActions = Nil,
-        usage = Usage(
-          freshInputTokens = 11732L,
-          cacheReadInputTokens = 0L,
-          cacheWriteInputTokens = 0L,
-          outputTokens = 23L,
-          reasoningOutputTokens = 21L,
-          cost = None,
-          apiCalls = None
-        )
+        deniedActions = Nil
       )
     )
 
@@ -229,7 +219,12 @@ class InboundEventTest extends munit.FunSuite:
       line("denied-headless-command", "\"event\":\"result\"")
     ) match
       case r: InboundEvent.Result =>
-        assertEquals(r.deniedActions, List(DeniedAction("command", "Bash")))
+        assertEquals(
+          r.deniedActions,
+          List(
+            DeniedAction(action = Some("command"), displayName = Some("Bash"))
+          )
+        )
       case other => fail(s"unexpected $other")
 
   test("a failure before a conversation opens has no conversation id"):
@@ -267,13 +262,11 @@ class InboundEventTest extends munit.FunSuite:
       .filter: (_, l) =>
         InboundEvent.parse(l) match
           case _: InboundEvent.Unknown       => true
-          case e: InboundEvent.AgentResponse => isUnknown(e.state)
+          case _: InboundEvent.AgentResponse => false
           case e: InboundEvent.ToolStep      => isUnknown(e.state)
           case e: InboundEvent.SubagentStep  => isUnknown(e.state)
-          case InboundEvent.OtherStep(_, s, StepType.Unknown(raw)) =>
-            isUnknown(s) || raw != "unknown"
-          case e: InboundEvent.OtherStep => isUnknown(e.state)
-          case e: InboundEvent.Result    =>
+          case InboundEvent.OtherStep        => false
+          case e: InboundEvent.Result        =>
             e.status match
               case _: ResultStatus.Unknown => true
               case _                       => false

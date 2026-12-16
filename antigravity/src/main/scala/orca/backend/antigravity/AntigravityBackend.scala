@@ -1,6 +1,6 @@
 package orca.backend.antigravity
 
-import orca.agents.{BackendTag, EffortSupport, Model, StructuredOutputMode}
+import orca.agents.{BackendTag, Model, StructuredOutputMode}
 import orca.backend.{
   AgentBackend,
   AskUserChannel,
@@ -59,7 +59,7 @@ private[orca] class AntigravityBackend(
       id =>
         val result = cli.run(AntigravityConversations.listArgv, cwd = workDir)
         result.exitCode == 0 &&
-        AntigravityConversations.contains(result.stdout, id)
+        AntigravityConversations.contains(listing = result.stdout, id = id)
     )
 
   /** Spawns `agy`, writes the prompt (with the system prompt folded in, as agy
@@ -80,13 +80,12 @@ private[orca] class AntigravityBackend(
         val session = AskUserSession.allocate()
         AntigravityMcpConfig.register(workDir, session.server.url)
         session
-    val effort = config.effort.map(EffortSupport.antigravity.wire)
     SubprocessSpawn.open("agy", events) {
       val args = dispatch match
         case Dispatch.Resume(wireId, _) =>
-          AntigravityArgs.resume(wireId, config, effort, outputSchema)
+          AntigravityArgs.resume(wireId, config, outputSchema = outputSchema)
         case Dispatch.Fresh(_) =>
-          AntigravityArgs.headless(config, effort, outputSchema)
+          AntigravityArgs.headless(config, outputSchema = outputSchema)
       cli.spawnPiped(args, cwd = workDir)
     } { process =>
       process.writeLine(

@@ -27,8 +27,8 @@ import java.util.concurrent.atomic.AtomicReference
 /** Pins the foreign-agent handling: a per-role override (`codingAgent =
   * Some(...)`) can return an agent built from a backend that isn't wired into
   * this run — event-blind (built against its own `AgentWiring`, not this run's
-  * dispatcher). `runFlow` closes all six wired agents and every foreign role
-  * agent when the run ends, so a foreign role agent's backend is closed too.
+  * dispatcher). `runFlow` closes all wired agents and every foreign role agent
+  * when the run ends, so a foreign role agent's backend is closed too.
   * `runFlow` separately warns per role when it resolves a foreign agent,
   * comparing backends ([[orca.agents.Agent.sharesBackendWith]]), not `Agent`
   * reference equality — the positive case below pins that a builder-derived
@@ -135,12 +135,12 @@ class LeadAgentIdentityTest extends munit.FunSuite:
 
   test(
     "a selector that always throws: the original failure is reported once, " +
-      "and all five wired backends are still closed"
+      "and all wired backends are still closed"
   ):
     // The selector resolves pre-context, against the wired agent set, inside
     // `runFlow`'s pre-context `surfaced` bracket: its failure is reported as
     // exactly one Error and escapes as `ReportedFailure(boom)`. The
-    // context is never constructed, yet the five wired agents must be closed.
+    // context is never constructed, yet the wired agents must be closed.
     val boom = new RuntimeException("selector always throws")
     val selector: AgentSet => orca.agents.Agent[BackendTag.ClaudeCode.type] =
       _ => throw boom
@@ -198,7 +198,7 @@ class LeadAgentIdentityTest extends munit.FunSuite:
       "the earlier foreign planning backend is still closed"
   ):
     // Planning resolves to a FOREIGN agent (a separate backend, not one of the
-    // five wired); coding's override then throws, so `resolveAll` never returns
+    // wired agents); coding's override then throws, so `resolveAll` never returns
     // a `RoleResolution`. The foreign planning agent's close, registered as
     // that role resolved, must still run.
     val boom = new RuntimeException("coding selector always throws")

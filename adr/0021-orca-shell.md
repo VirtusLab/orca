@@ -572,6 +572,10 @@ resume is global, but the resumed context still references that directory):
 | gemini | `gemini --list-sessions` → match uuid → `gemini --resume <index>` | medium — `--resume` takes latest/index, not uuid |
 | pi | `pi --session-dir <workDir>/.orca/cache/pi-sessions/<id> --continue` | medium-high — orca writes the dir itself; inferred from pi's `--continue` semantics, not yet live-verified interactively |
 
+> **Amendment (2026-12-16).** antigravity resumes with `agy --conversation
+> <id>`. agy keeps conversations in one store for every directory, so the id
+> resumes from any cwd (measured in ADR 0027 §4-5).
+
 > **Amendment (2026-08-27).** The listing spans the checkout the shell was
 > started in plus the worktrees orca made for it (`WorktreeScan.dirs`, the same
 > set the resume offer scans, §3): a `--worktree` run writes its manifests into

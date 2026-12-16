@@ -69,27 +69,19 @@ private[antigravity] final class AntigravityDecoder(
             model = model.map(Model.apply).orElse(state.model)
           )
         )
-      case InboundEvent.AgentResponse(step, _, textDelta, usage) =>
+      case InboundEvent.AgentResponse(step, textDelta, usage) =>
         agentResponse(state, step, textDelta, usage)
-      case InboundEvent.ToolStep(_, _, _, _, Some(AskUser), _, _) =>
+      case t: InboundEvent.ToolStep if t.mcpTarget.contains(AskUser) =>
         Step.continue(state)
-      case InboundEvent.ToolStep(
-            step,
-            stepState,
-            name,
-            params,
-            mcp,
-            out,
-            err
-          ) =>
+      case t: InboundEvent.ToolStep =>
         tool(
           state,
-          step,
-          stepState,
-          name = displayName(name, mcp),
-          input = params,
-          output = out,
-          error = err
+          t.step,
+          t.state,
+          name = displayName(t.toolName, t.mcpTarget),
+          input = t.parameters,
+          output = t.output,
+          error = t.error
         )
       case InboundEvent.SubagentStep(step, stepState, roles) =>
         val input = roles.mkString(", ")
@@ -99,12 +91,13 @@ private[antigravity] final class AntigravityDecoder(
           stepState,
           name = SubagentTool,
           input = input,
+          // agy streams no subagent output, so the result repeats the roles.
           output = Some(input),
           error = None
         )
-      case InboundEvent.OtherStep(_, _, _) => Step.continue(state)
-      case result: InboundEvent.Result     => settle(state, result)
-      case InboundEvent.Unknown(_)         => Step.continue(state)
+      case InboundEvent.OtherStep      => Step.continue(state)
+      case result: InboundEvent.Result => settle(state, result)
+      case InboundEvent.Unknown(_)     => Step.continue(state)
 
   /** The step usages seen so far; agy reports usage per model request. */
   def failedTurnDebit(state: State): TurnDebit =
@@ -201,8 +194,11 @@ private[antigravity] final class AntigravityDecoder(
   ): String =
     val names = actions
       .map: a =>
-        if a.displayName.isEmpty then a.action
-        else s"${a.action} (${a.displayName})"
+        (a.action, a.displayName) match
+          case (Some(action), Some(name)) => s"$action ($name)"
+          case (Some(action), None)       => action
+          case (None, Some(name))         => name
+          case (None, None)               => "an unnamed action"
       .mkString(", ")
     val resume = wireId.fold("agy")(id => s"agy --conversation ${id.value}")
     s"agy stopped the turn: headless mode denied $names. To approve it, " +
@@ -216,7 +212,10 @@ private[antigravity] final class AntigravityDecoder(
 
   /** The `ask_user` tool as agy names an MCP call to it. */
   private val AskUser =
-    McpTarget(AskUserMcpServer.ServerName, AskUserMcpServer.ToolSlug)
+    McpTarget(
+      server = AskUserMcpServer.ServerName,
+      tool = AskUserMcpServer.ToolSlug
+    )
 
   private val SubagentTool = "invoke_subagent"
   private val UnnamedTool = "tool"

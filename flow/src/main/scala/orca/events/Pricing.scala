@@ -1,6 +1,6 @@
 package orca.events
 
-import orca.agents.Model
+import orca.agents.{EffortSupport, Model}
 
 import java.time.LocalDate
 import scala.util.matching.Regex
@@ -36,7 +36,7 @@ case class ModelPricing(
   * Override by passing your own table to `flow(pricing = …)`:
   *
   * {{{
-  * import orca.agents.Model
+  * import orca.agents.{EffortSupport, Model}
   * import java.time.LocalDate
   * flow(
   *   args,
@@ -389,5 +389,5 @@ object Pricing:
     )
   ) ++
     // agy's ids for `gemini-4-hydrogen` at a fixed effort (ADR 0027).
-    Seq("low", "medium", "high", "xhigh").map: effort =>
+    EffortSupport.antigravity.wireValues.map: effort =>
       Model(s"gemini-4-hydrogen-$effort") -> Gemini4Hydrogen

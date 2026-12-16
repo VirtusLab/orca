@@ -92,8 +92,8 @@ with `!`.
 
 | `ToolSet`, `AutoApprove` | Claude Code | Codex | OpenCode | Pi | Gemini | Antigravity |
 |---|---|---|---|---|---|---|
-| ReadOnly, * | Hard | Hard | Hard | Hard | PromptOnly | Hard |
-| NetworkOnly, * | Hard | PromptOnly | Hard | PromptOnly | PromptOnly | Hard |
+| ReadOnly, * | Hard | Hard | Hard | Hard | PromptOnly | PromptOnly |
+| NetworkOnly, * | Hard | PromptOnly | Hard | PromptOnly | PromptOnly | PromptOnly |
 | Full, All | Hard | Hard | Ignored | Ignored | Hard | Hard |
 | Full, Only(_) | Hard | SandboxApprox | Ignored | Ignored | Ignored | Ignored |
 | NoTools, * | Hard | PromptOnly | Hard | Hard | PromptOnly | PromptOnly |

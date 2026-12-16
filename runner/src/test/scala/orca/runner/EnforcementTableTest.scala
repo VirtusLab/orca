@@ -70,7 +70,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = PromptOnly,
     opencode = Hard,
     pi = Hard,
-    antigravity = Hard
+    antigravity = PromptOnly
   )
 
   private val networkOnly: Map[BackendTag, Enforcement] = row(
@@ -79,7 +79,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = PromptOnly,
     opencode = Hard,
     pi = PromptOnly,
-    antigravity = Hard
+    antigravity = PromptOnly
   )
 
   private val noTools: Map[BackendTag, Enforcement] = row(

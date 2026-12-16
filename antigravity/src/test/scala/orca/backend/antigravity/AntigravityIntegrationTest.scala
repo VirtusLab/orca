@@ -117,7 +117,7 @@ class AntigravityIntegrationTest extends munit.FunSuite:
         TurnDispatch.Resumed
       )
 
-  // ReadOnly is Hard for agy (ADR 0027), so the file must not appear.
+  // ReadOnly's `write_file(*)` deny rule blocks the write (ADR 0027).
   test("a ReadOnly turn cannot write a file"):
     val workDir = TempDirs.dir()
     withBackend(workDir): backend =>

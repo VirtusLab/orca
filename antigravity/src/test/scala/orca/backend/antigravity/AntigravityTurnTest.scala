@@ -12,7 +12,7 @@ import orca.backend.{
   TurnEventConformance
 }
 import orca.backend.mcp.AskUserSession
-import orca.events.Usage
+import orca.events.{TurnDebit, Usage}
 import orca.subprocess.FakePipedCliProcess
 import ox.{Ox, forkUser, supervised}
 
@@ -108,6 +108,30 @@ class AntigravityTurnTest extends munit.FunSuite:
         "end",
         "end"
       )
+    )
+
+  liveTest("a subagent step is an invoke_subagent call and result"):
+    val (events, _) = succeeded(replay(resource("subagent.jsonl")))
+    val calls = events.collect:
+      case e @ TurnEvent.AssistantToolCall("invoke_subagent", _)   => e
+      case e @ TurnEvent.ToolResult(Some("invoke_subagent"), _, _) => e
+    assertEquals(
+      calls,
+      List(
+        TurnEvent.AssistantToolCall("invoke_subagent", "File Creator"),
+        TurnEvent.ToolResult(
+          Some("invoke_subagent"),
+          ok = true,
+          "File Creator"
+        )
+      )
+    )
+
+  liveTest("an empty text delta is not emitted"):
+    val (events, _) = succeeded(replay(resource("subagent.jsonl")))
+    assert(
+      !events.contains(TurnEvent.AssistantTextDelta("")),
+      events.toString
     )
 
   liveTest("a tool step in ERROR is a failed result carrying the message"):
@@ -251,6 +275,92 @@ class AntigravityTurnTest extends munit.FunSuite:
     val _ = live.events.toList
     val ex = intercept[AgentTurnFailed](live.awaitResult())
     assert(ex.getMessage.contains("invalid model selection"), ex.getMessage)
+
+  liveTest("a failed turn is debited the step usage seen"):
+    val live = replay(
+      resource("error-interrupted.jsonl"),
+      stderr = resource("error-interrupted.stderr.txt")
+    )
+    val _ = live.events.toList
+    val ex = intercept[AgentTurnFailed](live.awaitResult())
+    assertEquals(
+      ex.debit,
+      TurnDebit.Observed(
+        Usage(11702L, 0L, 0L, 669L, 615L, None, Some(1L)),
+        None
+      )
+    )
+
+  liveTest("a denied resumed turn is debited its steps, not the conversation"):
+    val live = replay(resource("resume-other-cwd-denied.jsonl"))
+    val _ = live.events.toList
+    val ex = intercept[AgentTurnFailed](live.awaitResult())
+    assertEquals(
+      ex.debit,
+      TurnDebit.Observed(
+        Usage(12175L, 0L, 0L, 139L, 99L, None, Some(1L)),
+        None
+      )
+    )
+
+  liveTest("a stream ending without a result is debited the step usage seen"):
+    val live = replay(
+      List(
+        """{"event":"init","conversation_id":"c1"}""",
+        """{"event":"step_update","step_update":{"conversation_id":"c1","step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"hi","usage":{"input_tokens":10,"output_tokens":3,"thinking_tokens":1,"cache_read_tokens":4}}}"""
+      )
+    )
+    val _ = live.events.toList
+    val ex = intercept[AgentTurnFailed](live.awaitResult())
+    assertEquals(
+      ex.debit,
+      TurnDebit.Observed(Usage(10L, 4L, 0L, 3L, 1L, None, Some(1L)), None)
+    )
+
+  liveTest("a result with an unrecognised status fails the turn naming it"):
+    val live = replay(
+      List(
+        """{"event":"init","conversation_id":"c1"}""",
+        """{"event":"result","result":{"conversation_id":"c1","status":"CANCELED"}}"""
+      )
+    )
+    val _ = live.events.toList
+    val ex = intercept[AgentTurnFailed](live.awaitResult())
+    assert(ex.getMessage.contains("CANCELED"), ex.getMessage)
+
+  liveTest("a success without any conversation id fails the turn"):
+    val live = replay(
+      List(
+        """{"event":"result","result":{"conversation_id":"","status":"SUCCESS","response":"ok"}}"""
+      )
+    )
+    val _ = live.events.toList
+    val _ = intercept[AgentTurnFailed](live.awaitResult())
+
+  liveTest(
+    "a turn whose tools a deny rule blocked succeeds with failed results"
+  ):
+    val (events, _) = succeeded(replay(resource("denied-by-rule.jsonl")))
+    assert(
+      events.exists:
+        case TurnEvent.ToolResult(Some("write_file"), false, _) => true
+        case _                                                  => false
+      ,
+      events.toString
+    )
+
+  liveTest("a print timeout's preamble is dropped and its error surfaced"):
+    val live = replay(
+      resource("error-print-timeout.jsonl"),
+      stderr = resource("error-print-timeout.stderr.txt")
+    )
+    val errors = live.events.toList.collect:
+      case TurnEvent.Error(message) => message
+    assert(!errors.exists(_.contains("[agy] print timeout")), errors.toString)
+    assert(
+      errors.exists(_.contains("error: print timeout")),
+      errors.toString
+    )
 
   liveTest("a headless denial fails the turn naming the denied action"):
     val live = replay(resource("denied-headless-command.jsonl"))

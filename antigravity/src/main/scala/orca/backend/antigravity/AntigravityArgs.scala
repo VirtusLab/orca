@@ -4,6 +4,7 @@ import orca.backend.CliArgs
 import orca.agents.{
   AgentConfig,
   BackendTag,
+  EffortSupport,
   WireSessionId,
   AutoApprove,
   Enforcement,
@@ -19,12 +20,11 @@ import orca.agents.{
   */
 private[antigravity] object AntigravityArgs:
 
-  /** A turn that opens a conversation. `effort` is the wire value for
-    * `--effort`; `outputSchema` is the JSON Schema the final reply must match.
+  /** A turn that opens a conversation. `outputSchema` is the JSON Schema the
+    * final reply must match.
     */
   def headless(
       config: AgentConfig,
-      effort: Option[String],
       outputSchema: Option[String]
   ): Seq[String] =
     Seq(
@@ -35,7 +35,7 @@ private[antigravity] object AntigravityArgs:
       "stream-json"
     ) ++
       CliArgs.modelArgs(config) ++
-      effortArgs(config, effort) ++
+      effortArgs(config) ++
       CliArgs.flag("--json-schema", outputSchema)(identity) ++
       approvalWiring(config.tools, config.autoApprove).args
 
@@ -46,28 +46,33 @@ private[antigravity] object AntigravityArgs:
   def resume(
       conversationId: WireSessionId[BackendTag.Antigravity.type],
       config: AgentConfig,
-      effort: Option[String],
       outputSchema: Option[String]
   ): Seq[String] =
-    headless(config, effort, outputSchema) ++
+    headless(config, outputSchema = outputSchema) ++
       Seq("--conversation", conversationId.value)
 
   /** agy fails a turn whose `--model` names an effort and also gets `--effort`,
     * so the model id's suffix wins.
     */
-  private def effortArgs(
-      config: AgentConfig,
-      effort: Option[String]
-  ): Seq[String] =
+  private def effortArgs(config: AgentConfig): Seq[String] =
     if config.model.exists(AntigravityModels.carriesEffort) then Seq.empty
-    else CliArgs.flag("--effort", effort)(identity)
+    else CliArgs.flag("--effort", config.effort)(EffortSupport.antigravity.wire)
 
-  /** `deny` holds the rules the turn runs under; none means every permission is
-    * skipped.
-    */
-  private case class ApprovalWiring(deny: Seq[String], cell: EnforcementCell):
-    def args: Seq[String] =
-      if deny.isEmpty then SkipPermissions else denySettings(deny)
+  /** The permission flags a turn runs under. */
+  private enum Permissions:
+    /** `--dangerously-skip-permissions`: every tool runs. */
+    case SkipAll
+
+    /** `always-proceed` with `rules` denied. */
+    case Deny(rules: Seq[String])
+
+  private case class ApprovalWiring(
+      permissions: Permissions,
+      cell: EnforcementCell
+  ):
+    def args: Seq[String] = permissions match
+      case Permissions.SkipAll     => SkipPermissions
+      case Permissions.Deny(rules) => denySettings(rules)
 
   // Deny rules need the `name(*)` form: agy accepts a bare name and ignores it.
   private val DenyWrites: Seq[String] = Seq("write_file(*)", "command(*)")
@@ -89,10 +94,15 @@ private[antigravity] object AntigravityArgs:
     * exempt one server from an `mcp(*)` deny rule.
     */
   def runsMcp(tools: ToolSet, autoApprove: AutoApprove): Boolean =
-    !approvalWiring(tools, autoApprove).deny.contains(DenyMcp)
+    approvalWiring(tools, autoApprove).permissions match
+      case Permissions.SkipAll     => true
+      case Permissions.Deny(rules) => !rules.contains(DenyMcp)
 
   private val SkipPermissions: Seq[String] =
     Seq("--dangerously-skip-permissions")
+
+  private val UnmeasuredTools: String =
+    "deny rules `write_file(*)`, `command(*)` and `mcp(*)` blocked edits, writes, shell and MCP calls, subagents included (agy 1.5.32, measured 2026-12-16), but no setting removes tools: whether `schedule`, `run_workflow`, `swarm`, `manage_task` and `send_message` can write or run commands outside those rules, and whether agy launches a workspace MCP server's command at startup, is unmeasured, so only the prompt is relied on"
 
   /** Maps [[AgentConfig.tools]] to agy's permission flags, and classifies how
     * strongly they hold.
@@ -104,23 +114,23 @@ private[antigravity] object AntigravityArgs:
     tools match
       case ToolSet.ReadOnly =>
         ApprovalWiring(
-          DenyWrites :+ DenyReadUrl :+ DenyMcp,
+          Permissions.Deny(DenyWrites :+ DenyReadUrl :+ DenyMcp),
           EnforcementCell(
-            Enforcement.Hard,
-            "deny rules `write_file(*)`, `command(*)` and `mcp(*)` blocked edits, writes, shell and MCP tools from the workspace's `.agents/mcp_config.json`, subagents included (agy 1.5.32, measured 2026-12-16); `search_web` stays callable, since no rule denies it"
+            Enforcement.PromptOnly,
+            UnmeasuredTools
           )
         )
       case ToolSet.NetworkOnly =>
         ApprovalWiring(
-          DenyWrites :+ DenyMcp,
+          Permissions.Deny(DenyWrites :+ DenyMcp),
           EnforcementCell(
-            Enforcement.Hard,
-            "deny rules `write_file(*)`, `command(*)` and `mcp(*)` blocked edits, writes, shell and MCP tools from the workspace's `.agents/mcp_config.json`, subagents included (agy 1.5.32, measured 2026-12-16); `search_web` is the network grant"
+            Enforcement.PromptOnly,
+            UnmeasuredTools + "; `search_web` is the network grant"
           )
         )
       case ToolSet.NoTools =>
         ApprovalWiring(
-          DenyReads +: DenyWrites :+ DenyReadUrl :+ DenyMcp,
+          Permissions.Deny(DenyReads +: DenyWrites :+ DenyReadUrl :+ DenyMcp),
           EnforcementCell(
             Enforcement.PromptOnly,
             "deny rules blocked reads, writes, shell and MCP tools (agy 1.5.32, measured 2026-12-16), but no setting removes tools: `search_web` and subagent orchestration stay callable, so only the prompt withholds tool calls"
@@ -130,7 +140,7 @@ private[antigravity] object AntigravityArgs:
         autoApprove match
           case AutoApprove.All =>
             ApprovalWiring(
-              Seq.empty,
+              Permissions.SkipAll,
               EnforcementCell(
                 Enforcement.Hard,
                 "`--dangerously-skip-permissions` (`always-proceed`) ran every tool (agy 1.5.32, measured 2026-12-16)"
@@ -138,7 +148,7 @@ private[antigravity] object AntigravityArgs:
             )
           case AutoApprove.Only(_) =>
             ApprovalWiring(
-              Seq.empty,
+              Permissions.SkipAll,
               EnforcementCell(
                 Enforcement.Ignored,
                 "an allow list needs `request-review`, where every unlisted tool ends a headless turn with an empty answer and workspace writes are never gated (agy 1.5.32, measured 2026-12-16), so any `Only` set is widened to `--dangerously-skip-permissions`"

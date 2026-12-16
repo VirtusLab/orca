@@ -38,6 +38,10 @@ final class EffortSupport[B <: BackendTag] private (
   /** The harness's value for a level [[check]] accepted. */
   private[orca] def wire(effort: Effort): String = levels(effort)
 
+  /** The harness's value for every level it accepts, lowest first. */
+  private[orca] def wireValues: Seq[String] =
+    Effort.values.toSeq.flatMap(levels.get)
+
 object EffortSupport:
 
   /** The instance for `tag`, for code that only knows the harness at run time;
