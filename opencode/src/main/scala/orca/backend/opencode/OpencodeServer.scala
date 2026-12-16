@@ -86,7 +86,7 @@ private[opencode] object OpencodeServer:
       finally requests.error(OrcaFlowException("opencode server has stopped"))
     new OpencodeServer(requests)
 
-  /** The base URL from a serve startup line (`opencode server listening on
+  /** The base URL from a serve startup line (`Server listening on
     * http://127.0.0.1:4096`), or `None`.
     */
   def parseBaseUrl(line: String): Option[String] =

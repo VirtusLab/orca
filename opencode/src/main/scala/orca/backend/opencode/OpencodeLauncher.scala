@@ -1,7 +1,7 @@
 package orca.backend.opencode
 
 /** The launch prefix for the shared `opencode serve` process; orca appends
-  * `serve --port <n> --log-level WARN`.
+  * `serve --port <n> --log-level warn`.
   *
   *   - [[OpencodeLauncher.default]] runs the `opencode` binary directly.
   *   - [[OpencodeLauncher.ollama]] wraps it to inject Ollama's generated

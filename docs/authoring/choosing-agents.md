@@ -29,7 +29,8 @@ specific model, name the harness. Any other model can be pinned with
 - claude: haiku
 - codex: mini
 - gemini: flash
-- opencode: luna when the provider is openai, else haiku
+- opencode: luna when the provider is openai, `claude-agent/haiku` when it is
+  `claude-agent`, else haiku
 - pi: no cheaper model; `pi.cheap` is `pi`
 
 It is useful for one-shot summaries and pickers.
@@ -57,7 +58,7 @@ What `NetworkOnly` grants differs per harness:
 - codex: network access inside the `workspace-write` sandbox. Codex has no
   read-only-with-network sandbox.
 - gemini: `web_fetch`.
-- opencode: `webfetch` is left to the server's default.
+- opencode: `webfetch` and `websearch`.
 - pi: `bash`. Pi has no web tool, and `bash` also writes.
 
 ## Auto-approval
@@ -123,7 +124,7 @@ switches to a cheaper model. The levels are `Off`, `Minimal`, `Low`, `Medium`,
 | claude   | `Low` to `Max`                     | `--effort`                      |
 | codex    | all                                | `-c model_reasoning_effort=...` |
 | pi       | all but `Max`                      | `--thinking`                    |
-| opencode | all; the model decides which apply | the message's `variant`         |
+| opencode | all; the model decides which apply | the session model's `variant`   |
 | gemini   | none; does not compile             |                                 |
 
 `withEffort` throws on a level the harness does not accept. In settings and

@@ -28,6 +28,16 @@ object JsonCodec:
   /** jsoniter's default config, to refine with its `with…` methods. */
   inline def config: CodecMakerConfig = CodecMakerConfig
 
+  /** For an enum of singleton cases: each case as its lowercase name, a bare
+    * JSON string.
+    */
+  inline def lowercaseEnum: CodecMakerConfig =
+    CodecMakerConfig
+      .withDiscriminatorFieldName(None)
+      .withAdtLeafClassNameMapper(x =>
+        JsonCodecMaker.simpleClassName(x).toLowerCase
+      )
+
   inline def derived[A](using
       inline config: CodecMakerConfig = CodecMakerConfig
   ): JsonCodec[A] =

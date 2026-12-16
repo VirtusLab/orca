@@ -144,6 +144,7 @@ private[backend] object DecodedTurn:
           case Phase.Done(_)                                      => ()
           case _: (Phase.BetweenMessages[?] | Phase.InMessage[?]) =>
             decoder.onUnsettledEnd()
+        decoder.onEnd()
         outcome(progress, readError, stderrLog)
       catch
         case NonFatal(t) =>

@@ -90,6 +90,20 @@ private[shell] object SessionAction:
   private def displayable(raw: String): String =
     raw.filterNot(_.isControl).take(80)
 
+  /** Runs a [[ResumeCommand.preparation]]; Left says why it failed. */
+  private[actions] def prepare(
+      argv: Seq[String],
+      workDir: os.Path
+  ): Either[String, Unit] =
+    try
+      val result = QuietProc.call(argv, cwd = workDir)
+      if result.exitCode == 0 then Right(())
+      else
+        Left(
+          s"`${argv.take(2).mkString(" ")}` exited ${result.exitCode}: ${result.err.text().trim}"
+        )
+    catch case NonFatal(e) => Left(e.getMessage)
+
   /** Hands [[ResumeCommand.build]] the two live lookups — gemini's index (its
     * [[GeminiSessionList]] from the attempt's `workDir`, matched against the
     * wire id) and pi's [[piSessionDir]] — each invoked only by its own
@@ -125,6 +139,13 @@ private[shell] object SessionAction:
         ) match
           case Left(reason) => Left(s"can't resume — $reason")
           case Right(argv)  =>
+            ResumeCommand
+              .preparation(selection.session)
+              .foreach: prep =>
+                prepare(prep, workDir).left.foreach: reason =>
+                  ShellOutput.info(
+                    s"couldn't clear orca's tool limits on this session, so the agent may refuse tools — $reason"
+                  )
             try
               val exitCode = ChildTerminal.withChild(terminal):
                 Spawn.inheritingStdio(argv, workDir)

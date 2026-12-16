@@ -4,7 +4,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
   JsonReaderException,
   JsonValueCodec
 }
-import orca.json.{JsonCodec, RawJson}
+import orca.json.JsonCodec
 
 import scala.annotation.tailrec
 import scala.util.matching.Regex
@@ -31,10 +31,8 @@ private[agents] object ResponseParser:
   /** Parse an LLM-returned JSON string into `O`, tolerating markdown code
     * fences and prose preamble/coda around the JSON body. Tries candidates from
     * the *right* first, so a final answer `{...}` at the end wins over an
-    * incidental `{ ... }` in prose. If every direct parse fails, also tries
-    * unwrapping a lone `{"input": <value>}` envelope (see
-    * [[unwrapInputEnvelope]]) before raising a
-    * [[MalformedAgentOutputException]].
+    * incidental `{ ... }` in prose. Raises a [[MalformedAgentOutputException]]
+    * when no candidate parses.
     */
   def parse[O](raw: String)(using JsonValueCodec[O]): O =
     val trimmed = stripFences(raw)
@@ -45,51 +43,18 @@ private[agents] object ResponseParser:
     parseResults.collectFirst { case Right(value) => value } match
       case Some(value) => value
       case None        =>
-        candidates.flatMap(unwrapInputEnvelope[O]).collectFirst {
-          case Right(value) => value
-        } match
-          case Some(value) => value
-          case None        =>
-            val lastError = parseResults.collect { case Left(e) => e }.last
-            throw new MalformedAgentOutputException(
-              rawOutput = raw,
-              shortCause = shortMessage(lastError),
-              cause = lastError
-            )
+        val lastError = parseResults.collect { case Left(e) => e }.last
+        throw new MalformedAgentOutputException(
+          rawOutput = raw,
+          shortCause = shortMessage(lastError),
+          cause = lastError
+        )
 
   private def tryParse[O: JsonValueCodec](
       candidate: String
   ): Either[JsonReaderException, O] =
     try Right(JsonCodec.readString[O](candidate))
     catch case e: JsonReaderException => Left(e)
-
-  /** Some backends (observed: opencode routing a reviewer call through
-    * claude-haiku) echo their structured-output tool's argument envelope back
-    * as the "response" — the tool's sole parameter is named `input`, so the
-    * payload arrives as `{"input": <value>}` with `<value>` either the expected
-    * JSON string-encoded (`{"input":"{\"issues\":[]}"}`) or nested directly
-    * (`{"input":{"issues":[]}}`). Unwrap exactly that shape — a top-level
-    * object with the single key `input` — one level and retry the normal parse.
-    * Anything else falls through to the ordinary parse failure; this is not a
-    * general fuzzy unwrapper.
-    */
-  private def unwrapInputEnvelope[O: JsonValueCodec](
-      candidate: String
-  ): Option[Either[JsonReaderException, O]] =
-    tryParse[InputEnvelope](candidate).toOption.map: envelope =>
-      // jsoniter's raw value keeps the whitespace that follows the colon.
-      val value = envelope.input.value.trim
-      if value.startsWith("\"") then
-        tryParse[String](value).flatMap(tryParse[O])
-      else tryParse[O](value)
-
-  /** A top-level object with the single key `input`. */
-  private case class InputEnvelope(input: RawJson)
-
-  private given JsonValueCodec[InputEnvelope] =
-    JsonCodec.make(using JsonCodec.config.withSkipUnexpectedFields(false))
-
-  private given JsonValueCodec[String] = JsonCodec.make
 
   private def stripFences(raw: String): String =
     raw.trim match
