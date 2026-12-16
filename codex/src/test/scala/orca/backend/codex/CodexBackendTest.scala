@@ -244,17 +244,36 @@ class CodexBackendTest extends munit.FunSuite:
 
   test("a prompt write codex exited before reading still reports the exit"):
     val p = new FakePipedCliProcess(initiallyAlive = false):
-      override def tryExitCode(using Processes): Option[Int] = Some(2)
+      override def tryExitCode(using Processes): Option[Int] = Some(1)
       override def writeLine(line: String)(using Processes): Unit =
         throw new java.io.IOException("Broken pipe")
+    p.enqueueStderr("error: unexpected argument '--no-such-flag' found")
     p.closeStdout()
     p.closeStderr()
     withBackend(new SpawnStubCliRunner(List(p))): backend =>
       val ex = intercept[OrcaFlowException]:
         backend.runAutonomous("q", clientSid, AgentConfig())
       assert(
-        ex.getMessage.contains("exited with code 2"),
-        s"expected the exit code in the failure message; got: ${ex.getMessage}"
+        ex.getMessage.contains("unexpected argument '--no-such-flag'") &&
+          !ex.getMessage.contains("Broken pipe"),
+        s"expected codex's stderr, not the pipe error; got: ${ex.getMessage}"
+      )
+
+  test("a stdin close codex exited before still reports codex's stderr"):
+    val p = new FakePipedCliProcess(initiallyAlive = false):
+      override def tryExitCode(using Processes): Option[Int] = Some(1)
+      override def closeStdin()(using Processes): Unit =
+        throw new java.io.IOException("Stream closed")
+    p.enqueueStderr("error: unexpected argument '--no-such-flag' found")
+    p.closeStdout()
+    p.closeStderr()
+    withBackend(new SpawnStubCliRunner(List(p))): backend =>
+      val ex = intercept[OrcaFlowException]:
+        backend.runAutonomous("q", clientSid, AgentConfig())
+      assert(
+        ex.getMessage.contains("unexpected argument '--no-such-flag'") &&
+          !ex.getMessage.contains("Stream closed"),
+        s"expected codex's stderr, not the stdin error; got: ${ex.getMessage}"
       )
 
   // Both halves of a resumed read-only turn's restriction, on the wire: the
