@@ -75,7 +75,7 @@ sbt publishLocal
 
 Installs every module into `~/.ivy2/local`: `org.virtuslab::orca` (the runner),
 the modules it depends on (`orca-trusted`, `orca-tools`, `orca-flow`,
-`orca-lifecycle`, and the five backends `orca-{claude,codex,gemini,opencode,pi}`),
+`orca-lifecycle`, and the six backends `orca-{claude,codex,gemini,opencode,pi,cursor}`),
 and `orca-shell`. A flow script with `//> using repository ivy2Local` can then
 resolve them. For an
 iteration loop, `sbt "~publishLocal"` rebuilds and republishes on every
