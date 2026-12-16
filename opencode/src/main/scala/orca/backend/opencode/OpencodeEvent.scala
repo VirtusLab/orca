@@ -1,92 +1,88 @@
 package orca.backend.opencode
 
 import orca.json.JsonCodec
-import orca.backend.opencode.OpencodeApi.{
-  AssistantInfo,
-  PermissionRequest,
-  QuestionRequest
-}
 import orca.json.RawJson
 
-/** One event parsed from the OpenCode `GET /event` SSE stream (ADR 0014).
+/** One event parsed from the OpenCode 2.x `GET /api/event` SSE stream (ADR
+  * 0014).
   *
-  * Each SSE frame is `{id, type, properties}`. Only the events the decoder acts
-  * on get a variant; everything else (`server.*`, `session.status`,
-  * `session.diff`, `session.next.*`, …) collapses to [[Ignored]] so the reader
-  * can drop it after filtering. [[sessionId]] lifts the owning session so the
-  * decoder can keep only its own turn's events without re-decoding.
+  * Each SSE frame is `{id, type, data}`. Only the events the decoder acts on
+  * get a variant; everything else (`server.*`, `session.status`,
+  * `session.usage.*`, …) collapses to [[Ignored]]. [[sessionId]] lifts the
+  * owning session so the decoder can keep only its own turn's events.
   */
 private[opencode] enum OpencodeEvent:
-  /** A `field:"text"` delta. `text` is the name of the accruing field on BOTH a
-    * text and a reasoning part, so the frame alone doesn't say which — the
-    * consumer decides from `partId` and the [[ReasoningPart]] it saw for it.
-    */
-  case TextDelta(session: String, partId: Option[String], delta: String)
+  case TextDelta(session: String, delta: String)
   case ReasoningDelta(session: String, delta: String)
 
-  /** A reasoning part was announced; its deltas arrive as [[TextDelta]] on this
-    * `partId`. Emitted again as the part's status advances, like
-    * [[ToolStarted]].
+  /** A tool call's name is known; its input arrives with [[ToolCalled]] under
+    * the same `callId`.
     */
-  case ReasoningPart(session: Option[String], partId: Option[String])
+  case ToolNamed(session: String, callId: String, tool: String)
 
-  /** A tool part reached `running` — its full `input` is known. Emitted on
-    * every `running` frame for a part, so the same `partId` can repeat as the
-    * input accrues; the consumer dedups per `partId` before rendering.
-    * `session`/`partId` are `None` when the frame omits them — never coerced to
-    * `""`, since two id-less parts sharing a coerced `""` key would otherwise
-    * wrongly dedup against each other.
-    */
-  case ToolStarted(
-      session: Option[String],
-      partId: Option[String],
-      tool: String,
-      input: String
-  )
+  /** A tool call's full input (JSON), sent once per call. */
+  case ToolCalled(session: String, callId: String, input: String)
 
-  /** A tool part reached `completed`/`error`. See [[ToolStarted]] for why
-    * `session`/`partId` stay `Option`.
-    */
   case ToolFinished(
-      session: Option[String],
-      partId: Option[String],
-      tool: String,
+      session: String,
+      callId: String,
       ok: Boolean,
       output: String
   )
 
-  /** The assistant message metadata updated — the source of the `AgentResult`.
-    */
-  case MessageUpdated(session: String, info: AssistantInfo)
-  case QuestionAsked(request: QuestionRequest)
-  case PermissionAsked(request: PermissionRequest)
+  /** A step started: one model call, which produces one assistant message. */
+  case StepStarted(session: String, model: Option[String])
 
-  /** Terminal frames. `session` is optional: a terminal that omits its id is
-    * treated as belonging to this turn (see [[sessionId]] / the decoder's
-    * session filter) so a protocol deviation settles the turn instead of
-    * hanging it.
-    */
-  case Idle(session: Option[String])
-  case Errored(session: Option[String], message: String)
+  /** A step ended, with the step's own (not cumulative) usage. */
+  case StepEnded(session: String, usage: OpencodeEvent.StepUsage)
+
+  case PermissionAsked(
+      session: String,
+      id: String,
+      action: String,
+      resources: List[String]
+  )
+
+  /** A `question` tool call asks the user; `fieldKey` names the answer. */
+  case QuestionAsked(
+      session: String,
+      formId: String,
+      fieldKey: String,
+      question: String
+  )
+
+  /** Terminal frames: the session's agent stopped running. */
+  case Succeeded(session: String)
+  case Failed(session: String, message: String)
   case Ignored
 
-  /** The session this event belongs to, when it carries one. `None` for
-    * server-level frames ([[Ignored]] `server.connected`/`heartbeat`).
-    */
+  /** The session this event belongs to; `None` for [[Ignored]]. */
   def sessionId: Option[String] = this match
-    case TextDelta(s, _, _)          => Some(s)
+    case TextDelta(s, _)             => Some(s)
     case ReasoningDelta(s, _)        => Some(s)
-    case ReasoningPart(s, _)         => s
-    case ToolStarted(s, _, _, _)     => s
-    case ToolFinished(s, _, _, _, _) => s
-    case MessageUpdated(s, _)        => Some(s)
-    case QuestionAsked(r)            => Some(r.sessionID)
-    case PermissionAsked(r)          => Some(r.sessionID)
-    case Idle(s)                     => s
-    case Errored(s, _)               => s
+    case ToolNamed(s, _, _)          => Some(s)
+    case ToolCalled(s, _, _)         => Some(s)
+    case ToolFinished(s, _, _, _)    => Some(s)
+    case StepStarted(s, _)           => Some(s)
+    case StepEnded(s, _)             => Some(s)
+    case PermissionAsked(s, _, _, _) => Some(s)
+    case QuestionAsked(s, _, _, _)   => Some(s)
+    case Succeeded(s)                => Some(s)
+    case Failed(s, _)                => Some(s)
     case Ignored                     => None
 
 private[opencode] object OpencodeEvent:
+
+  case class Cache(read: Long = 0L, write: Long = 0L) derives JsonCodec
+
+  case class Tokens(
+      input: Long = 0L,
+      output: Long = 0L,
+      reasoning: Long = 0L,
+      cache: Cache = Cache()
+  ) derives JsonCodec
+
+  case class StepUsage(tokens: Tokens, cost: Option[BigDecimal])
 
   /** Parse one SSE `data:` payload into an [[OpencodeEvent]]. Malformed JSON
     * propagates `JsonReaderException`; the caller decides whether to skip or
@@ -95,95 +91,81 @@ private[opencode] object OpencodeEvent:
     */
   def parse(json: String): OpencodeEvent =
     JsonCodec.readString[Envelope](json).`type` match
-      case "message.part.delta"   => parsePartDelta(json)
-      case "message.part.updated" => parsePartUpdated(json)
-      case "message.updated"      => parseMessageUpdated(json)
-      case "session.idle"         =>
-        Idle(JsonCodec.readString[SessionFrame](json).properties.sessionID)
-      case "session.error"  => parseError(json)
-      case "question.asked" =>
-        QuestionAsked(JsonCodec.readString[QuestionFrame](json).properties)
+      case "session.text.delta" =>
+        val d = JsonCodec.readString[DeltaFrame](json).data
+        TextDelta(d.sessionID, d.delta)
+      case "session.reasoning.delta" =>
+        val d = JsonCodec.readString[DeltaFrame](json).data
+        ReasoningDelta(d.sessionID, d.delta)
+      case "session.tool.input.started" =>
+        val d = JsonCodec.readString[ToolFrame](json).data
+        ToolNamed(d.sessionID, d.id, d.name.getOrElse(""))
+      case "session.tool.called" =>
+        val d = JsonCodec.readString[ToolFrame](json).data
+        ToolCalled(d.sessionID, d.id, d.input.fold("{}")(_.value))
+      case "session.tool.success" =>
+        val d = JsonCodec.readString[ToolFrame](json).data
+        ToolFinished(d.sessionID, d.id, ok = true, contentText(d.content))
+      case "session.tool.failed" =>
+        val d = JsonCodec.readString[ToolFrame](json).data
+        ToolFinished(
+          d.sessionID,
+          d.id,
+          ok = false,
+          d.error.map(errorMessage).getOrElse(contentText(d.content))
+        )
+      case "session.step.started" =>
+        val d = JsonCodec.readString[StepFrame](json).data
+        StepStarted(d.sessionID, d.model.map(m => s"${m.providerID}/${m.id}"))
+      case "session.step.ended" =>
+        val d = JsonCodec.readString[StepFrame](json).data
+        StepEnded(d.sessionID, StepUsage(d.tokens.getOrElse(Tokens()), d.cost))
       case "permission.asked" =>
-        PermissionAsked(JsonCodec.readString[PermissionFrame](json).properties)
+        val d = JsonCodec.readString[PermissionFrame](json).data
+        PermissionAsked(d.sessionID, d.id, d.action, d.resources)
+      case "form.created" =>
+        parseForm(JsonCodec.readString[FormFrame](json).data.form)
+      case "session.execution.succeeded" =>
+        Succeeded(JsonCodec.readString[ExecutionFrame](json).data.sessionID)
+      case "session.execution.failed" =>
+        val d = JsonCodec.readString[ExecutionFrame](json).data
+        Failed(
+          d.sessionID,
+          d.error.map(errorMessage).getOrElse("session execution failed")
+        )
+      case "session.execution.interrupted" =>
+        val d = JsonCodec.readString[ExecutionFrame](json).data
+        Failed(
+          d.sessionID,
+          s"session interrupted (${d.reason.getOrElse("unknown reason")})"
+        )
       case _ => Ignored
 
-  private def parsePartDelta(json: String): OpencodeEvent =
-    val p = JsonCodec.readString[PartDeltaFrame](json).properties
-    p.field match
-      case "text"      => TextDelta(p.sessionID, p.partID, p.delta)
-      case "reasoning" => ReasoningDelta(p.sessionID, p.delta)
-      case _           => Ignored
-
-  /** A tool part is reported by `message.part.updated` repeatedly as its status
-    * advances; emit a start when its input is first complete (`running`) and a
-    * finish when it settles. A reasoning part is announced so its
-    * `field:"text"` deltas can be told apart from real assistant text; other
-    * parts (text/step/…) carry no event.
+  /** Only a `question` tool's form is a question for the user; its first field
+    * carries the question.
     */
-  private def parsePartUpdated(json: String): OpencodeEvent =
-    val props = JsonCodec.readString[PartUpdatedFrame](json).properties
-    val part = props.part
-    if part.`type` == "reasoning" then
-      ReasoningPart(props.sessionID.orElse(part.sessionID), part.id)
-    else if part.`type` != "tool" then Ignored
-    else
-      // `properties.sessionID` is the reliable session source; fall back to the
-      // part's own copy on frames that omit it. Neither this nor `part.id` is
-      // coerced to "" — see [[OpencodeEvent.ToolStarted]].
-      val session = props.sessionID.orElse(part.sessionID)
-      val tool = part.tool.getOrElse("")
-      val partId = part.id
-      part.state.flatMap(_.status) match
-        case Some("running") =>
-          ToolStarted(
-            session,
-            partId,
-            tool,
-            part.state.flatMap(_.input).map(_.value).getOrElse("{}")
-          )
-        case Some("completed") =>
-          ToolFinished(
-            session,
-            partId,
-            tool,
-            ok = true,
-            part.state.flatMap(_.output).getOrElse("")
-          )
-        case Some("error") =>
-          ToolFinished(
-            session,
-            partId,
-            tool,
-            ok = false,
-            part.state.flatMap(_.output).getOrElse("")
-          )
-        case _ => Ignored
+  private def parseForm(form: Form): OpencodeEvent =
+    (form.metadata.flatMap(_.kind), form.fields.headOption) match
+      case (Some("question"), Some(field)) =>
+        QuestionAsked(
+          form.sessionID,
+          form.id,
+          field.key,
+          field.description.orElse(field.title).getOrElse("")
+        )
+      case _ => Ignored
 
-  /** Only the **assistant** message carries the turn result. OpenCode also
-    * fires a `message.updated` for the user echo (`role:"user"`, no
-    * structured/tokens); dropping it keeps an empty echo from masquerading as
-    * the result.
-    */
-  private def parseMessageUpdated(json: String): OpencodeEvent =
-    val props = JsonCodec.readString[MessageUpdatedFrame](json).properties
-    val info = props.info
-    if !info.role.contains("assistant") then Ignored
-    else
-      MessageUpdated(props.sessionID.orElse(info.sessionID).getOrElse(""), info)
+  private def contentText(content: List[Content]): String =
+    content.flatMap(_.text).mkString("\n")
 
-  private def parseError(json: String): OpencodeEvent =
-    val p = JsonCodec.readString[SessionFrame](json).properties
-    Errored(p.sessionID, p.error.map(errorMessage).getOrElse("session error"))
-
-  /** The human-readable text of an error payload. OpenCode wraps errors as
-    * `{name, data:{message}}` (and sometimes a bare `{message}`); fall back to
-    * the raw JSON if neither field is present.
+  /** The human-readable text of an error payload (`{type, message, …}`),
+    * falling back to the raw JSON.
     */
   private[opencode] def errorMessage(error: RawJson): String =
     scala.util
       .Try(JsonCodec.readString[ErrorBody](error.value))
       .toOption
-      .flatMap(b => b.message.orElse(b.data.flatMap(_.message)))
+      .flatMap(_.message)
       .filter(_.nonEmpty)
       .getOrElse(error.value)
 
@@ -191,56 +173,64 @@ private[opencode] object OpencodeEvent:
 
   private case class Envelope(`type`: String) derives JsonCodec
 
-  private case class ToolState(
-      status: Option[String] = None,
-      input: Option[RawJson] = None,
-      output: Option[String] = None
-  ) derives JsonCodec
+  private case class DeltaData(sessionID: String, delta: String = "")
+      derives JsonCodec
 
-  private case class Part(
-      `type`: String,
-      id: Option[String] = None,
-      tool: Option[String] = None,
-      sessionID: Option[String] = None,
-      state: Option[ToolState] = None
-  ) derives JsonCodec
+  private case class Content(text: Option[String] = None) derives JsonCodec
 
-  private case class PartDeltaProps(
+  private case class ToolData(
       sessionID: String,
-      partID: Option[String] = None,
-      field: String = "",
-      delta: String = ""
-  ) derives JsonCodec
-  private case class PartDeltaFrame(properties: PartDeltaProps)
-      derives JsonCodec
-
-  private case class PartUpdatedProps(
-      part: Part,
-      sessionID: Option[String] = None
-  ) derives JsonCodec
-  private case class PartUpdatedFrame(properties: PartUpdatedProps)
-      derives JsonCodec
-
-  private case class MessageUpdatedProps(
-      info: AssistantInfo,
-      sessionID: Option[String] = None
-  ) derives JsonCodec
-  private case class MessageUpdatedFrame(properties: MessageUpdatedProps)
-      derives JsonCodec
-
-  private case class SessionProps(
-      sessionID: Option[String] = None,
+      id: String,
+      name: Option[String] = None,
+      input: Option[RawJson] = None,
+      content: List[Content] = Nil,
       error: Option[RawJson] = None
   ) derives JsonCodec
-  private case class SessionFrame(properties: SessionProps) derives JsonCodec
 
-  private case class ErrorData(message: Option[String] = None) derives JsonCodec
-  private case class ErrorBody(
-      message: Option[String] = None,
-      data: Option[ErrorData] = None
+  private case class StepModel(id: String, providerID: String) derives JsonCodec
+
+  private case class StepData(
+      sessionID: String,
+      model: Option[StepModel] = None,
+      tokens: Option[Tokens] = None,
+      cost: Option[BigDecimal] = None
   ) derives JsonCodec
 
-  private case class QuestionFrame(properties: QuestionRequest)
-      derives JsonCodec
-  private case class PermissionFrame(properties: PermissionRequest)
-      derives JsonCodec
+  private case class PermissionData(
+      sessionID: String,
+      id: String,
+      action: String,
+      resources: List[String] = Nil
+  ) derives JsonCodec
+
+  private case class FormMetadata(kind: Option[String] = None) derives JsonCodec
+
+  private case class FormField(
+      key: String,
+      title: Option[String] = None,
+      description: Option[String] = None
+  ) derives JsonCodec
+
+  private case class Form(
+      id: String,
+      sessionID: String,
+      metadata: Option[FormMetadata] = None,
+      fields: List[FormField] = Nil
+  ) derives JsonCodec
+
+  private case class FormData(form: Form) derives JsonCodec
+
+  private case class ExecutionData(
+      sessionID: String,
+      error: Option[RawJson] = None,
+      reason: Option[String] = None
+  ) derives JsonCodec
+
+  private case class DeltaFrame(data: DeltaData) derives JsonCodec
+  private case class ToolFrame(data: ToolData) derives JsonCodec
+  private case class StepFrame(data: StepData) derives JsonCodec
+  private case class PermissionFrame(data: PermissionData) derives JsonCodec
+  private case class FormFrame(data: FormData) derives JsonCodec
+  private case class ExecutionFrame(data: ExecutionData) derives JsonCodec
+
+  private case class ErrorBody(message: Option[String] = None) derives JsonCodec

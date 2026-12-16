@@ -75,8 +75,8 @@ object EffortSupport:
         (Effort.Minimal -> "minimal")
     )
 
-  /** Sent as the message's `variant`. Which variants exist depends on the
-    * model, and orca does not look them up, so every level is accepted.
+  /** Sent as the `variant` of the session's model. Which variants exist depends
+    * on the model, and orca does not look them up, so every level is accepted.
     */
   given opencode: EffortSupport[BackendTag.Opencode.type] =
     EffortSupport(

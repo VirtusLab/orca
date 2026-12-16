@@ -4,6 +4,7 @@ import orca.backend.{TurnMode, SystemPromptComposer}
 import orca.agents.{
   AgentConfig,
   AutoApprove,
+  Effort,
   EffortSupport,
   Enforcement,
   EnforcementCell,
@@ -12,20 +13,18 @@ import orca.agents.{
   TurnDispatch
 }
 import orca.backend.opencode.OpencodeApi.{
-  MessageBody,
-  MessagePart,
   ModelRef,
-  OutputFormat
+  PermissionEffect,
+  PermissionRule
 }
-import orca.json.RawJson
 
-/** Maps an [[orca.agents.AgentConfig]] onto OpenCode's wire shapes: the `serve`
-  * launch argv and the per-turn message body (ADR 0014).
+/** Maps an [[orca.agents.AgentConfig]] onto OpenCode 2.x's wire shapes: the
+  * `serve` launch argv, the session's permission rules, its model, and the
+  * prompt text (ADR 0014).
   *
-  * Unlike the subprocess backends, almost everything travels in the request
-  * body rather than on a CLI flag: model, system prompt, output schema, and the
-  * per-tool gate all live on [[MessageBody]]. `autoApprove` is not encoded at
-  * all — see [[enforcementCell]].
+  * opencode 2.x's prompt carries only text, so the tool gate and the model are
+  * set on the session before each turn, and the system prompt is folded into
+  * the prompt. `autoApprove` is not encoded at all — see [[enforcementCell]].
   */
 private[opencode] object OpencodeArgs:
 
@@ -39,74 +38,54 @@ private[opencode] object OpencodeArgs:
       port: Int = 0
   ): Seq[String] =
     launcher.prefix ++
-      Seq("serve", "--port", port.toString, "--log-level", "WARN")
+      Seq("serve", "--port", port.toString, "--log-level", "warn")
 
-  /** Assemble the body for `POST …/prompt_async`. `model = None` omits the
-    * field so the server falls back to its configured default. `outputSchema`
-    * (when set) enforces structured output via `format`. `mode` gates the
-    * native `question` tool — disabled on autonomous turns, where nobody can
-    * answer.
-    *
-    * `system` AUGMENTS the server's own system prompt rather than replacing it
-    * — measured against opencode 1.17.10 by asking a model to describe its
-    * instructions with and without the field: with it set, the built-in prompt
-    * is intact ("You are opencode, an interactive CLI tool…", tool policy,
-    * environment) and the supplied text is appended at the end. So sending it
-    * unconditionally costs the agent none of its defaults.
+  /** The prompt text: the composed system prompt folded in, on every turn. */
+  def prompt(config: AgentConfig, prompt: String): String =
+    SystemPromptComposer.foldIntoPrompt(config, prompt)
+
+  /** The model to switch the session to, or `None` to keep the session's. An
+    * effort without a model applies to `defaultModel`, which is looked up only
+    * then.
     */
-  def message(
+  def model(
       config: AgentConfig,
-      prompt: String,
-      outputSchema: Option[String],
-      mode: TurnMode
-  ): MessageBody =
-    MessageBody(
-      parts = List(MessagePart("text", prompt)),
-      model = config.model.map(toModelRef),
-      system = Some(SystemPromptComposer.combine(config)),
-      // orca never targets a specific opencode agent profile — omitted so the
-      // server's default applies.
-      agent = None,
-      tools = toolFlags(config, mode),
-      format = outputSchema.map(s => OutputFormat("json_schema", RawJson(s))),
-      variant = config.effort.map(EffortSupport.opencode.wire)
-    )
+      defaultModel: => Option[Model]
+  ): Option[ModelRef] =
+    config.effort match
+      case None         => config.model.map(toModelRef(_, None))
+      case Some(effort) =>
+        config.model
+          .orElse(defaultModel)
+          .map(toModelRef(_, Some(effort)))
 
-  private def toModelRef(model: Model): ModelRef =
+  private def toModelRef(model: Model, effort: Option[Effort]): ModelRef =
     val (provider, id) = OpencodeModel.split(model)
-    ModelRef(provider, id)
+    ModelRef(provider, id, effort.map(EffortSupport.opencode.wire))
 
-  /** The tools both restricted tiers withhold. `task` is one of them: it spawns
-    * a subagent that runs with the agent profile's default, write-capable tool
-    * set, and whether these per-message flags reach a subagent is unmeasured.
-    * `todowrite` is not: it writes the agent's own todo state, not the
-    * workspace.
-    */
-  private val restrictedToolsOff: Map[String, Boolean] =
-    Map(
-      "write" -> false,
-      "edit" -> false,
-      "bash" -> false,
-      "patch" -> false,
-      "task" -> false
-    )
+  private def rule(action: String, effect: String): PermissionRule =
+    PermissionRule(action, "*", effect)
 
-  /** The tool flags a tier's message body carries and the guarantee they
-    * achieve. The `question` gate is not here: it follows the
-    * [[orca.backend.TurnMode]], not the tier.
+  /** Tools a `ReadOnly` turn keeps after denying everything else. */
+  private val readTools: List[String] = List("read", "grep", "glob")
+
+  /** Tools a `NetworkOnly` turn adds to [[readTools]]. */
+  private val networkTools: List[String] = List("webfetch", "websearch")
+
+  private val denyAll: PermissionRule = rule("*", PermissionEffect.Deny)
+
+  /** The rules a tier sets on the session and the guarantee they achieve. The
+    * `question` rule is not here: it follows the [[orca.backend.TurnMode]], not
+    * the tier.
     */
   private case class TierWiring(
-      flags: Map[String, Boolean],
+      rules: List[PermissionRule],
       cell: EnforcementCell
   )
 
-  /** Maps [[AgentConfig.tools]] to the per-turn tool gate, and classifies how
-    * strongly it holds.
-    *
-    * `webfetch` reads the network without a shell, which is what separates the
-    * two restricted tiers: `ReadOnly` disables it by name, `NetworkOnly` leaves
-    * it unset so the server's own default decides. Neither tier has `bash`, so
-    * a `NetworkOnly` turn cannot run `gh`.
+  /** Maps [[AgentConfig.tools]] to the session's permission rules, and
+    * classifies how strongly they hold. A denied tool is not offered to the
+    * model (opencode 2.5.1, probed 2026-12-16).
     */
   private def tierWiring(
       tools: ToolSet,
@@ -115,69 +94,63 @@ private[opencode] object OpencodeArgs:
     tools match
       case ToolSet.ReadOnly =>
         TierWiring(
-          restrictedToolsOff + ("webfetch" -> false),
+          denyAll :: readTools.map(rule(_, PermissionEffect.Allow)),
           EnforcementCell(
             Enforcement.Hard,
-            "the message body disables `write`, `edit`, `bash`, `patch`, `task` and `webfetch` by name, so the server offers none of them — a denylist, so it stays exact only while opencode ships no further writing or network tool"
+            "the session's permission rules deny every tool, then allow `read`, `grep` and `glob`, so the server offers only those"
           )
         )
       case ToolSet.NetworkOnly =>
         TierWiring(
-          restrictedToolsOff,
+          denyAll :: (readTools ++ networkTools).map(
+            rule(_, PermissionEffect.Allow)
+          ),
           EnforcementCell(
             Enforcement.Hard,
-            "the message body disables `write`, `edit`, `bash`, `patch` and `task` by name and leaves `webfetch` to the server default, so the turn reads the web where the server offers it but has no `bash` to run `gh` — a denylist, so it stays exact only while opencode ships no further writing tool"
+            "the session's permission rules deny every tool, then allow `read`, `grep`, `glob`, `webfetch` and `websearch`, so the turn reads the web but has no `shell` to run `gh`"
           )
         )
-      // opencode turns each flag into a permission rule whose tool name is a
-      // wildcard pattern, so `*` disables every tool, MCP tools included (read
-      // from the opencode 1.17.10 source). The MCP servers themselves stay
-      // connected; only their tools are withheld.
       case ToolSet.NoTools =>
         TierWiring(
-          Map("*" -> false),
+          List(denyAll),
           EnforcementCell(
             Enforcement.Hard,
-            "the message body disables `*`, which matches every built-in and MCP tool, so the server offers none"
+            "the session's permission rules deny `*`, which matches every built-in and MCP tool, so the server offers none"
           )
         )
       case ToolSet.Full =>
         autoApprove match
           case AutoApprove.All | AutoApprove.Only(_) =>
             TierWiring(
-              Map.empty,
+              Nil,
               EnforcementCell(
                 Enforcement.Ignored,
-                "the approval policy is whatever the user's `opencode` server config answers a `permission.asked` with, outside orca's control (ADR 0014 risk)"
+                "the approval policy is whatever the user's `opencode` agent config answers a `permission.asked` with, outside orca's control (ADR 0014 risk)"
               )
             )
 
-  /** Per-turn tool gate: the tier's gate from [[tierWiring]], plus the
-    * `question` tool disabled on an autonomous turn. Returns `None` when
-    * nothing is gated so the body omits `tools` and the server's defaults
-    * apply.
+  /** The session's permission rules for one turn: the tier's, then the
+    * `question` tool allowed on an interactive turn (a restricted tier denies
+    * it with everything else) and denied on an autonomous one, where nobody can
+    * answer.
     */
-  private def toolFlags(
-      config: AgentConfig,
-      mode: TurnMode
-  ): Option[Map[String, Boolean]] =
+  def permissions(config: AgentConfig, mode: TurnMode): List[PermissionRule] =
     val question =
-      if mode.isInteractive then Map.empty[String, Boolean]
-      else Map("question" -> false)
-    // The two key sets are disjoint, so the merge order is irrelevant.
-    val flags = tierWiring(config.tools, config.autoApprove).flags ++ question
-    Option.when(flags.nonEmpty)(flags)
+      if mode.isInteractive then PermissionEffect.Allow
+      else PermissionEffect.Deny
+    tierWiring(config.tools, config.autoApprove).rules :+
+      rule("question", question)
 
   /** How strongly opencode enforces each `(tools, autoApprove)` combination —
     * see [[tierWiring]], which derives this from the same match that builds the
-    * gate.
+    * rules.
     */
   def enforcementCell(
       tools: ToolSet,
       autoApprove: AutoApprove,
       dispatch: TurnDispatch
   ): EnforcementCell = dispatch match
-    // Same either way: the gate rides on [[message]], which every turn sends.
-    // Matched rather than ignored so a new dispatch has to answer here.
+    // Same either way: the rules are set before every turn. Matched rather
+    // than ignored so a new dispatch has to answer here.
     case TurnDispatch.Fresh | TurnDispatch.Resumed =>
       tierWiring(tools, autoApprove).cell

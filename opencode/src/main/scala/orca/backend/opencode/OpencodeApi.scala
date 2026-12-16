@@ -1,117 +1,73 @@
 package orca.backend.opencode
 
 import orca.json.JsonCodec
-import orca.json.RawJson
 
-/** Wire DTOs for the OpenCode HTTP server (ADR 0014).
+/** Wire DTOs for the OpenCode 2.x HTTP server (ADR 0014).
   *
   * Every shape declares only the fields orca reads or writes; jsoniter's
   * default config skips the rest, so server-side protocol additions don't break
-  * decoding. [[orca.json.RawJson]] holds variable-shape subtrees (the output
-  * schema we send, the `structured` payload and tool `input` we read).
-  *
-  * Read shapes give every field a default so a partial/early message frame
-  * still decodes; write shapes (`MessageBody`, the reply bodies) are exact.
+  * decoding. Write shapes are exact (no defaults).
   */
 private[opencode] object OpencodeApi:
 
   // --- Request bodies (written) ---
 
-  /** `model` on a message / session-create body. */
-  case class ModelRef(providerID: String, modelID: String) derives JsonCodec
+  /** A model reference; `variant` carries the effort level. */
+  case class ModelRef(providerID: String, id: String, variant: Option[String])
+      derives JsonCodec
 
-  /** A `text` message part — the only part kind orca sends. */
-  case class MessagePart(`type`: String, text: String) derives JsonCodec
-
-  /** `format` for structured output; `schema` is the caller's JSON Schema held
-    * verbatim.
+  /** One permission rule. The server appends a session's rules after its
+    * agent's, and the last rule matching a tool call wins.
     */
-  case class OutputFormat(`type`: String, schema: RawJson) derives JsonCodec
+  case class PermissionRule(action: String, resource: String, effect: String)
+      derives JsonCodec
 
-  /** Body of `POST /session/{id}/prompt_async` (and `…/message`). No field
-    * defaults — a write shape is exact (see the file header); `tools` in
-    * particular is the write-capability gate, so a call site must decide it
-    * explicitly rather than a forgotten field silently sending unrestricted.
+  /** The values a [[PermissionRule]]'s `effect` takes. */
+  object PermissionEffect:
+    val Allow: String = "allow"
+    val Deny: String = "deny"
+
+  /** Body of `POST /api/session`: an empty object opens a session with the
+    * server's default agent and model.
     */
-  case class MessageBody(
-      parts: List[MessagePart],
-      model: Option[ModelRef],
-      system: Option[String],
-      agent: Option[String],
-      tools: Option[Map[String, Boolean]],
-      format: Option[OutputFormat],
-      variant: Option[String]
-  ) derives JsonCodec
+  case class SessionCreateBody() derives JsonCodec
 
-  /** Body of `POST /session`. */
-  case class SessionCreateBody(title: Option[String] = None) derives JsonCodec
-
-  /** Body of `POST /question/{id}/reply` — one answer (selected labels) per
-    * question, in order.
+  /** Body of `PATCH /api/session/{id}`: replaces the session's own rules; an
+    * empty list leaves only the agent's.
     */
-  case class QuestionReplyBody(answers: List[List[String]]) derives JsonCodec
+  case class SessionPermissionsBody(permissions: List[PermissionRule])
+      derives JsonCodec
 
-  /** Body of `POST /permission/{id}/reply`; `reply` is one of
-    * [[PermissionReply]].
+  /** Body of `POST /api/session/{id}/model`. */
+  case class SwitchModelBody(model: ModelRef) derives JsonCodec
+
+  /** Body of `POST /api/session/{id}/prompt`. */
+  case class PromptBody(text: String) derives JsonCodec
+
+  /** Body of `POST /api/session/{id}/form/{formID}/reply`: field key → value.
     */
-  case class PermissionReplyBody(reply: String) derives JsonCodec
+  case class FormReplyBody(answer: Map[String, String]) derives JsonCodec
 
-  /** The verdicts `POST /permission/{id}/reply` accepts. */
-  object PermissionReply:
+  /** Body of `POST /api/session/{id}/permission/{requestID}/reply`; `decision`
+    * is one of [[PermissionDecision]].
+    */
+  case class PermissionReplyBody(decision: String) derives JsonCodec
+
+  /** The decisions a permission reply accepts. */
+  object PermissionDecision:
     val Once: String = "once"
-    val Always: String = "always"
     val Reject: String = "reject"
 
   // --- Response bodies (read) ---
 
-  /** `POST /session` response. */
-  case class SessionCreated(id: String) derives JsonCodec
+  case class SessionInfo(id: String) derives JsonCodec
 
-  // --- Assistant message metadata (read from `message.updated`) ---
+  /** `POST /api/session` response. */
+  case class SessionCreated(data: SessionInfo) derives JsonCodec
 
-  case class Cache(read: Long = 0L, write: Long = 0L) derives JsonCodec
-
-  case class Tokens(
-      input: Long = 0L,
-      output: Long = 0L,
-      reasoning: Long = 0L,
-      cache: Cache = Cache()
-  ) derives JsonCodec
-
-  /** The assistant `info` carried by `message.updated`. `structured` is present
-    * only in structured mode; `error` is present only on a failed turn.
+  /** `GET /api/model/default` response; `data` is null when the server has no
+    * default model.
     */
-  case class AssistantInfo(
-      role: Option[String] = None,
-      sessionID: Option[String] = None,
-      structured: Option[RawJson] = None,
-      tokens: Option[Tokens] = None,
-      cost: Option[BigDecimal] = None,
-      modelID: Option[String] = None,
-      finish: Option[String] = None,
-      error: Option[RawJson] = None
-  ) derives JsonCodec
+  case class DefaultModel(data: Option[ModelRefRead] = None) derives JsonCodec
 
-  // --- ask_user / permission request payloads (read from SSE `properties`) ---
-
-  case class QuestionOption(label: String, description: String = "")
-      derives JsonCodec
-
-  case class QuestionInfo(
-      question: String,
-      header: Option[String] = None,
-      options: List[QuestionOption] = Nil
-  ) derives JsonCodec
-
-  case class QuestionRequest(
-      id: String,
-      sessionID: String,
-      questions: List[QuestionInfo] = Nil
-  ) derives JsonCodec
-
-  case class PermissionRequest(
-      id: String,
-      sessionID: String,
-      permission: String,
-      patterns: List[String] = Nil
-  ) derives JsonCodec
+  case class ModelRefRead(id: String, providerID: String) derives JsonCodec

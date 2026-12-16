@@ -46,8 +46,9 @@ picks mini, and `withModel(Model)` sets any model id.
 
 ## `opencode`
 
-[OpenCode](https://opencode.ai), driven over HTTP and SSE against a headless
-`opencode serve`. The server is started lazily and shared for the
+[OpenCode](https://opencode.ai) 2.x, driven over HTTP and SSE against a
+headless `opencode serve`. Earlier versions are not supported. The server is
+started lazily and shared for the
 [attempt](../glossary/users.md#flows-and-runs); sessions survive the server.
 OpenCode inherits your configured providers and auth.
 

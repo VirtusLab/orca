@@ -347,8 +347,8 @@ most easily broken:
   - codex: `network_access=true` inside the `workspace-write` sandbox — codex
     has no read-only-with-network sandbox.
   - gemini: `web_fetch` pre-approved through `--allowed-tools`.
-  - opencode: `webfetch` left unset, so the server's own default decides
-    (`ReadOnly` disables it by name).
+  - opencode: `webfetch` and `websearch`, allowed by the session's permission
+    rules after denying every tool.
   - pi: `bash` — pi has no web tool, and `bash` also writes.
 
 - **Turn events.** The event grammar (message boundaries, `Option` tool

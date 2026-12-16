@@ -2,6 +2,28 @@
 
 Status: Accepted · Date: 2026-06-04
 
+> **Amendment (2026-12-16).** Orca supports opencode 2.x only (built against
+> 2.5.1). The 1.x API below is gone: routes live under `/api`
+> (`POST /api/session`, `POST /api/session/{id}/prompt`,
+> `GET /api/event`), and the prompt body carries only text. So:
+>
+> - The tool gate is the session's permission rules, set with
+>   `PATCH /api/session/{id}` before every turn. A restricted tier denies `*`
+>   and then allows what it keeps, and a denied tool is not offered to the
+>   model.
+> - The model and effort (`variant`) are set with
+>   `POST /api/session/{id}/model` before the turn.
+> - The system prompt is folded into the prompt, as on codex.
+> - There is no output-format field, so structured output is
+>   `StructuredOutputMode.RawText`.
+> - A turn ends at `session.execution.succeeded`/`failed`/`interrupted`. One
+>   step (`session.step.started` … `ended`) is one assistant message, and the
+>   result is the last message's text. Usage is summed over the steps.
+> - Questions arrive as `form.created` (`metadata.kind: "question"`) and are
+>   answered at `/api/session/{id}/form/{formID}/reply`. Permission requests
+>   are answered at `/api/session/{id}/permission/{requestID}/reply`.
+> - `--log-level` takes lowercase values.
+
 ## Context
 
 We want OpenCode (`sst/opencode`, binary `opencode`, v1.15.x) as a third `Agent`

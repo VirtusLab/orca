@@ -43,6 +43,9 @@ trait HttpClient:
   def postJson(path: String, json: String, timeout: FiniteDuration)(using
       Network
   ): HttpResponse
+  def patchJson(path: String, json: String, timeout: FiniteDuration)(using
+      Network
+  ): HttpResponse
 
   /** Returns once headers arrive, whatever the status; no timeout bounds the
     * body. The stream is closed when the enclosing scope ends, if not before.
@@ -73,11 +76,24 @@ private[effect] final class JdkHttpClient(
   def postJson(path: String, json: String, timeout: FiniteDuration)(using
       Network
   ): HttpResponse =
+    sendJson("POST", path, json, timeout)
+
+  def patchJson(path: String, json: String, timeout: FiniteDuration)(using
+      Network
+  ): HttpResponse =
+    sendJson("PATCH", path, json, timeout)
+
+  private def sendJson(
+      method: String,
+      path: String,
+      json: String,
+      timeout: FiniteDuration
+  ): HttpResponse =
     send(
       request(path)
         .timeout(timeout.toJava)
         .header("Content-Type", "application/json")
-        .POST(HttpRequest.BodyPublishers.ofString(json))
+        .method(method, HttpRequest.BodyPublishers.ofString(json))
         .build()
     )
 

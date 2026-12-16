@@ -9,12 +9,12 @@ enum StructuredOutputMode:
     * it; the payload never arrives as reply text, though the turn may still
     * write ordinary prose. The schema rides on that tool definition on every
     * turn, so the prompt neither repeats it nor asks for JSON — it only names
-    * the tool. Claude (`--json-schema`), opencode (`format: json_schema`).
+    * the tool. Claude (`--json-schema`).
     */
   case Tool
 
   /** The final reply text IS the JSON value. Whatever the CLI constrains on
     * top, the prompt is the only contract that holds on every turn, so it ships
-    * the schema and the raw-JSON rules. Codex, gemini, pi.
+    * the schema and the raw-JSON rules. Codex, gemini, opencode, pi.
     */
   case RawText

@@ -27,9 +27,14 @@ class OpencodeBackendTest extends munit.FunSuite:
       statusFor: String => Int = _ => 404
   ) extends OpencodeHttp:
     var posts: List[(String, String)] = Nil
+    var patches: List[(String, String)] = Nil
     def postJson(path: String, body: String)(using Network): String =
       posts = posts :+ (path -> body)
-      if path == "/session" then """{"id":"ses_server1"}""" else ""
+      if path == "/api/session" then """{"data":{"id":"ses_server1"}}"""
+      else ""
+    def patchJson(path: String, body: String)(using Network): String =
+      patches = patches :+ (path -> body); ""
+    def get(path: String)(using Network): String = """{"data":null}"""
     def events()(using Network, ResourceScope): StreamSource = new StreamSource:
       def lines(using Host): Iterator[String] = sse.iterator
       def errorLines(using Host): Iterator[String] = Iterator.empty
@@ -50,83 +55,97 @@ class OpencodeBackendTest extends munit.FunSuite:
 
   private def data(json: String): String = s"data: $json"
 
-  private def turn(
-      sessionId: String,
-      finish: String,
-      extra: List[String]
-  ): List[String] =
-    extra ++ List(
-      data(
-        s"""{"type":"message.updated","properties":{"info":{"role":"assistant","sessionID":"$sessionId","modelID":"gpt-4o-mini","finish":"$finish"}}}"""
+  /** A one-step turn in `sessionId` replying `text`. */
+  private def turn(sessionId: String, text: String): List[String] =
+    def ev(tpe: String, fields: String) =
+      data(s"""{"type":"$tpe","data":{"sessionID":"$sessionId"$fields}}""")
+    List(
+      ev(
+        "session.step.started",
+        ""","model":{"id":"gpt-4o-mini","providerID":"openai"}"""
       ),
-      data(
-        s"""{"type":"session.idle","properties":{"sessionID":"$sessionId"}}"""
-      )
+      ev("session.text.delta", s""","delta":"$text""""),
+      ev(
+        "session.step.ended",
+        ""","finish":"stop","tokens":{"input":1,"output":1},"cost":0"""
+      ),
+      ev("session.execution.succeeded", "")
     )
 
   private def fresh = SessionId.fresh[BackendTag.Opencode.type]
 
   test(
-    "runAutonomous creates a session, fires prompt_async, returns the result"
+    "runAutonomous creates a session, sends the prompt, returns the result"
   ):
     supervised:
-      val http = new FakeHttp(
-        turn(
-          "ses_server1",
-          "stop",
-          List(
-            data(
-              """{"type":"message.part.delta","properties":{"sessionID":"ses_server1","field":"text","delta":"done"}}"""
-            )
-          )
-        )
-      )
+      val http = new FakeHttp(turn("ses_server1", "done"))
       val backend = backendOn(new FakeHandle(http))
       val client = fresh
       val result =
         backend.runAutonomous("hi", client, AgentConfig())
 
       assertEquals(result.output, "done")
-      assertEquals(result.model, Some(Model("gpt-4o-mini")))
+      assertEquals(result.model, Some(Model("openai/gpt-4o-mini")))
       // The result reports the WIRE id — the server-minted ses_server1 — while
       // the client→server mapping is recorded in the registry.
       assertEquals(
         result.wireId,
         WireSessionId[BackendTag.Opencode.type]("ses_server1")
       )
-      // The turn settled via `session.idle`, so NO `/abort` POST fires for
-      // this just-idle session, which may be resumed next turn.
+      // The turn settled, so NO interrupt POST fires for this just-idle
+      // session, which may be resumed next turn.
       assertEquals(
         http.posts.map(_._1),
+        List("/api/session", "/api/session/ses_server1/prompt")
+      )
+      val (_, body) = http.posts.find(_._1.endsWith("/prompt")).get
+      assert(body.endsWith("""User request:\nhi"}"""), body)
+
+  test("every turn sets the session's permission rules before prompting"):
+    supervised:
+      val http = new FakeHttp(turn("ses_server1", "done"))
+      val backend = backendOn(new FakeHandle(http))
+      val _ = backend.runAutonomous("hi", fresh, AgentConfig())
+      assertEquals(
+        http.patches,
         List(
-          "/session",
-          "/session/ses_server1/prompt_async"
+          "/api/session/ses_server1" ->
+            """{"permissions":[{"action":"question","resource":"*","effect":"deny"}]}"""
         )
       )
-      val (_, body) = http.posts.find(_._1.endsWith("/prompt_async")).get
-      assert(body.contains(""""text":"hi""""), body)
+
+  test("a turn with a model switches the session to it"):
+    supervised:
+      val http = new FakeHttp(turn("ses_server1", "done"))
+      val backend = backendOn(new FakeHandle(http))
+      val config = AgentConfig().copy(model = Some(Model("openai/gpt-6-sol")))
+      val _ = backend.runAutonomous("hi", fresh, config)
+      assert(
+        http.posts.contains(
+          "/api/session/ses_server1/model" ->
+            """{"model":{"providerID":"openai","id":"gpt-6-sol"}}"""
+        ),
+        http.posts
+      )
 
   test(
     "a second call with the same session resumes (one POST /session, two turns)"
   ):
     supervised:
-      val http = new FakeHttp(turn("ses_server1", "stop", Nil))
+      val http = new FakeHttp(turn("ses_server1", "x"))
       val backend = backendOn(new FakeHandle(http))
       val client = fresh
       val _ =
         backend.runAutonomous("one", client, AgentConfig())
       val _ =
         backend.runAutonomous("two", client, AgentConfig())
-      assertEquals(http.posts.count(_._1 == "/session"), 1)
-      assertEquals(http.posts.count(_._1.endsWith("/prompt_async")), 2)
+      assertEquals(http.posts.count(_._1 == "/api/session"), 1)
+      assertEquals(http.posts.count(_._1.endsWith("/prompt")), 2)
 
-  test("opencode declares Tool structured-output mode"):
-    // The declaration behind the prompt's delivery instruction:
-    // `format: json_schema` (the body field asserted in OpencodeArgsTest) makes
-    // the server deliver the payload through an injected StructuredOutput tool.
+  test("opencode declares RawText structured-output mode"):
     supervised:
       val backend = backendOn(new FakeHandle(new FakeHttp(Nil)))
-      assertEquals(backend.structuredOutputMode, StructuredOutputMode.Tool)
+      assertEquals(backend.structuredOutputMode, StructuredOutputMode.RawText)
 
   // Provider-matched, so incidental work doesn't pull in a second provider's
   // auth.
@@ -136,6 +155,14 @@ class OpencodeBackendTest extends munit.FunSuite:
       assertEquals(
         backend.cheapModel(Some(Model("openai/gpt-6-sol"))),
         Some(Model("openai/gpt-6-luna"))
+      )
+
+  test("a claude-agent-led agent's cheap tier is claude-agent haiku"):
+    supervised:
+      val backend = backendOn(new FakeHandle(new FakeHttp(Nil)))
+      assertEquals(
+        backend.cheapModel(Some(Model("claude-agent/sonnet"))),
+        Some(Model("claude-agent/haiku"))
       )
 
   test("any other agent's cheap tier is anthropic haiku"):
@@ -148,7 +175,7 @@ class OpencodeBackendTest extends munit.FunSuite:
 
   test("registerSession lets a later call resume that server session directly"):
     supervised:
-      val http = new FakeHttp(turn("ses_X", "stop", Nil))
+      val http = new FakeHttp(turn("ses_X", "x"))
       val backend = backendOn(new FakeHandle(http))
       val client = fresh
       backend.sessions.register(
@@ -158,24 +185,14 @@ class OpencodeBackendTest extends munit.FunSuite:
       val _ =
         backend.runAutonomous("hi", client, AgentConfig())
       assertEquals(
-        http.posts.count(_._1 == "/session"),
+        http.posts.count(_._1 == "/api/session"),
         0
       ) // resumed, not created
-      assert(http.posts.exists(_._1 == "/session/ses_X/prompt_async"))
+      assert(http.posts.exists(_._1 == "/api/session/ses_X/prompt"))
 
   test("an interactive turn can ask the user"):
     supervised:
-      val http = new FakeHttp(
-        turn(
-          "ses_server1",
-          "stop",
-          List(
-            data(
-              """{"type":"message.part.delta","properties":{"sessionID":"ses_server1","field":"text","delta":"hi"}}"""
-            )
-          )
-        )
-      )
+      val http = new FakeHttp(turn("ses_server1", "hi"))
       val backend = backendOn(new FakeHandle(http))
       val live = OpenTurn.interactive(backend)(
         "q",
@@ -220,7 +237,7 @@ class OpencodeBackendTest extends munit.FunSuite:
       // short-circuiting on whether it was already running.
       val http = new FakeHttp(
         Nil,
-        path => if path == "/session/ses_server1" then 200 else 404
+        path => if path == "/api/session/ses_server1" then 200 else 404
       )
       val backend = backendOn(new FakeHandle(http))
       val client = fresh
@@ -241,8 +258,8 @@ class OpencodeBackendTest extends munit.FunSuite:
       // mapped to a server id, so the probe must not run on the client id.
       val existingId = "ses_server1"
       val http = new FakeHttp(
-        turn(existingId, "stop", Nil),
-        path => if path == s"/session/$existingId" then 200 else 404
+        turn(existingId, "x"),
+        path => if path == s"/api/session/$existingId" then 200 else 404
       )
       val backend = backendOn(new FakeHandle(http))
       val _ =
@@ -257,7 +274,7 @@ class OpencodeBackendTest extends munit.FunSuite:
     supervised:
       val http = new FakeHttp(
         Nil,
-        path => if path == "/session/ses_abc" then 200 else 404
+        path => if path == "/api/session/ses_abc" then 200 else 404
       )
       val backend = backendOn(new FakeHandle(http))
       assert(backend.probeSession("ses_abc", http))
@@ -306,7 +323,7 @@ class OpencodeBackendTest extends munit.FunSuite:
         override def postJson(path: String, body: String)(using
             Network
         ): String =
-          if path == "/session" then
+          if path == "/api/session" then
             throw new OrcaFlowException("boom: session create failed")
           else super.postJson(path, body)
       val backend = backendOn(new FakeHandle(http))
@@ -314,5 +331,5 @@ class OpencodeBackendTest extends munit.FunSuite:
         backend.runAutonomous("hi", fresh, AgentConfig())
       assert(
         !eventsOpened,
-        "GET /event must not open when POST /session throws"
+        "GET /api/event must not open when POST /api/session throws"
       )

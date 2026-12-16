@@ -25,7 +25,7 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
   test("parseBaseUrl extracts the URL from the listening line"):
     assertEquals(
       OpencodeServer.parseBaseUrl(
-        "opencode server listening on http://127.0.0.1:4096"
+        "Server listening on http://127.0.0.1:4096"
       ),
       Some("http://127.0.0.1:4096")
     )
@@ -33,13 +33,15 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
 
   private def listeningProcess: FakePipedCliProcess =
     val p = new FakePipedCliProcess()
-    p.enqueueStdout("opencode server listening on http://127.0.0.1:4096")
+    p.enqueueStdout("Server listening on http://127.0.0.1:4096")
     p.closeStdout()
     p.closeStderr()
     p
 
   private val stubHttp: OpencodeHttp = new OpencodeHttp:
     def postJson(path: String, body: String)(using Network): String = "ok"
+    def patchJson(path: String, body: String)(using Network): String = "ok"
+    def get(path: String)(using Network): String = "ok"
     def events()(using Network, ResourceScope): StreamSource =
       throw new UnsupportedOperationException
 
@@ -59,7 +61,7 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
     val spawned = runner.spawnCalls.head
     assertEquals(
       spawned.args,
-      List("opencode", "serve", "--port", "0", "--log-level", "WARN")
+      List("opencode", "serve", "--port", "0", "--log-level", "warn")
     )
     assert(spawned.env.contains("OPENCODE_SERVER_PASSWORD"))
     assertEquals(builtFor, Some("http://127.0.0.1:4096"))
@@ -115,7 +117,7 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
           "--port",
           "0",
           "--log-level",
-          "WARN"
+          "warn"
         )
       )
     )
@@ -160,7 +162,7 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
     // Stdout/stderr stay open after the bind line, so the drains are blocked
     // until the process is destroyed.
     val proc = new FakePipedCliProcess()
-    proc.enqueueStdout("opencode server listening on http://127.0.0.1:4096")
+    proc.enqueueStdout("Server listening on http://127.0.0.1:4096")
     val released = new AtomicBoolean(false)
     supervised:
       val server = OpencodeServer(
@@ -202,7 +204,7 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
     // The subshell exits at once, so the worker leaves the server's process
     // tree; its streams are redirected so it doesn't hold the drained pipes.
     val script =
-      s"""echo "opencode server listening on http://127.0.0.1:1"
+      s"""echo "Server listening on http://127.0.0.1:1"
          |( setsid bash -c 'echo $$$$ > "$pidFile"; sleep 60' >/dev/null 2>&1 </dev/null & )
          |sleep 60""".stripMargin
     val listener = new StepRecorder
@@ -226,7 +228,7 @@ class OpencodeServerTest extends munit.FunSuite with SweepFixtures:
     // The detached worker inherits the server's stdout and stderr, so the
     // drains get no EOF when the server is destroyed.
     val script =
-      s"""echo "opencode server listening on http://127.0.0.1:1"
+      s"""echo "Server listening on http://127.0.0.1:1"
          |( setsid bash -c 'echo $$$$ > "$pidFile"; sleep 20' & )
          |sleep 60""".stripMargin
     try

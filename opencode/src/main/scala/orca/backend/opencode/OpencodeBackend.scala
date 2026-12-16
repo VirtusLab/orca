@@ -26,7 +26,14 @@ import orca.agents.{
 }
 import orca.events.OrcaListener
 import orca.subprocess.CliRunner
-import orca.backend.opencode.OpencodeApi.{SessionCreateBody, SessionCreated}
+import orca.backend.opencode.OpencodeApi.{
+  DefaultModel,
+  PromptBody,
+  SessionCreateBody,
+  SessionCreated,
+  SessionPermissionsBody,
+  SwitchModelBody
+}
 import ox.Ox
 
 import orca.prelude.NonFatal
@@ -37,17 +44,19 @@ import orca.prelude.NonFatal
 private[opencode] trait OpencodeServerHandle:
   def http(): OpencodeHttp
 
-/** OpenCode backend (ADR 0014). Drives a shared `opencode serve` over HTTP+SSE.
+/** OpenCode backend (ADR 0014). Drives a shared opencode 2.x `opencode serve`
+  * over HTTP+SSE.
   *
-  * Each turn opens its own `GET /event` SSE stream, starts the turn with
-  * `prompt_async`, and reads the result off the stream via [[OpencodeTurn]].
-  * The single [[OpencodeServerHandle]] is built once at construction and shared
-  * across turns; the process spawn behind it stays lazy.
+  * Each turn sets the session's permission rules and model, opens its own `GET
+  * /api/event` SSE stream, sends the prompt, and reads the result off the
+  * stream via [[OpencodeTurn]]. The single [[OpencodeServerHandle]] is built
+  * once at construction and shared across turns; the process spawn behind it
+  * stays lazy.
   *
-  * A turn relies on the server emitting a terminal
-  * `session.idle`/`session.error` (or closing the SSE stream). There is no
-  * per-turn timeout at this layer, nor at any other — a server that wedges
-  * mid-turn wedges the flow until the run is cancelled.
+  * A turn relies on the server emitting a terminal `session.execution.*` (or
+  * closing the SSE stream). There is no per-turn timeout at this layer, nor at
+  * any other — a server that wedges mid-turn wedges the flow until the run is
+  * cancelled.
   */
 private[orca] object OpencodeBackend:
   /** Build the backend with its server fixed at construction. orca flows run in
@@ -71,13 +80,6 @@ private[orca] object OpencodeBackend:
       workDir
     )
 
-  /** Tool name the server injects for a `format: json_schema` turn: the model
-    * delivers the payload by calling it. [[OpencodeTurn]] suppresses that echo
-    * — the payload reaches the caller as `OrcaEvent.StructuredResult`, so
-    * rendering the tool call too would show the same JSON twice.
-    */
-  private[opencode] val StructuredOutputToolName: String = "StructuredOutput"
-
 /** `server` and `workDir` must agree; `apply` is the only production
   * constructor.
   */
@@ -86,37 +88,33 @@ private[orca] class OpencodeBackend(
     override val workDir: os.Path
 ) extends AgentBackend[BackendTag.Opencode.type]:
 
-  /** Probe `http` for the given session id via `GET /session/<id>` → status
+  /** Probe `http` for the given session id via `GET /api/session/<id>` → status
     * 200; `false` on any transport error. The [[orca.agents.SessionId.isSafe]]
     * guard must have passed before this is called — it is not re-checked here.
     */
   private[opencode] def probeSession(id: String, http: OpencodeHttp)(using
       Network
   ): Boolean =
-    try http.getStatus(s"/session/$id") == 200
+    try http.getStatus(s"/api/session/$id") == 200
     catch case NonFatal(_) => false
 
   val tag: BackendTag.Opencode.type = BackendTag.Opencode
 
   export OpencodeArgs.enforcementCell
 
-  /** The `format: json_schema` message field makes the server inject a
-    * `StructuredOutput` tool the model answers with. Probed against opencode
-    * 1.17.10 (2026-08-09): such a turn finishes with `finish: "tool-calls"` and
-    * delivers the validated object through that tool (also on
-    * `info.structured`) — never as reply text.
-    */
+  /** opencode 2.x's prompt has no output-format field. */
   override def structuredOutputMode: StructuredOutputMode =
-    StructuredOutputMode.Tool
+    StructuredOutputMode.RawText
 
   // Provider-matched so incidental work doesn't pull in a second provider's
-  // auth: an openai-led agent's cheap is an openai model, otherwise anthropic
-  // haiku. Reads the provider prefix directly (not OpencodeModel.split, which
+  // auth: an openai-led agent's cheap is an openai model, a claude-agent-led
+  // one's is claude-agent haiku, otherwise anthropic haiku. Reads the provider prefix directly (not OpencodeModel.split, which
   // throws on a bare id) so resolving cheap can never break a flow.
   def cheapModel(leading: Option[Model]): Option[Model] =
     leading.map(m => Model.name(m).takeWhile(_ != '/')) match
-      case Some("openai") => Some(OpencodeModels.OpenaiLuna)
-      case _              => Some(OpencodeModels.AnthropicHaiku)
+      case Some("openai")       => Some(OpencodeModels.OpenaiLuna)
+      case Some("claude-agent") => Some(OpencodeModels.ClaudeAgentHaiku)
+      case _                    => Some(OpencodeModels.AnthropicHaiku)
 
   /** The sole session handle. [[IdScheme.ServerMinted]]: the caller's stable id
     * maps to opencode's server-minted `ses_…` id, so subsequent turns resume
@@ -134,7 +132,7 @@ private[orca] class OpencodeBackend(
       id => probeSession(id, server.http())
     )
 
-  /** The server `ses_…` to drive: a fresh `POST /session`, or the one
+  /** The server `ses_…` to drive: a fresh `POST /api/session`, or the one
     * `dispatch` resumes.
     */
   private def serverSessionFor(
@@ -144,18 +142,49 @@ private[orca] class OpencodeBackend(
     dispatch match
       case Dispatch.Resume(serverId, _) => WireSessionId.value(serverId)
       case Dispatch.Fresh(_)            =>
-        val resp =
-          http.postJson("/session", JsonCodec.writeString(SessionCreateBody()))
-        JsonCodec.readString[SessionCreated](resp).id
+        val resp = http.postJson(
+          "/api/session",
+          JsonCodec.writeString(SessionCreateBody())
+        )
+        JsonCodec.readString[SessionCreated](resp).data.id
 
-  /** Resolve the server session, THEN open the SSE stream: [[serverSessionFor]]
-    * can throw (fresh `POST /session`, or a bad resume id), and opening the
-    * stream first would leak the `GET /event` connection on that failure. The
-    * `try`/`catch` is defense-in-depth for any throw between the stream opening
-    * and [[openTurn]] handing it to the owning [[OpencodeTurn]] (whose own
-    * `catch` only covers the later `prompt_async` POST). The turn owns its
-    * stream: it interrupts on the terminal event or `cancel`. The stream closes
-    * at the end of the turn's scope at the latest.
+  /** Sets what this turn's config asks of the session: the permission rules
+    * always (they replace the previous turn's), the model when one applies.
+    */
+  private def configureSession(
+      http: OpencodeHttp,
+      serverSession: String,
+      config: AgentConfig,
+      mode: TurnMode
+  )(using Network): Unit =
+    val _ = http.patchJson(
+      s"/api/session/$serverSession",
+      JsonCodec.writeString(
+        SessionPermissionsBody(OpencodeArgs.permissions(config, mode))
+      )
+    )
+    OpencodeArgs
+      .model(config, defaultModel(http))
+      .foreach: model =>
+        val _ = http.postJson(
+          s"/api/session/$serverSession/model",
+          JsonCodec.writeString(SwitchModelBody(model))
+        )
+
+  private def defaultModel(http: OpencodeHttp)(using Network): Option[Model] =
+    JsonCodec
+      .readString[DefaultModel](http.get("/api/model/default"))
+      .data
+      .map(m => OpencodeModel(m.providerID, m.id))
+
+  /** Resolve and configure the server session, THEN open the SSE stream: both
+    * can throw (a failed POST/PATCH, or a bad resume id), and opening the
+    * stream first would leak the `GET /api/event` connection on that failure.
+    * The `try`/`catch` is defense-in-depth for any throw between the stream
+    * opening and [[openTurn]] handing it to the owning [[OpencodeTurn]] (whose
+    * own `catch` only covers the later prompt POST). The turn owns its stream:
+    * it interrupts on the terminal event or `cancel`. The stream closes at the
+    * end of the turn's scope at the latest.
     */
   override protected[orca] def open(
       turn: TurnRequest[BackendTag.Opencode.type]
@@ -163,6 +192,7 @@ private[orca] class OpencodeBackend(
     import turn.*
     val http = server.http()
     val serverSession = serverSessionFor(http, dispatch)
+    configureSession(http, serverSession, config, mode)
     val source = http.events()
     try
       openTurn(
@@ -179,9 +209,9 @@ private[orca] class OpencodeBackend(
         source.interrupt()
         throw e
 
-  /** Start the reader on the SSE stream **then** fire `prompt_async`, so no
-    * turn events are missed. [[open]] resolves the server session and opens
-    * `source` in the leak-safe order.
+  /** Start the reader on the SSE stream **then** send the prompt, so no turn
+    * events are missed. [[open]] resolves the server session and opens `source`
+    * in the leak-safe order.
     */
   private def openTurn(
       http: OpencodeHttp,
@@ -202,10 +232,10 @@ private[orca] class OpencodeBackend(
         else AskUserChannel.Unavailable,
       openingPrompt = mode.openingPrompt
     )
-    val body = OpencodeArgs.message(config, prompt, outputSchema, mode)
+    val body = PromptBody(OpencodeArgs.prompt(config, prompt))
     try
       val _ = http.postJson(
-        s"/session/$serverSession/prompt_async",
+        s"/api/session/$serverSession/prompt",
         JsonCodec.writeString(body)
       )
     catch

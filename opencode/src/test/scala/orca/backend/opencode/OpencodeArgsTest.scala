@@ -1,18 +1,19 @@
 package orca.backend.opencode
 
 import orca.backend.{TurnMode, SystemPromptComposer}
-import orca.agents.{AutoApprove, AgentConfig, Effort, Model, ToolSet}
+import orca.agents.{AgentConfig, Effort, Model, ToolSet}
+import orca.backend.opencode.OpencodeApi.{ModelRef, PermissionRule}
 
 class OpencodeArgsTest extends munit.FunSuite:
 
   private val autonomous = TurnMode.Autonomous
   private val interactive = TurnMode.Interactive("display")
 
-  test("serve uses a random port, WARN logs, and no --pure"):
+  test("serve uses a random port, lowercase warn logs, and no --pure"):
     val args = OpencodeArgs.serve()
     assertEquals(
       args,
-      Seq("opencode", "serve", "--port", "0", "--log-level", "WARN")
+      Seq("opencode", "serve", "--port", "0", "--log-level", "warn")
     )
     assert(!args.contains("--pure"))
 
@@ -21,7 +22,7 @@ class OpencodeArgsTest extends munit.FunSuite:
 
   test("serve prefixes a custom launcher before the serve args"):
     assertEquals(
-      OpencodeArgs.serve(OpencodeLauncher.ollama("qwen3-coder")),
+      OpencodeArgs.serve(OpencodeLauncher.ollama("qwen3-coder")).take(7),
       Seq(
         "ollama",
         "launch",
@@ -29,140 +30,95 @@ class OpencodeArgsTest extends munit.FunSuite:
         "--model",
         "qwen3-coder",
         "--",
-        "serve",
-        "--port",
-        "0",
-        "--log-level",
-        "WARN"
+        "serve"
       )
     )
 
-  test("message splits the model into provider/id"):
-    val body = OpencodeArgs.message(
-      AgentConfig()
-        .copy(model = Some(Model("anthropic/claude-opus-4-8"))),
-      "hi",
-      outputSchema = None,
-      interactive
-    )
-    assertEquals(
-      body.model,
-      Some(OpencodeApi.ModelRef("anthropic", "claude-opus-4-8"))
-    )
-    assertEquals(body.parts, List(OpencodeApi.MessagePart("text", "hi")))
+  private def noDefault: Option[Model] = None
 
-  test("message splits a multi-slash (self-hosted) model on the first / only"):
-    val body = OpencodeArgs.message(
-      AgentConfig()
-        .copy(model = Some(Model("lmstudio/google/gemma-3n-e4b"))),
-      "hi",
-      None,
-      interactive
-    )
+  test("model splits a multi-slash (self-hosted) model on the first / only"):
+    val config =
+      AgentConfig().copy(model = Some(Model("lmstudio/google/gemma-3n")))
     assertEquals(
-      body.model,
-      Some(OpencodeApi.ModelRef("lmstudio", "google/gemma-3n-e4b"))
+      OpencodeArgs.model(config, noDefault),
+      Some(ModelRef("lmstudio", "google/gemma-3n", None))
     )
 
-  test("message omits the model when config has none (server default)"):
+  test("model is None when config has none, keeping the session's"):
+    assertEquals(OpencodeArgs.model(AgentConfig(), noDefault), None)
+
+  test("model sends the effort as the variant"):
+    val config = AgentConfig().copy(
+      model = Some(Model("anthropic/claude-haiku-5-5")),
+      effort = Some(Effort.High)
+    )
     assertEquals(
-      OpencodeArgs.message(AgentConfig(), "hi", None, interactive).model,
-      None
+      OpencodeArgs.model(config, noDefault).flatMap(_.variant),
+      Some("high")
     )
 
-  test("message sends the effort as the variant"):
-    val config = AgentConfig(effort = Some(Effort.Off))
+  test("an effort without a model applies to the server's default model"):
+    val config = AgentConfig().copy(effort = Some(Effort.Low))
     assertEquals(
-      OpencodeArgs.message(config, "hi", None, interactive).variant,
-      Some("none")
+      OpencodeArgs.model(config, Some(Model("claude-agent/haiku"))),
+      Some(ModelRef("claude-agent", "haiku", Some("low")))
     )
 
-  test("message carries the composed system prompt, config included"):
-    // What opencode owns is that the composed prompt reaches `system`; which
-    // rules compose is `SystemPromptComposerTest`'s. A non-default config, so
-    // the assertion still bites if `message` hardcoded the default one.
-    val config = AgentConfig(systemPrompt = Some("be terse"))
-    val body = OpencodeArgs.message(config, "hi", None, interactive)
-    assert(body.system.exists(_.startsWith("be terse")), body.system)
+  test("the default model is not looked up without an effort"):
+    val config =
+      AgentConfig().copy(model = Some(Model("anthropic/claude-haiku-5-5")))
+    val _ = OpencodeArgs.model(config, fail("looked up the default model"))
+
+  test("prompt folds in the composed system prompt, config included"):
+    // Which rules compose is `SystemPromptComposerTest`'s; a non-default
+    // config, so the assertion bites if `prompt` hardcoded the default one.
+    val text =
+      OpencodeArgs.prompt(AgentConfig(systemPrompt = Some("be terse")), "hi")
+    assert(text.contains("be terse"), text)
+    assert(text.endsWith("hi"), text)
     assert(
-      body.system.exists(
-        _.endsWith(SystemPromptComposer.BackgroundWorkAbandonedAtTurnEnd)
-      ),
-      body.system
+      text.contains(SystemPromptComposer.BackgroundWorkAbandonedAtTurnEnd),
+      text
     )
 
-  test("a read-only turn's system field carries the read-only rule"):
-    val body = OpencodeArgs.message(
-      AgentConfig().copy(tools = ToolSet.ReadOnly),
-      "hi",
-      None,
-      interactive
+  private def rule(action: String, effect: String) =
+    PermissionRule(action, "*", effect)
+
+  private def permissions(tools: ToolSet, mode: TurnMode) =
+    OpencodeArgs.permissions(AgentConfig().copy(tools = tools), mode)
+
+  test("a Full autonomous turn only denies the question tool"):
+    assertEquals(
+      permissions(ToolSet.Full, autonomous),
+      List(rule("question", "deny"))
     )
-    assert(
-      body.system.exists(_.contains(SystemPromptComposer.ReadOnlyTurn)),
-      body.system
+
+  test("an interactive turn allows the question tool"):
+    assertEquals(
+      permissions(ToolSet.Full, interactive),
+      List(rule("question", "allow"))
     )
 
-  test("structured turn sets format=json_schema with the schema verbatim"):
-    val body = OpencodeArgs.message(
-      AgentConfig(),
-      "hi",
-      outputSchema = Some("""{"type":"object"}"""),
-      interactive
-    )
-    assertEquals(body.format.map(_.`type`), Some("json_schema"))
-    assertEquals(body.format.map(_.schema.value), Some("""{"type":"object"}"""))
-
-  test("autonomous turn disables the question tool"):
-    val body = OpencodeArgs.message(AgentConfig(), "hi", None, autonomous)
-    assertEquals(body.tools.flatMap(_.get("question")), Some(false))
-
-  test("interactive turn leaves the question tool enabled (no tools gate)"):
-    val body =
-      OpencodeArgs.message(AgentConfig(), "hi", None, interactive)
-    assertEquals(body.tools, None)
-
-  test("read-only turn disables the write tools, task and webfetch"):
-    val cfg =
-      AgentConfig().copy(
-        tools = ToolSet.ReadOnly,
-        autoApprove = AutoApprove.All
+  test("a read-only turn denies every tool but read, grep and glob"):
+    assertEquals(
+      permissions(ToolSet.ReadOnly, autonomous),
+      List(
+        rule("*", "deny"),
+        rule("read", "allow"),
+        rule("grep", "allow"),
+        rule("glob", "allow"),
+        rule("question", "deny")
       )
-    val tools =
-      OpencodeArgs
-        .message(cfg, "hi", None, interactive)
-        .tools
-        .getOrElse(Map.empty)
-    assertEquals(tools.get("write"), Some(false))
-    assertEquals(tools.get("edit"), Some(false))
-    assertEquals(tools.get("bash"), Some(false))
-    assertEquals(tools.get("patch"), Some(false))
-    assertEquals(tools.get("task"), Some(false))
-    assertEquals(tools.get("webfetch"), Some(false))
+    )
 
-  test("NetworkOnly keeps webfetch, with the write tools still disabled"):
-    val cfg = AgentConfig().copy(tools = ToolSet.NetworkOnly)
-    val tools =
-      OpencodeArgs
-        .message(cfg, "hi", None, interactive)
-        .tools
-        .getOrElse(Map.empty)
-    assertEquals(tools.get("webfetch"), None)
-    assertEquals(tools.get("bash"), Some(false))
-    assertEquals(tools.get("edit"), Some(false))
-    assertEquals(tools.get("task"), Some(false))
+  test("a NetworkOnly turn also allows webfetch and websearch"):
+    val rules = permissions(ToolSet.NetworkOnly, autonomous)
+    assert(rules.contains(rule("webfetch", "allow")), rules)
+    assert(rules.contains(rule("websearch", "allow")), rules)
+    assertEquals(rules.head, rule("*", "deny"))
 
-  test("NoTools disables every tool through the * wildcard"):
-    val cfg = AgentConfig().copy(tools = ToolSet.NoTools)
-    val body = OpencodeArgs.message(cfg, "hi", None, interactive)
-    assertEquals(body.tools, Some(Map("*" -> false)))
-
-  test("read-only autonomous turn gates both write tools and question"):
-    val cfg = AgentConfig().copy(tools = ToolSet.ReadOnly)
-    val tools =
-      OpencodeArgs
-        .message(cfg, "hi", None, autonomous)
-        .tools
-        .getOrElse(Map.empty)
-    assertEquals(tools.get("write"), Some(false))
-    assertEquals(tools.get("question"), Some(false))
+  test("a NoTools turn denies every tool through the * wildcard"):
+    assertEquals(
+      permissions(ToolSet.NoTools, autonomous),
+      List(rule("*", "deny"), rule("question", "deny"))
+    )

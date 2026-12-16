@@ -2,7 +2,7 @@ package orca.backend.opencode
 
 import orca.OrcaFlowException
 import orca.backend.StreamSource
-import orca.effect.{Clock, Host, HttpClient, Network}
+import orca.effect.{Clock, Host, HttpClient, HttpResponse, Network}
 import orca.prelude.{DurationInt, NonFatal}
 import ox.ResourceScope
 
@@ -19,9 +19,9 @@ private[opencode] object NetworkOpencodeHttp:
   /** A health ping is retried, so a hung one should give way to the next. */
   private val PingTimeout: FiniteDuration = 1.second
 
-  /** A client for an already-listening server, once `GET /doc` answers (the
-    * bind line can precede readiness, e.g. a first-run DB migration). Throws if
-    * it never does. The client lives until the enclosing scope ends.
+  /** A client for an already-listening server, once `GET /api/info` answers
+    * (the bind line can precede readiness, e.g. a first-run DB migration).
+    * Throws if it never does. The client lives until the enclosing scope ends.
     */
   def start(baseUrl: String, password: String)(using
       ResourceScope,
@@ -54,7 +54,7 @@ private[opencode] object NetworkOpencodeHttp:
       )
 
   private def pingOk(client: HttpClient)(using Network): Boolean =
-    try client.get("/doc", PingTimeout).status == 200
+    try client.get("/api/info", PingTimeout).status == 200
     catch case NonFatal(_) => false
 
 private[opencode] final class NetworkOpencodeHttp(client: HttpClient)
@@ -62,11 +62,23 @@ private[opencode] final class NetworkOpencodeHttp(client: HttpClient)
   import NetworkOpencodeHttp.RequestTimeout
 
   def postJson(path: String, body: String)(using Network): String =
-    val reply = client.postJson(path, body, RequestTimeout)
+    bodyOf("POST", path, client.postJson(path, body, RequestTimeout))
+
+  def get(path: String)(using Network): String =
+    bodyOf("GET", path, client.get(path, RequestTimeout))
+
+  def patchJson(path: String, body: String)(using Network): String =
+    bodyOf("PATCH", path, client.patchJson(path, body, RequestTimeout))
+
+  private def bodyOf(
+      method: String,
+      path: String,
+      reply: HttpResponse
+  ): String =
     if reply.isSuccess then reply.body
     else
       throw OrcaFlowException(
-        s"opencode POST $path failed: ${reply.status} ${reply.body}"
+        s"opencode $method $path failed: ${reply.status} ${reply.body}"
       )
 
   override def getStatus(path: String)(using Network): Int =
@@ -74,7 +86,7 @@ private[opencode] final class NetworkOpencodeHttp(client: HttpClient)
     catch case NonFatal(_) => 0
 
   def events()(using Network, ResourceScope): StreamSource =
-    val stream = client.openLines("/event")
+    val stream = client.openLines("/api/event")
     new StreamSource:
       // h.net, not events()'s Network: this object must not capture that one.
       def lines(using h: Host): Iterator[String] = stream.lines(using h.net)

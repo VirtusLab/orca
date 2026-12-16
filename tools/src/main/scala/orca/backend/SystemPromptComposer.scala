@@ -11,8 +11,8 @@ import orca.util.PromptResource
   * blank line.
   *
   * Each backend delivers the result its own way — claude writes it to a temp
-  * file for `--append-system-prompt-file`; codex and gemini have no such flag
-  * and use [[foldIntoPrompt]].
+  * file for `--append-system-prompt-file`; codex, gemini and opencode have no
+  * such flag and use [[foldIntoPrompt]].
   *
   * The rule texts live as `.md` resources under
   * `src/main/resources/orca/backend/prompts/`. Each is a single unwrapped
@@ -83,7 +83,7 @@ private[backend] object SystemPromptComposer:
 
   /** Fold the composed system prompt into `userPrompt` as a `"System
     * guidance:"` preamble, for backends whose CLI has no
-    * `--append-system-prompt` flag (codex, gemini).
+    * `--append-system-prompt` flag (codex, gemini, opencode).
     *
     * Called for every turn of a thread, including resumed ones, so a long
     * codex/gemini chat carries one copy per turn. That is deliberate: the
