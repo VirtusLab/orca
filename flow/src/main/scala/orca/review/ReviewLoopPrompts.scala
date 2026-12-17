@@ -16,19 +16,13 @@ import orca.util.PromptResource
   *   reviewers = allReviewers(claude),
   *   task = task,
   *   fixInstructions = ReviewLoopPrompts.Fix +
-  *     "\n\nIf you delete a test, mention it in the declined reason."
+  *     "\n\nIf you delete a test, mention it in the reason."
   * )
   * }}}
   *
   * Source text lives in `src/main/resources/orca/review/prompts/`.
   */
 object ReviewLoopPrompts:
-
-  /** Used by [[reviewAndFixLoop]]'s fix step: when to fix a finding and when to
-    * decline it.
-    */
-  val Fix: String =
-    PromptResource.load("/orca/review/prompts/fix.md")
 
   /** Used by [[ReviewerSelector.agentDriven]] to decide which reviewers to run
     * for a given task.
@@ -44,12 +38,21 @@ object ReviewLoopPrompts:
     PromptResource.load("/orca/review/prompts/summarise-lint.md")
 
   /** The always-report categories, worded once. Substituted into both review
-    * templates at init; [[openFindingsBlock]] back-references the copy those
-    * templates render below it.
+    * templates and the fix prompt at init; [[openFindingsBlock]]
+    * back-references the copy the review templates render below it.
     */
   private[review] val MandatoryCategories: String =
     "user data loss, silent inversion of what the user asked for, or a " +
       "blocked or hung process"
+
+  /** Used by [[reviewAndFixLoop]]'s fix step: when to fix a finding and which
+    * of the three refusals — declined, out of scope, not a problem — fits one
+    * it won't fix.
+    */
+  val Fix: String =
+    PromptResource
+      .load("/orca/review/prompts/fix.md")
+      .replace("{{mandatoryCategories}}", MandatoryCategories)
 
   private val InitialReviewTemplate: String =
     PromptResource

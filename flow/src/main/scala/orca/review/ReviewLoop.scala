@@ -124,13 +124,25 @@ private[review] def recordOpen(
     additions.map(_.id).distinct.filterNot(existingIds.contains).map(latest)
   refreshed ++ added
 
-/** `accumulated` with the findings the fixer fixed dropped, then `additions`
-  * folded in ([[recordOpen]]).
+/** `existing` with `additions` merged in, one entry per defect (title and
+  * location): a defect rejected again keeps the latest reason.
+  */
+private[review] def recordRejected(
+    existing: List[RejectedFinding],
+    additions: List[RejectedFinding]
+): List[RejectedFinding] =
+  val added = additions.map(r => (r.title, r.location)).toSet
+  existing.filterNot(r => added((r.title, r.location))) ++
+    additions.reverse.distinctBy(r => (r.title, r.location)).reverse
+
+/** `accumulated` with the findings the fixer resolved — fixed or rejected as
+  * not a problem ([[ReconciledFixOutcome.resolved]]) — dropped, then
+  * `additions` folded in ([[recordOpen]]).
   *
-  * The loop prunes here, on the continue path, because this is the one point a
-  * fix verdict is observed: an entry left in past it reports a finding that was
-  * fixed as still open, and — since the carried set is also what the next
-  * round's reviewers are shown — shows it to them too.
+  * The loop prunes here, after every fix turn, because this is the one point a
+  * fix verdict is observed: an entry left in past it reports a resolved finding
+  * as still open, and — since the carried set is also what the next round's
+  * reviewers are shown — shows it to them too.
   *
   * The trade-off: a fixer that falsely claims a fix drops the entry from the
   * record unless a reviewer reports the finding again. That re-report is the
@@ -139,10 +151,10 @@ private[review] def recordOpen(
   */
 private[review] def carryPastFixes(
     accumulated: List[OpenFinding],
-    fixed: Set[FindingId],
+    resolved: Set[FindingId],
     additions: List[OpenFinding]
 ): List[OpenFinding] =
-  recordOpen(accumulated.filterNot(f => fixed.contains(f.id)), additions)
+  recordOpen(accumulated.filterNot(f => resolved.contains(f.id)), additions)
 
 /** What happens after a fix turn: a loop reviews the fixes, a single pass
   * ([[reviewThenFix]]) takes them on trust and stops. The announcement
@@ -171,7 +183,9 @@ private[review] def announceFixTurn(
       "; reviewing again after the fixes"
     case _ => ""
   orca.display(
-    s"Fixed ${outcome.fixed.size}, declined ${outcome.declined.size}$nextRound"
+    s"Fixed ${outcome.fixed.size}, declined ${outcome.declined.size}, " +
+      s"out of scope ${outcome.outOfScope.size}, " +
+      s"not a problem ${outcome.notAProblem.size}$nextRound"
   )
 
 /** All cross-round state for `reviewAndFixLoop`, in one immutable record.
@@ -261,9 +275,11 @@ private case class RoundOutcome(
   * conversation is fresh or lost-on-resume is re-primed with the recorded seed
   * and progress preamble, and its learned wire id is persisted.
   *
-  * The fixer reports which findings it fixed and which it declined, with a
-  * reason. The loop only re-evaluates when something was fixed — otherwise
-  * there is nothing new for the reviewers to find, so the loop halts.
+  * The fixer reports which findings it fixed and which it refused, with a
+  * reason: declined, out of scope (a follow-up, still open) or not a problem
+  * (resolved, returned in [[OpenFindings.notAProblem]]). The loop only
+  * re-evaluates when something was fixed — otherwise there is nothing new for
+  * the reviewers to find, so the loop halts.
   *
   * Everything still open goes to the next round's reviewers, each with the
   * reason recorded for it, so a reviewer knows a finding was considered and
@@ -273,9 +289,9 @@ private case class RoundOutcome(
   * A refusal the fixer later reverses drops out of that set the round the fix
   * is observed.
   *
-  * Nothing still open is lost at any exit: whatever the fixer declined or left
-  * unaccounted for comes back in the returned [[OpenFindings]] with a reason,
-  * and is printed at the exit.
+  * Nothing still open is lost at any exit: whatever the fixer declined, judged
+  * out of scope or left unaccounted for comes back in the returned
+  * [[OpenFindings]] with a reason, and is printed at the exit.
   */
 def reviewAndFixLoop(
     coderSession: FlowSession,
@@ -735,7 +751,12 @@ private[review] class ReviewFixLoop(
       ws: WorkspaceWrite,
       host: Host
   ): FixOutcome =
-    val request = FixRequest(fixInstructions, findings.map(_.keyed))
+    val request =
+      FixRequest(
+        instructions = fixInstructions,
+        userRequest = userRequest,
+        findings = findings.map(_.keyed)
+      )
     ReviewLogging.fix(request)
     coderSession.resultAs[FixOutcome].run(request, PromptEvent.Suppress)
 
@@ -781,7 +802,9 @@ private[review] class ReviewFixLoop(
     * ([[OpenReason.CapReached]]); a single pass stops after its one fix turn,
     * re-checking only the lint gate and the checks ([[recheckAfterFix]]), and
     * records what the fixer did not report on as [[OpenReason.Unaccounted]],
-    * since no later round can recover it.
+    * since no later round can recover it. What a fix turn rejects as not a
+    * problem leaves the open set and is returned in
+    * [[OpenFindings.notAProblem]].
     *
     * `priorOpen` starts the open set, each entry already given its id — see
     * [[reviewAndFixLoop]]'s `priorOpenFindings`.
@@ -802,6 +825,7 @@ private[review] class ReviewFixLoop(
     @scala.annotation.tailrec
     def loop(
         accumulated: List[OpenFinding],
+        rejected: List[RejectedFinding],
         round: Int,
         state: ReviewLoopState
     ): OpenFindings =
@@ -811,10 +835,12 @@ private[review] class ReviewFixLoop(
           orca.display(s"Round $round")
         case LoopShape.SinglePass => ()
       // `accumulated` doubles as the open set sent to this round's reviewers:
-      // the seeds plus the fixer's declines, minus any since fixed. The whole
-      // set rather than the last round's, so a reviewer first activated in
-      // round three still learns what was settled in round one. Not split per
-      // reviewer — a [[FixOutcome]] doesn't say which reviewer reported what.
+      // the seeds plus the fixer's declines and out-of-scope verdicts, minus
+      // any since resolved. The whole set rather than the last round's, so a
+      // reviewer first activated in round three still learns what was settled
+      // in round one. Not split per reviewer — a [[FixOutcome]] doesn't say
+      // which reviewer reported what. `rejected` is what the fixer judged not
+      // a problem.
       val evaluated = evaluate(state, selectRound, accumulated)
       val findings = IdentifiedFinding.identify(
         round = round,
@@ -822,7 +848,7 @@ private[review] class ReviewFixLoop(
         keyed = evaluated.findings
       )
       if findings.isEmpty then
-        exitWith(cleanExitMessage(accumulated, round), accumulated, Nil)
+        exitWith(cleanExitMessage(accumulated, round), accumulated, rejected)
       else
         shape match
           // Round N follows N - 1 fix turns.
@@ -833,16 +859,22 @@ private[review] class ReviewFixLoop(
                 accumulated,
                 findings.map(_.open(OpenReason.CapReached(max)))
               ),
-              Nil
+              rejected
             )
           case _ =>
             val next = shape.afterFix
             val outcome = fixTurn(findings, next)
+            val nowRejected =
+              recordRejected(rejected, outcome.notAProblem.map(_.rejected))
             if outcome.fixed.isEmpty then
               exitWith(
                 FixerHaltMessage,
-                recordOpen(accumulated, outcome.stillOpen(OpenReason.NoFixes)),
-                Nil
+                carryPastFixes(
+                  accumulated,
+                  outcome.resolved,
+                  outcome.stillOpen(OpenReason.NoFixes)
+                ),
+                nowRejected
               )
             else
               next match
@@ -850,23 +882,33 @@ private[review] class ReviewFixLoop(
                   loop(
                     carryPastFixes(
                       accumulated,
-                      outcome.fixed.toSet,
-                      outcome.declined
+                      outcome.resolved,
+                      outcome.refusedOpen
                     ),
+                    nowRejected,
                     round + 1,
                     evaluated.state
                   )
                 case AfterFixTurn.Stop =>
-                  exitUnreviewed(accumulated, outcome, evaluated.state, round)
-    loop(priorOpen, 1, ReviewLoopState.empty)
+                  exitUnreviewed(
+                    accumulated,
+                    rejected,
+                    outcome,
+                    evaluated.state,
+                    round
+                  )
+    loop(priorOpen, Nil, 1, ReviewLoopState.empty)
 
   /** End a single pass after a fix turn that fixed something: its fixes go
     * unreviewed, so what the fixer did not report on stays open
     * ([[OpenReason.Unaccounted]]), and only the lint gate and the checks are
-    * re-checked ([[recheckAfterFix]]).
+    * re-checked ([[recheckAfterFix]]). A finding the fixer rejected as not a
+    * problem that the lint gate or a check still reports is recorded as still
+    * failing, and not as rejected.
     */
   private def exitUnreviewed(
       accumulated: List[OpenFinding],
+      rejected: List[RejectedFinding],
       outcome: ReconciledFixOutcome,
       state: ReviewLoopState,
       round: Int
@@ -875,10 +917,20 @@ private[review] class ReviewFixLoop(
     // The re-check numbers its findings as the round after this one.
     val stillFailing =
       recheckAfterFix(state.lintChat, fixTurnOpen, round = round + 1)
+    val failing = stillFailing.map(f => (f.title, f.location)).toSet
     exitWith(
       SinglePassMessage,
-      recordOpen(accumulated, fixTurnOpen ++ stillFailing),
-      Nil
+      carryPastFixes(
+        accumulated,
+        outcome.resolved,
+        fixTurnOpen ++ stillFailing
+      ),
+      recordRejected(
+        rejected,
+        outcome.notAProblem
+          .map(_.rejected)
+          .filterNot(r => failing((r.title, r.location)))
+      )
     )
 
   /** Re-run the lint gate and the checks over the fix turn's edits — the

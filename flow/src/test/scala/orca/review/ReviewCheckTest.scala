@@ -43,7 +43,14 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs = List(FixOutcome(List(Title("too slow")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("too slow")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val result = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -104,8 +111,14 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs =
-        List(FixOutcome(List(Title("I1.1"), Title("I2.1"), Title("I3.1")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("I1.1"), Title("I2.1"), Title("I3.1")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val result = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -135,7 +148,14 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs = List(FixOutcome(List(Title("too slow")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("too slow")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val result = reviewThenFix(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -164,8 +184,18 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(List(Title("too slow")), Nil),
-        FixOutcome(List(Title("too slow"), Title("lint broke")), Nil)
+        FixOutcome(
+          fixed = List(Title("too slow")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        ),
+        FixOutcome(
+          fixed = List(Title("too slow"), Title("lint broke")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewThenFix(
@@ -198,8 +228,18 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(List(Title("broke")), Nil),
-        FixOutcome(List(Title("broke")), Nil)
+        FixOutcome(
+          fixed = List(Title("broke")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        ),
+        FixOutcome(
+          fixed = List(Title("broke")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewThenFix(

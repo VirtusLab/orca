@@ -332,7 +332,13 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
   // A caller replacing the fix or selection brief replaces only the policy;
   // the reply format the parsers depend on is sent after it regardless.
   private def fixRequestText(instructions: String): String =
-    summon[AgentInput[FixRequest]].serialize(FixRequest(instructions, Nil))
+    summon[AgentInput[FixRequest]].serialize(
+      FixRequest(
+        instructions = instructions,
+        userRequest = "a request",
+        findings = Nil
+      )
+    )
 
   test("a replaced fix brief still names every field the reply must fill"):
     // The schema is what the reply is held to; a rename on one side alone

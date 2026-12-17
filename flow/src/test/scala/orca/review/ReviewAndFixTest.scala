@@ -70,7 +70,12 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = seedProbingCoder(
       existsResult = true,
-      fixOutcome = FixOutcome(Nil, Nil)
+      fixOutcome = FixOutcome(
+        fixed = Nil,
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem = Nil
+      )
     )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -99,7 +104,18 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "second",
       outputs = List(ReviewResult(List(finding("c"))))
     )
-    val coder = new FakeAgent("coder", outputs = List(FixOutcome(Nil, Nil)))
+    val coder =
+      new FakeAgent(
+        "coder",
+        outputs = List(
+          FixOutcome(
+            fixed = Nil,
+            declined = Nil,
+            outOfScope = Nil,
+            notAProblem = Nil
+          )
+        )
+      )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
       reviewers = List(asReviewer(first), asReviewer(second)),
@@ -176,8 +192,10 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         FixOutcome(
-          List(Title("driver")),
-          List(DeclinedFinding(Title("nit"), "deliberate"))
+          fixed = List(Title("driver")),
+          declined = List(DeclinedFinding(Title("nit"), "deliberate")),
+          outOfScope = Nil,
+          notAProblem = Nil
         )
       )
     )
@@ -212,7 +230,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       name = "coder",
-      outputs = List(FixOutcome(List(Title("stubborn")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("stubborn")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -249,10 +274,12 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         FixOutcome(
-          Nil,
-          List(
+          fixed = Nil,
+          declined = List(
             DeclinedFinding(Title("race in the driver"), "the lock covers it")
-          )
+          ),
+          outOfScope = Nil,
+          notAProblem = Nil
         )
       )
     )
@@ -290,8 +317,10 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         FixOutcome(
-          List(Title("driver")),
-          List(DeclinedFinding(Title("nit"), "deliberate"))
+          fixed = List(Title("driver")),
+          declined = List(DeclinedFinding(Title("nit"), "deliberate")),
+          outOfScope = Nil,
+          notAProblem = Nil
         )
       )
     )
@@ -344,10 +373,17 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         FixOutcome(
-          List(Title("driver")),
-          List(DeclinedFinding(Title("nit"), "deliberate"))
+          fixed = List(Title("driver")),
+          declined = List(DeclinedFinding(Title("nit"), "deliberate")),
+          outOfScope = Nil,
+          notAProblem = Nil
         ),
-        FixOutcome(List(Title("nit")), Nil)
+        FixOutcome(
+          fixed = List(Title("nit")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewAndFixLoop(
@@ -382,10 +418,17 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         FixOutcome(
-          List(Title("driver")),
-          List(DeclinedFinding(Title("nit"), "deliberate"))
+          fixed = List(Title("driver")),
+          declined = List(DeclinedFinding(Title("nit"), "deliberate")),
+          outOfScope = Nil,
+          notAProblem = Nil
         ),
-        FixOutcome(List(Title("I1.1")), Nil)
+        FixOutcome(
+          fixed = List(Title("I1.1")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewAndFixLoop(
@@ -408,7 +451,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       name = "coder",
-      outputs = List.fill(3)(FixOutcome(List(Title("stubborn")), Nil))
+      outputs = List.fill(3)(
+        FixOutcome(
+          fixed = List(Title("stubborn")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -429,7 +479,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       name = "coder",
-      outputs = List(FixOutcome(List(Title("a")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("a")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -440,7 +497,8 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     assert(
       steps.messages.contains(
-        "Fixed 1, declined 0; reviewing again after the fixes"
+        "Fixed 1, declined 0, out of scope 0, not a problem 0; " +
+          "reviewing again after the fixes"
       ),
       steps.messages.mkString("\n")
     )
@@ -455,7 +513,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       name = "coder",
-      outputs = List(FixOutcome(Nil, List(DeclinedFinding(Title("a"), "no"))))
+      outputs = List(
+        FixOutcome(
+          fixed = Nil,
+          declined = List(DeclinedFinding(Title("a"), "no")),
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -465,7 +530,9 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assert(
-      steps.messages.contains("Fixed 0, declined 1"),
+      steps.messages.contains(
+        "Fixed 0, declined 1, out of scope 0, not a problem 0"
+      ),
       steps.messages.mkString("\n")
     )
 
@@ -479,7 +546,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       name = "coder",
-      outputs = List(FixOutcome(List(Title("a")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("a")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -517,7 +591,12 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = seedProbingCoder(
       existsResult = true,
-      fixOutcome = FixOutcome(Nil, Nil)
+      fixOutcome = FixOutcome(
+        fixed = Nil,
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem = Nil
+      )
     )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -543,7 +622,12 @@ class ReviewAndFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       name = "coder",
       outputs = List(
-        FixOutcome(Nil, List(DeclinedFinding(Title("A real bug"), "not a bug")))
+        FixOutcome(
+          fixed = Nil,
+          declined = List(DeclinedFinding(Title("A real bug"), "not a bug")),
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewAndFixLoop(
@@ -594,10 +678,17 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         FixOutcome(
-          List(Title("real bug")),
-          List(DeclinedFinding(Title("nit"), "deliberate"))
+          fixed = List(Title("real bug")),
+          declined = List(DeclinedFinding(Title("nit"), "deliberate")),
+          outOfScope = Nil,
+          notAProblem = Nil
         ),
-        FixOutcome(Nil, List(DeclinedFinding(Title("nit"), "still deliberate")))
+        FixOutcome(
+          fixed = Nil,
+          declined = List(DeclinedFinding(Title("nit"), "still deliberate")),
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewAndFixLoop(
@@ -647,10 +738,17 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         FixOutcome(
-          List(Title("real bug")),
-          List(DeclinedFinding(Title("nit"), "deliberate"))
+          fixed = List(Title("real bug")),
+          declined = List(DeclinedFinding(Title("nit"), "deliberate")),
+          outOfScope = Nil,
+          notAProblem = Nil
         ),
-        FixOutcome(Nil, Nil)
+        FixOutcome(
+          fixed = Nil,
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewAndFixLoop(
@@ -694,10 +792,17 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         FixOutcome(
-          List(Title("a")),
-          List(DeclinedFinding(Title("b"), "by design"))
+          fixed = List(Title("a")),
+          declined = List(DeclinedFinding(Title("b"), "by design")),
+          outOfScope = Nil,
+          notAProblem = Nil
         ),
-        FixOutcome(List(Title("c")), Nil)
+        FixOutcome(
+          fixed = List(Title("c")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val joinsInRoundThree = selector: (all, history) =>
@@ -734,7 +839,9 @@ class ReviewAndFixTest extends munit.FunSuite:
           declined = List(
             DeclinedFinding(Title("A"), "ok-a"),
             DeclinedFinding(Title("B"), "ok-b")
-          )
+          ),
+          Nil,
+          Nil
         )
       )
     )
@@ -764,7 +871,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       name = "fixer",
-      outputs = List.fill(3)(FixOutcome(List(Title("never ends")), Nil))
+      outputs = List.fill(3)(
+        FixOutcome(
+          fixed = List(Title("never ends")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -801,7 +915,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       name = "coder",
-      outputs = List.fill(2)(FixOutcome(List(Title("never ends")), Nil))
+      outputs = List.fill(2)(
+        FixOutcome(
+          fixed = List(Title("never ends")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -837,7 +958,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       name = "coder",
-      outputs = List(FixOutcome(List(Title("lint-found")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("lint-found")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -1075,7 +1203,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       name = "coder",
-      outputs = List(FixOutcome(List(Title("needs fixing")), Nil)),
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("needs fixing")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      ),
       // The fix the second round must see; FakeAgent otherwise leaves the tree
       // untouched.
       onRun = () => os.write(run.context.workDir / "fixed.txt", "the fix")
@@ -1283,6 +1418,85 @@ class ReviewAndFixTest extends munit.FunSuite:
   private def declinedNit(id: String, reason: String): OpenFinding =
     OpenFinding(FindingId(id), Title("nit"), OpenReason.Declined(reason), None)
 
+  /** A loop over one reviewer reporting `reported` once, whose fixer answers
+    * `outcome` — a turn that fixes nothing, so the loop halts after it.
+    */
+  private def haltingLoop(
+      reported: ReviewFinding,
+      outcome: FixOutcome,
+      prior: List[OpenFinding]
+  ): OpenFindings =
+    val run = freshRun
+    import run.given
+    val reviewer =
+      new FakeAgent("r", outputs = List(ReviewResult(List(reported))))
+    reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent("coder", outputs = List(outcome))
+      ),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      diff = ReviewDiff.InFile("change.diff", Nil),
+      priorOpenFindings = prior
+    )
+
+  private val nitRejected: List[DeclinedFinding] =
+    List(DeclinedFinding(Title("nit"), "a false alarm"))
+
+  test("an out-of-scope verdict is an open finding"):
+    val result = haltingLoop(
+      finding("nit"),
+      FixOutcome(
+        fixed = Nil,
+        declined = Nil,
+        outOfScope = List(DeclinedFinding(Title("nit"), "later")),
+        notAProblem = Nil
+      ),
+      prior = Nil
+    )
+    assertEquals(
+      result.findings,
+      List(
+        OpenFinding(
+          FindingId("R1.I1.1"),
+          Title("nit"),
+          OpenReason.OutOfScope("later"),
+          None
+        )
+      )
+    )
+
+  test("a not-a-problem verdict is returned as rejected, not open"):
+    val result =
+      haltingLoop(
+        finding("nit"),
+        FixOutcome(
+          fixed = Nil,
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = nitRejected
+        ),
+        Nil
+      )
+    assertEquals(
+      (result.findings, result.notAProblem),
+      (Nil, List(RejectedFinding(Title("nit"), None, "a false alarm")))
+    )
+
+  test("a seeded finding rejected as not a problem leaves the open set"):
+    val result = haltingLoop(
+      finding("nit").copy(reopens = Some(FindingId("S1"))),
+      FixOutcome(
+        fixed = Nil,
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem = nitRejected
+      ),
+      prior = List(declinedNit("R1.I1.1", "the shape is deliberate"))
+    )
+    assertEquals(result.findings, Nil)
+
   test("the fixer's declines reach the next round's reviewer, its fixes don't"):
     // A decline is the one thing a reviewer cannot recover by reading the tree:
     // nothing in the code says a finding was considered and refused. A "fixed"
@@ -1301,8 +1515,11 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         FixOutcome(
-          List(Title("real bug")),
-          List(DeclinedFinding(Title("nit"), "the shape is deliberate"))
+          fixed = List(Title("real bug")),
+          declined =
+            List(DeclinedFinding(Title("nit"), "the shape is deliberate")),
+          outOfScope = Nil,
+          notAProblem = Nil
         )
       )
     )
@@ -1347,7 +1564,12 @@ class ReviewAndFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       name = "coder",
       outputs = List(
-        FixOutcome(Nil, List(DeclinedFinding(Title("only-x"), "accepted")))
+        FixOutcome(
+          fixed = Nil,
+          declined = List(DeclinedFinding(Title("only-x"), "accepted")),
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewAndFixLoop(
@@ -1388,7 +1610,12 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         SelectedReviewers(List("x")),
-        FixOutcome(Nil, List(DeclinedFinding(Title("only-x"), "accepted")))
+        FixOutcome(
+          fixed = Nil,
+          declined = List(DeclinedFinding(Title("only-x"), "accepted")),
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val run =
@@ -1436,8 +1663,18 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         SelectedReviewers(List("quiet", "loud")),
-        FixOutcome(List(Title("stubborn")), Nil),
-        FixOutcome(List(Title("stubborn")), Nil)
+        FixOutcome(
+          fixed = List(Title("stubborn")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        ),
+        FixOutcome(
+          fixed = List(Title("stubborn")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val run =
@@ -1470,8 +1707,18 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         SelectedReviewers(List("quiet")),
-        FixOutcome(List(Title("lint-found")), Nil),
-        FixOutcome(List(Title("lint-found")), Nil)
+        FixOutcome(
+          fixed = List(Title("lint-found")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        ),
+        FixOutcome(
+          fixed = List(Title("lint-found")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val run =
@@ -1507,7 +1754,12 @@ class ReviewAndFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       name = "coder",
       outputs = List(
-        FixOutcome(Nil, List(DeclinedFinding(Title("only-x"), "accepted")))
+        FixOutcome(
+          fixed = Nil,
+          declined = List(DeclinedFinding(Title("only-x"), "accepted")),
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewAndFixLoop(
@@ -1733,7 +1985,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       name = "coder",
-      outputs = List(FixOutcome(List(Title("needs fixing")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("needs fixing")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val _ = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -1829,7 +2088,12 @@ class ReviewAndFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       name = "coder",
       outputs = List(
-        FixOutcome(Nil, List(DeclinedFinding(Title("lint-found"), "accepted")))
+        FixOutcome(
+          fixed = Nil,
+          declined = List(DeclinedFinding(Title("lint-found"), "accepted")),
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewAndFixLoop(
@@ -1960,8 +2224,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     val onlyX = selector((all, _) => all.filter(_.name.value == "x"))
     val coder = new FakeAgent(
       name = "coder",
-      outputs =
-        List(FixOutcome(Nil, List(DeclinedFinding(Title("from-x"), "ok"))))
+      outputs = List(
+        FixOutcome(
+          fixed = Nil,
+          declined = List(DeclinedFinding(Title("from-x"), "ok")),
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val result = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -2036,8 +2306,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     val dupSelector = selector((all, _) => all ++ all)
     val coder = new FakeAgent(
       name = "coder",
-      outputs =
-        List(FixOutcome(Nil, List(DeclinedFinding(Title("from-x"), "ok"))))
+      outputs = List(
+        FixOutcome(
+          fixed = Nil,
+          declined = List(DeclinedFinding(Title("from-x"), "ok")),
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val result = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -2083,7 +2359,12 @@ class ReviewAndFixTest extends munit.FunSuite:
       import run.given
       val coder = seedProbingCoder(
         existsResult = existsResult,
-        fixOutcome = FixOutcome(Nil, List(DeclinedFinding(Title("x"), "ok")))
+        fixOutcome = FixOutcome(
+          fixed = Nil,
+          declined = List(DeclinedFinding(Title("x"), "ok")),
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
       )
       val reviewer = new FakeAgent(
         name = "r",
