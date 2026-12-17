@@ -94,8 +94,10 @@ private[review] object IdentifiedFinding:
   private def defectOf(f: ReviewFinding): (String, Option[Location]) =
     defect(f.title, f.location)
 
-  /** What makes two findings one defect. */
-  private def defect(
+  /** What makes two findings one defect: the title, compared case- and
+    * whitespace-insensitively, and the location.
+    */
+  def defect(
       title: Title,
       location: Option[Location]
   ): (String, Option[Location]) =

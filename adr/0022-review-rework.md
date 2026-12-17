@@ -150,6 +150,12 @@ Reviewer prompts gain:
 > soften a finding**. The intent is unchanged — only the vocabulary, since
 > there is no longer a label to lower.
 
+> **Amendment (2026-12-17).** With three refusals (see part 1's amendment of
+> the same date), the plan-choice rule covers every refusal of a
+> mandatory-category finding, not only a decline, and such a finding can't be
+> out of scope. The fixer's instruction is
+> `flow/src/main/resources/orca/review/prompts/fix.md`.
+
 ### 4. Reviewer-picker inclusion checklists
 
 Each built-in reviewer's description gains 2–4 concrete **"include when"**
