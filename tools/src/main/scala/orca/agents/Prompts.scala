@@ -32,15 +32,16 @@ trait Prompts:
       config: AgentConfig
   ): String
 
-  /** Builds a prompt asking the model to retry after a parse failure. Assumes
-    * it is sent as a follow-up turn on the same session — the original output
-    * schema is expected to still be visible in prior context. `mode` picks the
-    * delivery instruction, as in [[autonomous]]: a retry that asked a Tool-mode
-    * backend for raw JSON would talk it out of the tool call the wire expects.
+  /** Builds a prompt asking the model to retry after a parse failure, sent as a
+    * follow-up turn on the same session. `outputSchema` is repeated for
+    * backends whose prompt carries the contract. `mode` picks the delivery
+    * instruction, as in [[autonomous]]: a retry that asked a Tool-mode backend
+    * for raw JSON would talk it out of the tool call the wire expects.
     */
   def retry(
       failedResponse: String,
       parseError: String,
+      outputSchema: String,
       mode: StructuredOutputMode
   ): String
 
@@ -113,6 +114,7 @@ object DefaultPrompts extends Prompts:
   def retry(
       failedResponse: String,
       parseError: String,
+      outputSchema: String,
       mode: StructuredOutputMode
   ): String =
     val template = mode match
@@ -121,5 +123,6 @@ object DefaultPrompts extends Prompts:
     PromptResource.render(
       template,
       "failedResponse" -> failedResponse,
-      "parseError" -> parseError
+      "parseError" -> parseError,
+      "outputSchema" -> outputSchema
     )
