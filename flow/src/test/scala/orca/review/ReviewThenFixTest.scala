@@ -457,6 +457,34 @@ class ReviewThenFixTest extends munit.FunSuite:
       )
     )
 
+  test("a rejection-only fix turn still ends the pass after one round"):
+    val run = runPicking(picking("x"))
+    import run.given
+    // One scripted reviewer reply: a second review round would throw.
+    val reviewer = new FakeAgent(
+      "x",
+      outputs = List(ReviewResult(List(finding("false alarm"))))
+    )
+    val coder = new FakeAgent(
+      "coder",
+      outputs = List(
+        FixOutcome(
+          fixed = Nil,
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem =
+            List(DeclinedFinding(Title("false alarm"), "handled in B"))
+        )
+      )
+    )
+    val _ = reviewThenFix(
+      coderSession = ReviewLoopFixture.coderSession(coder),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("do the thing"),
+      lint = Configured.Off
+    )
+    assertEquals(reviewer.seenSessions.size, 1)
+
   test("a lint finding rejected as not a problem but still failing is open"):
     // The re-check outranks the fixer's verdict: lint still reports it.
     val run = runPicking(picking("x"))

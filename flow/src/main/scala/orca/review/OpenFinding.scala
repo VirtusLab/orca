@@ -21,8 +21,9 @@ enum OpenReason derives JsonData:
     */
   case OutOfScope(text: String)
 
-  /** The fixer neither fixed nor declined it, on a turn where it claimed no fix
-    * at all — so the loop halted rather than reviewing again.
+  /** The fixer neither fixed nor refused it, on a turn that fixed nothing and
+    * rejected no reviewer's finding as not a problem — so the loop halted
+    * rather than reviewing again.
     */
   case NoFixes
 

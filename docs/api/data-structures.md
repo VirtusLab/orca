@@ -96,7 +96,8 @@ Two handles represent a conversation with an agent.
   leaves open once it halts. Each `OpenFinding(id, title, reason, location)`
   carries an `OpenReason`, one of:
   - `Declined(text)`: the fixer refused, in its own words
-  - `NoFixes`: the fixer reported no fixes at all
+  - `NoFixes`: the fixer left it unmentioned on a turn that fixed nothing and
+    rejected no reviewer's finding as not a problem
   - `Unaccounted`: the fixer never mentioned the finding
   - `CapReached(max)`: the finding was first reported in the round that hit
     `maxFixTurns`
