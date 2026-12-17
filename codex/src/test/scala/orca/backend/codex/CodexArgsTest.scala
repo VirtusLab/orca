@@ -174,11 +174,11 @@ class CodexArgsTest extends munit.FunSuite:
       AgentConfig(autoApprove = AutoApprove.Only(Set("Bash")))
     )
     configs.foreach: config =>
-      val args = CodexArgs.exec("x", config, None, os.pwd)
+      val args = CodexArgs.exec(config, None, os.pwd)
       assert(setsNeverAskBeforeExec(args), args)
 
   test("exec omits approval_policy for Full + All"):
-    val args = CodexArgs.exec("x", AgentConfig(), None, os.pwd)
+    val args = CodexArgs.exec(AgentConfig(), None, os.pwd)
     assert(!args.containsSlice(neverAskApproval), args)
 
   test("exec omits -c mcp_servers when no MCP url is supplied"):
@@ -269,7 +269,7 @@ class CodexArgsTest extends munit.FunSuite:
       AgentConfig(autoApprove = AutoApprove.Only(Set("Bash")))
     )
     configs.foreach: config =>
-      val args = CodexArgs.execResume(sid, "x", config)
+      val args = CodexArgs.execResume(sid, config)
       assert(setsNeverAskBeforeExec(args), args)
 
   test(
