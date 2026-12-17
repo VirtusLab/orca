@@ -291,3 +291,51 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       )
     )
     assertEquals(reconciled.unresolvedEchoes, List("real bug"))
+
+  test("a finding both declined and not a problem counts as declined only"):
+    val reconciled = FixOutcome.reconcile(
+      handed("real bug"),
+      FixOutcome(
+        fixed = Nil,
+        declined = bug,
+        outOfScope = Nil,
+        notAProblem = bug
+      )
+    )
+    assertEquals(
+      (reconciled.declined.map(_.id), reconciled.notAProblem),
+      (List(idOf(1)), Nil)
+    )
+
+  test("a rejection whose title names two defects resolves neither"):
+    // Two findings share a title but not a place; a keyless rejection can't
+    // say which one is wrong.
+    val twoPlaces = IdentifiedFinding.identify(
+      round = 1,
+      open = Nil,
+      keyed = KeyedFinding.forAgent(
+        0,
+        List("A.scala", "B.scala").map(file =>
+          finding("missing validation")
+            .copy(location = Some(Location(file, None)))
+        )
+      )
+    )
+    val reconciled = FixOutcome.reconcile(
+      twoPlaces,
+      FixOutcome(
+        fixed = Nil,
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem =
+          List(DeclinedFinding(Title("missing validation"), "handled"))
+      )
+    )
+    assertEquals(
+      (
+        reconciled.notAProblem,
+        reconciled.unaccounted.size,
+        reconciled.unresolvedEchoes
+      ),
+      (Nil, 2, List("missing validation"))
+    )

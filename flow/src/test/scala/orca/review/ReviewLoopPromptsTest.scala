@@ -354,6 +354,16 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
       assert(schema.contains(s"\"$field\""), s"$field missing from $schema")
       assert(text.contains(s"`$field`"), s"$field missing from: $text")
 
+  test("the default fix brief keeps always-report findings from refusals"):
+    val brief = TextUtil.collapseWhitespace(ReviewLoopPrompts.Fix)
+    assert(
+      brief.contains(
+        s"A finding of ${ReviewLoopPrompts.MandatoryCategories} can't be out " +
+          "of scope, and \"the plan chose this\" is not a reason to refuse one."
+      ),
+      brief
+    )
+
   test("a replaced fix brief still asks which alternative was taken"):
     assert(
       TextUtil
