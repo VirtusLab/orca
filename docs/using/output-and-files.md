@@ -31,7 +31,7 @@ also force colours off with `NO_COLOR=1`, and suppress the spinner with
 
 When a run finishes, it names the branch you are left on, the PR it opened if
 any, how many files changed since the commit it started from, and the
-`git diff` that shows them. Open review findings are listed too; see
+`git diff` that shows them. Open review findings and follow-ups are listed too; see
 [Pull requests](../authoring/pull-requests.md).
 
 ## Files under `.orca/`

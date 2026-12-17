@@ -526,25 +526,35 @@ with a test pinning the observed wire shape.
 
 ### Review vocabulary
 
-Three words for the review loop, used the same way in identifiers, prompt text,
+Words for the review loop, used the same way in identifiers, prompt text,
 screen output and the PR body:
 
 - **finding** (`ReviewFinding`, `ReviewResult.findings`) — one problem a
   reviewer, the lint gate or a `ReviewCheck` reported. `issue` is not a
   synonym: in this codebase it means a GitHub issue (`orca.tools.Issue`,
   `IssueHandle`).
-- **declined** (`DeclinedFinding`, in `FixOutcome.declined`) — the fixer
-  considered a finding and refused it, giving a reason. It names one way a
-  finding stays open, not the set of everything that does. The wire shape the
-  fixing agent fills, so it carries title and reason and nothing else.
+- **declined** (`FixOutcome.declined`, `OpenReason.Declined`) — the fixer
+  refused a finding that is real and in scope but that it can't fix here,
+  giving a reason. It names one way a finding stays open, not the set of
+  everything that does. `DeclinedFinding` is the wire shape the fixing agent
+  fills for all three refusals (declined, out of scope, not a problem), so it
+  carries title and reason and nothing else.
+- **out of scope** / **follow-up** (`FixOutcome.outOfScope`,
+  `OpenReason.OutOfScope`) — the fixer judged a finding real but outside the
+  user's request. An open finding, listed in its own "Follow-ups" PR section.
+- **not a problem** (`FixOutcome.notAProblem`, `RejectedFinding`,
+  `OpenFindings.notAProblem`) — the fixer judged a finding wrong. Resolved, so
+  not an open finding and never in the PR; later rounds' reviewers are shown it
+  and may report it again, as a new finding.
 - **open finding** (`OpenFinding`, `OpenFindings`) — a finding the run ends
-  without resolving, paired with an `OpenReason`: declined, never reported on
-  by the fixer, past the round cap, still failing lint or a check after its fix
-  turn, or recorded by a flow itself (`OpenFinding.custom`). Identified by its
-  `FindingId`, never by its title. This is what `reviewThenFix` and
-  `reviewAndFixLoop` return, what later rounds' reviewers are shown, and what
-  the PR body and the run output list under "Open review findings". A review
-  that could not run at all is `OpenFindings.skipped`, not an open finding.
+  without resolving, paired with an `OpenReason`: declined, out of scope, never
+  reported on by the fixer, past the round cap, still failing lint or a check
+  after its fix turn, or recorded by a flow itself (`OpenFinding.custom`).
+  Identified by its `FindingId`, never by its title. This is what
+  `reviewThenFix` and `reviewAndFixLoop` return, what later rounds' reviewers
+  are shown, and what the PR body and the run output list under "Open review
+  findings" and "Follow-ups". A review that could not run at all is
+  `OpenFindings.skipped`, not an open finding.
 
 Don't name the open set after one of its reasons: any such name misreports the
 others. `OpenReason` is where the distinction lives — its `describe` is the only

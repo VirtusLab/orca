@@ -71,14 +71,20 @@ zero-fixed halt already bound re-litigation; a damping rule would reintroduce
 silent dropping to solve a cost problem we have not measured. Revisit if real
 runs show the token waste.
 
-> **Amendment (2026-12-17).** A fix turn that fixes nothing no longer always
-> halts: a loop reviews again when the turn rejected a reviewer's finding as not
-> a problem, so the reviewers see the rejection and can report the finding
-> again. A not-a-problem finding is resolved unless a reviewer does. Rejections
-> of what only the lint gate or a check reported still halt — lint is summarised
-> afresh every round and would report them again. A persistent disagreement is
-> bounded by the round cap alone, and its last re-report is recorded as
-> `CapReached`. `LoopShape.afterFix` owns the rule.
+> **Amendment (2026-12-17).** The fixer refuses a finding with one of three
+> verdicts, each with a reason: declined (real and in scope, but not fixable
+> here), out of scope (real, but outside the user's request) and not a problem
+> (the finding is wrong). Declined and out-of-scope findings stay open; an
+> out-of-scope one reaches the PR as a follow-up, in its own section. A
+> not-a-problem finding is resolved unless a reviewer reports it again, as a new
+> finding: it leaves the open set, is listed for later reviewers and never
+> reaches the PR. A fix turn that fixes nothing no longer always halts: a loop
+> reviews again when the turn rejected a reviewer's finding as not a problem, so
+> the reviewers see the rejection. Rejections of what only the lint gate or a
+> check reported still halt — lint is summarised afresh every round and would
+> report them again. A persistent disagreement is bounded by the round cap
+> alone, and its last re-report is recorded as `CapReached`.
+> `LoopShape.afterFix` owns the rule.
 
 No existing ADR specified the gate, so part 1 amends nothing.
 

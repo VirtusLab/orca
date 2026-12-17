@@ -12,7 +12,8 @@ import orca.util.TextUtil
   * words from a model, so a run summary can count the rest by case.
   */
 enum OpenReason derives JsonData:
-  /** The fixer considered the finding and refused it, in `text`, its own words.
+  /** The fixer judged the finding real and in scope but could not fix it here,
+    * in `text`, its own words.
     */
   case Declined(text: String)
 
@@ -27,7 +28,7 @@ enum OpenReason derives JsonData:
     */
   case NoFixes
 
-  /** The fixer neither fixed nor declined it, on a turn that did fix something.
+  /** The fixer neither fixed nor refused it, on a turn that did fix something.
     * Only a single pass records this: a loop re-evaluates instead, and the
     * finding either comes back or is gone.
     */
