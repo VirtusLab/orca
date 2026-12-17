@@ -44,7 +44,19 @@ private[shell] object ResumeCommand:
       s.backend match
         case BackendTag.ClaudeCode =>
           Right(Seq(binary, "--resume", wireId))
-        case BackendTag.Codex    => Right(Seq(binary, "resume", wireId))
+        // A codex thread keeps the `never` approval policy orca's turns set;
+        // without the override the TUI fails sandbox-blocked commands instead
+        // of asking the user.
+        case BackendTag.Codex =>
+          Right(
+            Seq(
+              binary,
+              "-c",
+              "approval_policy=\"on-request\"",
+              "resume",
+              wireId
+            )
+          )
         case BackendTag.Opencode => Right(Seq(binary, "--session", wireId))
         case BackendTag.Gemini   =>
           geminiIndex(wireId) match

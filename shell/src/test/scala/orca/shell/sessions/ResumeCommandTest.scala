@@ -29,11 +29,13 @@ class ResumeCommandTest extends munit.FunSuite:
       Right(Seq("claude", "--resume", uuid))
     )
 
-  test("codex resumes via `codex resume <thread-id>`"):
+  test(
+    "codex resumes via `codex -c approval_policy=on-request resume <thread-id>`"
+  ):
     val id = "7f9f1234-5678-4abc-9def-000000000002"
     assertEquals(
       build(session(BackendTag.Codex, Some(id))),
-      Right(Seq("codex", "resume", id))
+      Right(Seq("codex", "-c", "approval_policy=\"on-request\"", "resume", id))
     )
 
   test("opencode resumes via `opencode --session <ses_...>`"):
