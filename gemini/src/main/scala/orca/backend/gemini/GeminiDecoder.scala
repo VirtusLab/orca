@@ -23,7 +23,7 @@ import orca.backend.gemini.jsonl.{InboundEvent, Role, ToolStatus}
 import orca.effect.Host
 import ox.Ox
 
-/** Decodes a `gemini -p <prompt> --output-format stream-json` turn: JSONL →
+/** Decodes a `gemini --output-format stream-json` turn: JSONL →
   * [[InboundEvent]] → `TurnEvent`s.
   *
   * Gemini specifics (see ADR 0015):

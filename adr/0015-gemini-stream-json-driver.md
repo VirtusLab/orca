@@ -86,6 +86,11 @@ Concretely:
   `GeminiArgs.resume` adds `--resume <session-id>`. cwd is set on the OS
   process spawn (gemini headless has no `-C` flag), so it isn't rendered
   into argv.
+
+  > **Amendment (2026-12-16).** orca drops `-p` and writes the prompt to
+  > stdin, then closes it: Linux caps one argv string at 128 KiB, which a
+  > review diff exceeds. Without `-p`, gemini takes the stdin prompt
+  > verbatim on fresh and `--resume` turns (gemini-cli 0.50.0).
 - **`--skip-trust` is unconditional.** Gemini refuses to run headless in a
   folder it doesn't consider "trusted" (exit 55) and silently overrides
   `--approval-mode` back to `default` before failing. orca always drives a

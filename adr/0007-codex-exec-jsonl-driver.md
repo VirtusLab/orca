@@ -54,6 +54,11 @@ Key differences from Claude's stream-json:
    `claude --print --input-format stream-json` does (after we close
    stdin anyway). Multi-turn requires `codex exec resume <thread_id>`,
    which spawns a fresh process.
+
+   > **Amendment (2026-12-16).** orca passes `-` as the prompt and writes
+   > the prompt to stdin, then closes it: Linux caps one argv string at
+   > 128 KiB, which a review diff exceeds. codex takes the stdin prompt
+   > verbatim on both `exec` and `exec resume` (codex-cli 0.178.0).
 4. **Session resume works** via `codex exec resume <thread_id>`,
    provided the previous session was not `--ephemeral`.
 5. **`--output-schema <file>`** constrains the final `agent_message`

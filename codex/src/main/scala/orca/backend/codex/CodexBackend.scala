@@ -97,37 +97,26 @@ private[orca] class CodexBackend(
     val schemaFile = writeSchemaIfPresent(outputSchema)
     val askUser: Option[AskUserSession] =
       Option.when(mode.isInteractive)(AskUserSession.allocate())
+    // codex `exec` has no `--system-prompt` flag (it picks up `AGENTS.md`
+    // files for static instructions), so fold the composed system prompt into
+    // the user prompt.
+    val finalPrompt = SystemPromptComposer.foldIntoPrompt(
+      config,
+      prompt,
+      extraHint = Option.when(askUser.isDefined)(AskUserMcpServer.Hint)
+    )
     SubprocessSpawn.open("codex", events) {
-      // codex `exec` has no `--system-prompt` flag (it picks up `AGENTS.md`
-      // files for static instructions), so fold the composed system prompt into
-      // the user prompt.
-      val finalPrompt = SystemPromptComposer.foldIntoPrompt(
-        config,
-        prompt,
-        extraHint = Option.when(askUser.isDefined)(AskUserMcpServer.Hint)
-      )
       val mcpUrl = askUser.map(_.server.url)
       val args = dispatch match
         case Dispatch.Resume(serverId, _) =>
-          CodexArgs.execResume(
-            serverId,
-            finalPrompt,
-            config,
-            mcpServerUrl = mcpUrl
-          )
+          CodexArgs.execResume(serverId, config, mcpServerUrl = mcpUrl)
         case Dispatch.Fresh(_) =>
-          CodexArgs.exec(
-            finalPrompt,
-            config,
-            schemaFile,
-            workDir,
-            mcpServerUrl = mcpUrl
-          )
+          CodexArgs.exec(config, schemaFile, workDir, mcpServerUrl = mcpUrl)
       cli.spawnPiped(args, cwd = workDir)
     } { process =>
-      // codex doesn't accept user messages over stdin once the prompt is
-      // argv-supplied; close immediately so the child stops waiting on EOF.
-      process.closeStdin()
+      // codex exits on a startup error (a bad flag) without reading stdin
+      // (probed 2026-12-16, codex-cli 0.178.0).
+      SubprocessSpawn.sendPrompt(process, finalPrompt)
       CodexTurn(
         process,
         openingPrompt = mode.openingPrompt,

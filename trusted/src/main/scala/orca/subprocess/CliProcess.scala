@@ -38,12 +38,12 @@ trait CliProcess:
 /** A spawned process whose stdin / stdout / stderr are connected to pipes the
   * caller controls. The backend writes input via `writeLine` and consumes
   * responses from `stdoutLines`; `closeStdin` signals end-of-input. Each
-  * backend sends its one message and closes stdin straight away. EOF is never
-  * needed to get output; what it does differs per CLI:
+  * backend sends its one message and closes stdin straight away. The role of
+  * closing stdin differs per CLI:
   *   - `claude --print --input-format stream-json` answers a turn with stdin
   *     open (measured, claude 2.1.220) and exits on the close;
-  *   - codex `exec --json` and gemini read the prompt from argv, so the close
-  *     only stops them waiting on a stream they never read (ADR 0007);
+  *   - codex `exec --json` and gemini read the prompt from stdin, and need the
+  *     close to see its end (ADRs 0007, 0015);
   *   - opencode's `serve` is a long-lived server, ended by a kill.
   *
   * Reads on `stdoutLines` / `stderrLines` block until a line is available or
