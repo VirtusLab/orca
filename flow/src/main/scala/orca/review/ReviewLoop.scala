@@ -189,7 +189,7 @@ private[review] enum AfterFixTurn:
   case Stop
 
   /** The fix turn gave no reason to review again: the review ends with
-    * [[FixerHaltMessage]].
+    * [[FixerHaltMessage]], with no re-check of the lint gate or the checks.
     */
   case Halt
 
@@ -883,12 +883,11 @@ private[review] class ReviewFixLoop(
     * reason to review again ([[AfterFixTurn.Halt]], recording what it left open
     * as [[OpenReason.NoFixes]]). A converging loop also stops at its cap
     * ([[OpenReason.CapReached]]); a single pass stops after its one fix turn,
-    * re-checking only the lint gate and the checks ([[recheckAfterFix]]) — also
-    * on a turn that fixed nothing but rejected a gate's finding — and records
-    * what the fixer did not report on as [[OpenReason.Unaccounted]], since no
-    * later round can recover it. A round that follows rejections alone keeps
-    * that record too. What a fix turn rejects as not a problem leaves the open
-    * set and is returned in [[OpenFindings.notAProblem]].
+    * re-checking only the lint gate and the checks ([[recheckAfterFix]]), and
+    * records what the fixer did not report on as [[OpenReason.Unaccounted]],
+    * since no later round can recover it. What a fix turn rejects as not a
+    * problem leaves the open set and is returned in
+    * [[OpenFindings.notAProblem]].
     *
     * `priorOpen` starts the open set, each entry already given its id, and
     * `priorNotAProblem` the not-a-problem list — see [[reviewAndFixLoop]]'s
@@ -950,35 +949,18 @@ private[review] class ReviewFixLoop(
             )
           case _ =>
             // One id covers every copy of a defect, so an id counts as a
-            // reviewer's when any of its copies came from a reviewer, and as a
-            // gate's when any came from the lint gate or a check — both can
-            // hold for one id.
-            val (fromReviewers, fromGates) =
-              findings.partition(f => evaluated.reviewerKeys(f.keyed.key))
-            val reviewerReported = fromReviewers.map(_.id).toSet
-            val gateReported = fromGates.map(_.id).toSet
+            // reviewer's when any of its copies came from a reviewer.
+            val reviewerReported = findings
+              .filter(f => evaluated.reviewerKeys(f.keyed.key))
+              .map(_.id)
+              .toSet
             val (outcome, next) = fixTurn(findings, shape, reviewerReported)
             val nowRejected =
               recordRejected(
                 existing = rejected,
                 additions = outcome.notAProblem.map(_.rejected)
               )
-            // A gate rejection a single pass would take on trust: the gate
-            // still decides.
-            val gateRejected =
-              outcome.notAProblem.exists(r => gateReported(r.finding.id))
             next match
-              case AfterFixTurn.Halt
-                  if shape == LoopShape.SinglePass && gateRejected =>
-                exitUnreviewed(
-                  FixerHaltMessage,
-                  OpenReason.NoFixes,
-                  accumulated,
-                  rejected,
-                  outcome,
-                  evaluated.state,
-                  round
-                )
               case AfterFixTurn.Halt =>
                 exitWith(
                   FixerHaltMessage,
@@ -989,7 +971,10 @@ private[review] class ReviewFixLoop(
                   ),
                   nowRejected
                 )
-              case AfterFixTurn.ReviewFixes =>
+              // Both continue paths leave out what the fixer did not report
+              // on: the next round's reviewers re-report it if it is still
+              // real ([[ReconciledFixOutcome]]).
+              case AfterFixTurn.ReviewFixes | AfterFixTurn.ReviewRejections =>
                 loop(
                   updateOpenFindings(
                     accumulated,
@@ -1000,24 +985,8 @@ private[review] class ReviewFixLoop(
                   round + 1,
                   evaluated.state
                 )
-              // Nothing was fixed, so a finding the fixer did not report on is
-              // as real as before; the next round's reviewers may not include
-              // the one that reported it, so it stays in the record.
-              case AfterFixTurn.ReviewRejections =>
-                loop(
-                  updateOpenFindings(
-                    accumulated,
-                    outcome.resolved,
-                    outcome.stillOpen(OpenReason.Unaccounted)
-                  ),
-                  nowRejected,
-                  round + 1,
-                  evaluated.state
-                )
               case AfterFixTurn.Stop =>
                 exitUnreviewed(
-                  SinglePassMessage,
-                  OpenReason.Unaccounted,
                   accumulated,
                   rejected,
                   outcome,
@@ -1026,23 +995,21 @@ private[review] class ReviewFixLoop(
                 )
     loop(priorOpen, priorNotAProblem, 1, ReviewLoopState.empty)
 
-  /** End a single pass after a fix turn that fixed something, or that rejected
-    * a lint or check finding as not a problem: no reviewer sees the result, so
-    * what the fixer did not report on stays open for `unaccountedReason`, and
-    * only the lint gate and the checks are re-checked ([[recheckAfterFix]]). A
-    * finding the fixer rejected as not a problem that the lint gate or a check
-    * still reports is recorded as still failing, and not as rejected.
+  /** End a single pass after a fix turn that fixed something: no reviewer sees
+    * the result, so what the fixer did not report on stays open
+    * ([[OpenReason.Unaccounted]]), and only the lint gate and the checks are
+    * re-checked ([[recheckAfterFix]]). A finding the fixer rejected as not a
+    * problem that the lint gate or a check still reports is recorded as still
+    * failing, and not as rejected.
     */
   private def exitUnreviewed(
-      headline: String,
-      unaccountedReason: OpenReason,
       accumulated: List[OpenFinding],
       rejected: List[RejectedFinding],
       outcome: ReconciledFixOutcome,
       state: ReviewLoopState,
       round: Int
   )(using fc: FlowControl, ws: WorkspaceWrite, host: Host): OpenFindings =
-    val fixTurnOpen = outcome.stillOpen(unaccountedReason)
+    val fixTurnOpen = outcome.stillOpen(OpenReason.Unaccounted)
     // The re-check numbers its findings as the round after this one.
     val rechecked =
       recheckAfterFix(state.lintChat, fixTurnOpen, round = round + 1)
@@ -1052,7 +1019,7 @@ private[review] class ReviewFixLoop(
     // A finding the gate-scoped turn fixed leaves the record unless the last
     // re-check still reports it.
     exitWith(
-      headline,
+      SinglePassMessage,
       updateOpenFindings(
         accumulated,
         outcome.resolved ++ rechecked.fixed,

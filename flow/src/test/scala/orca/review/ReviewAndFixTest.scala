@@ -511,8 +511,12 @@ class ReviewAndFixTest extends munit.FunSuite:
     import run.given
     val reviewer = new FakeAgent(
       name = "loud",
-      outputs = List(ReviewResult(List(finding("a"))), ReviewResult.empty)
+      outputs = List(
+        ReviewResult(List(finding("a"), finding("nit"))),
+        ReviewResult.empty
+      )
     )
+    // A rejection beside the fix: the fixes still decide the wording.
     val coder = new FakeAgent(
       name = "coder",
       outputs = List(
@@ -520,7 +524,7 @@ class ReviewAndFixTest extends munit.FunSuite:
           fixed = List(Title("a")),
           declined = Nil,
           outOfScope = Nil,
-          notAProblem = Nil
+          notAProblem = List(DeclinedFinding(Title("nit"), "a false alarm"))
         )
       )
     )
@@ -533,7 +537,7 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     assert(
       steps.messages.contains(
-        "Fixed 1, declined 0, out of scope 0, not a problem 0; " +
+        "Fixed 1, declined 0, out of scope 0, not a problem 1; " +
           "reviewing again after the fixes"
       ),
       steps.messages.mkString("\n")
@@ -1752,9 +1756,12 @@ class ReviewAndFixTest extends munit.FunSuite:
       lint = Configured.Use(Lint(List("echo lint-output"), summariser.agent)),
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
+    val emitted = steps.messages
     assert(
-      steps.messages.contains(FixerHaltMessage),
-      steps.messages.mkString("\n")
+      emitted.contains(
+        "Fixed 0, declined 0, out of scope 0, not a problem 1"
+      ) && emitted.contains(FixerHaltMessage),
+      emitted.mkString("\n")
     )
 
   test("a fix turn rejecting only a check's finding halts the loop"):
@@ -1854,7 +1861,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       steps.messages.mkString("\n")
     )
 
-  test("a finding the fixer skipped on a rejection-only turn stays open"):
+  test("a finding the fixer skipped on a rejection-only turn is not carried"):
     val run = freshRun
     import run.given
     val reviewer = new FakeAgent(
@@ -1873,17 +1880,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
-    assertEquals(
-      result.findings,
-      List(
-        OpenFinding(
-          FindingId("R1.I1.2"),
-          Title("real bug"),
-          OpenReason.Unaccounted,
-          None
-        )
-      )
-    )
+    assertEquals(result.findings, Nil)
 
   test("a follow-up a later turn fixes is closed by its id"):
     val run = freshRun
@@ -1992,6 +1989,78 @@ class ReviewAndFixTest extends munit.FunSuite:
         )
       )
     )
+
+  test("a defect rejected again is shown once, with the latest reason"):
+    val run = freshRun
+    import run.given
+    val reviewer = new FakeAgent(
+      name = "loud",
+      outputs = List(
+        ReviewResult(List(finding("nit"))),
+        ReviewResult(List(finding("nit"))),
+        ReviewResult.empty
+      )
+    )
+    val rejectedAgain = onlyNitRejected.copy(notAProblem =
+      List(DeclinedFinding(Title("nit"), "still a false alarm"))
+    )
+    val _ = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent("coder", outputs = List(onlyNitRejected, rejectedAgain))
+      ),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    val third = reviewer.seenPrompts
+      .lift(2)
+      .getOrElse(fail("the reviewer never ran a third round"))
+    assertEquals(
+      third.linesIterator.filter(_.startsWith("- nit:")).toList,
+      List("- nit: still a false alarm")
+    )
+
+  test("a follow-up re-reported after a rejection is closed by its fix"):
+    val run = freshRun
+    import run.given
+    val inA = Some(Location("A.scala", Some(3)))
+    val nit = finding("nit").copy(location = inA)
+    val reviewer = new FakeAgent(
+      name = "loud",
+      outputs = List(
+        ReviewResult(List(nit)),
+        ReviewResult(List(nit, finding("other"))),
+        ReviewResult(List(nit)),
+        ReviewResult.empty
+      )
+    )
+    val noVerdicts =
+      FixOutcome(
+        fixed = Nil,
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem = Nil
+      )
+    val coder = new FakeAgent(
+      "coder",
+      outputs = List(
+        onlyNitRejected,
+        noVerdicts.copy(
+          fixed = List(Title("other")),
+          outOfScope = List(DeclinedFinding(Title("nit"), "later"))
+        ),
+        noVerdicts.copy(fixed = List(Title("nit")))
+      )
+    )
+    val result = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(coder),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    assertEquals(result.findings, Nil)
 
   test("a new rejection keeps the prior not-a-problem findings"):
     val run = freshRun
