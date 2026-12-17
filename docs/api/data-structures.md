@@ -95,14 +95,15 @@ Two handles represent a conversation with an agent.
 - **`orca.review.OpenFindings(findings, skipped, notAProblem)`** is a review
   loop's result once it halts; `findings` is what it left open. Each
   `OpenFinding(id, title, reason, location)` carries an `OpenReason`, one of:
-  - `Declined(text)`: the fixer could not fix it here, in its own words
+  - `Declined(text)`: the fixer judged it real and in scope but could not fix
+    it here, in its own words
   - `OutOfScope(text)`: the fixer judged it real but outside the user's
     request, in its own words; a follow-up
   - `NoFixes`: the fixer left it unmentioned on a turn that fixed nothing and
-    rejected no reviewer's finding as not a problem
+    ended the review
   - `Unaccounted`: the fixer never mentioned the finding
-  - `CapReached(max)`: the finding was first reported in the round that hit
-    `maxFixTurns`
+  - `CapReached(max)`: the finding was reported in the final review-only round,
+    after `maxFixTurns` fix turns
   - `StillFailing(sources)`: lint or a check still fails after the fix turn
   - `Custom(text)`: recorded by the flow with `OpenFinding.custom`
 
