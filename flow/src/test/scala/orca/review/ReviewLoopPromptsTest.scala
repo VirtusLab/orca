@@ -36,17 +36,20 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         userRequest = userRequest,
         diff = DiffText.Inline(""),
         coverage = coverage,
-        open = Nil
+        open = Nil,
+        notAProblem = Nil
       )
     )
 
   private def reRendered(
-      open: List[OpenFinding] = Nil
+      open: List[OpenFinding] = Nil,
+      notAProblem: List[RejectedFinding] = Nil
   ): String =
     TextUtil.collapseWhitespace(
       ReviewLoopPrompts.reReview(
         ReReviewChanges.AlreadySeen(LastSent.NoteOnly(DiffSample.empty)),
-        open
+        open,
+        notAProblem
       )
     )
 
@@ -372,15 +375,77 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
       text
     )
 
-  test("reReview says nothing about open findings when none are open"):
+  test("reReview says nothing about earlier findings when there are none"):
     // Same separator argument as the base-commit section above.
     val prompt = reRendered()
     assert(!prompt.contains("These findings were reported earlier"), prompt)
+    assert(!prompt.contains("follow-ups for the user"), prompt)
+    assert(!prompt.contains("not a problem"), prompt)
+    assert(!prompt.contains("The plan chose this"), prompt)
+
+  test("the follow-ups section lists only out-of-scope entries, with ids"):
+    val prompt = reRendered(
+      List(
+        OpenFinding(
+          FindingId("R1.I1.1"),
+          Title("rename the field"),
+          OpenReason.Declined("the name is on our API"),
+          None
+        ),
+        OpenFinding(
+          FindingId("R1.I1.2"),
+          Title("add a cache"),
+          OpenReason.OutOfScope("the user asked for a median only"),
+          None
+        )
+      )
+    )
+    val followUps = prompt.substring(prompt.indexOf("follow-ups for the user"))
+    assert(
+      followUps.contains(
+        "- [R1.I1.2] add a cache: the user asked for a median only"
+      ),
+      prompt
+    )
+    assert(!followUps.contains("R1.I1.1"), prompt)
+    assert(
+      prompt.indexOf("[R1.I1.2]") > prompt.indexOf("follow-ups for the user"),
+      prompt
+    )
+    assert(
+      followUps.contains(
+        "Report one of them again only if it belongs to this change, and " +
+          "then set `reopens` to its id."
+      ),
+      prompt
+    )
+
+  test("a not-a-problem entry shows its title, location and reason, no id"):
+    val prompt = reRendered(
+      notAProblem = List(
+        RejectedFinding(
+          Title("null check missing"),
+          Some(Location("Foo.scala", Some(7))),
+          "the caller never passes null"
+        )
+      )
+    )
+    assert(
+      prompt.contains(
+        "The fixer judged these findings not a problem, for the reason " +
+          "given with each: - null check missing (at Foo.scala:7): the " +
+          "caller never passes null If you think one is real, report it " +
+          "again as a new finding and say why the reason is wrong."
+      ),
+      prompt
+    )
+    assert(!prompt.contains("reopens"), prompt)
 
   test("the no-sections prompt tells the reviewer to read the files"):
     val prompt = ReviewLoopPrompts.reReview(
       ReReviewChanges.Paths(List("a.scala")),
-      open = Nil
+      open = Nil,
+      notAProblem = Nil
     )
     assert(prompt.contains("- a.scala"), prompt)
     assert(prompt.contains("read them directly"), prompt)
@@ -394,7 +459,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         List("b.scala"),
         Nil
       ),
-      open = Nil
+      open = Nil,
+      notAProblem = Nil
     )
     assert(prompt.contains("as much of it as fits"), prompt)
     assert(!prompt.contains("unchanged since your previous round"), prompt)
@@ -406,7 +472,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         List("b.scala"),
         List("a.scala")
       ),
-      open = Nil
+      open = Nil,
+      notAProblem = Nil
     )
     assert(prompt.contains("+three"), prompt)
     assert(prompt.contains("- a.scala"), prompt)

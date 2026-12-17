@@ -50,7 +50,15 @@ def reviewOnce(
     picked.zipWithIndex.map: (e, i) =>
       () =>
         val (result, _) =
-          ReviewerTurn.run(e, None, sample, framing, open = Nil, round = 1)
+          ReviewerTurn.run(
+            e,
+            None,
+            sample,
+            framing,
+            open = Nil,
+            notAProblem = Nil,
+            round = 1
+          )
         (i, ReviewerFindings(e.name.value, result.findings))
   val byReviewer =
     if turns.isEmpty then Nil
