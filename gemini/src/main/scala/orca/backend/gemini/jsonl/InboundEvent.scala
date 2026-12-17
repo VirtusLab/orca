@@ -33,12 +33,11 @@ private[gemini] object ToolStatus:
 
   extension (s: ToolStatus) def isSuccess: Boolean = s == Success
 
-/** One event parsed off gemini's stdout under `-p <prompt> --output-format
-  * stream-json` (shape in
-  * [[../../../adr/0015-gemini-stream-json-driver.md ADR 0015]]). Each variant
-  * carries only the fields the decoder inspects. Unknown top-level types
-  * collapse to [[Unknown]] so protocol drift doesn't crash the pipeline. Most
-  * wire fields default so a renamed/missing key degrades gracefully; the
+/** One event parsed off gemini's stdout under `--output-format stream-json`
+  * (shape in [[../../../adr/0015-gemini-stream-json-driver.md ADR 0015]]). Each
+  * variant carries only the fields the decoder inspects. Unknown top-level
+  * types collapse to [[Unknown]] so protocol drift doesn't crash the pipeline.
+  * Most wire fields default so a renamed/missing key degrades gracefully; the
   * identity-critical exceptions are `init`'s `session_id` (required — a missing
   * key throws rather than becoming `Init("")`), `message`'s `role` (typed via
   * [[Role]]), and `tool_result`/`result`'s `status` (typed via [[ToolStatus]]).

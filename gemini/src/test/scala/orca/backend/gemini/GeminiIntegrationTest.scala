@@ -81,3 +81,38 @@ class GeminiIntegrationTest extends munit.FunSuite:
         second.output.contains("42"),
         s"expected the resumed turn to recall 42, got: ${second.output}"
       )
+
+  test(
+    "prompts over the argv size limit reach gemini on fresh and resumed turns"
+  ):
+    // Linux caps one argv string at 131072 bytes (MAX_ARG_STRLEN). One number
+    // sits before the filler and one after, so a reply naming both proves the
+    // whole prompt arrived; the resumed turn uses new numbers.
+    val argvLimit = 131072
+    val filler =
+      "This filler paragraph about quarterly maintenance schedules is padding. " * 2000
+    def oversized(first: Int, second: Int): String =
+      val prompt =
+        s"Remember the number $first.\n\n$filler\n\nAlso remember the number $second. " +
+          "Reply with both numbers, separated by a space, and nothing else."
+      assert(prompt.getBytes("UTF-8").length > argvLimit)
+      prompt
+    def assertBoth(output: String, first: Int, second: Int): Unit =
+      assert(
+        output.contains(first.toString) && output.contains(second.toString),
+        s"expected $first and $second, got: $output"
+      )
+    withBackend: backend =>
+      val session = fresh
+      val freshTurn = backend.runAutonomous(
+        prompt = oversized(first = 4127, second = 8361),
+        session = session,
+        config = unsandboxed
+      )
+      assertBoth(freshTurn.output, first = 4127, second = 8361)
+      val resumedTurn = backend.runAutonomous(
+        prompt = oversized(first = 5309, second = 7243),
+        session = session,
+        config = unsandboxed
+      )
+      assertBoth(resumedTurn.output, first = 5309, second = 7243)

@@ -24,14 +24,15 @@ import orca.backend.mcp.{AskUserMcpServer, AskUserSession}
 import orca.effect.Host
 import orca.subprocess.CliRunner
 import orca.concurrency.defaultBufferCapacity
+import orca.prelude.orThrow
 import ox.Ox
 
-/** Gemini backend. Both autonomous and interactive paths drive `gemini -p
-  * <prompt> --output-format stream-json` over stdio: stdout JSONL is parsed
-  * into [[orca.backend.gemini.jsonl.InboundEvent]]s, and the accumulated
-  * assistant message content becomes the result at the terminal `result` event.
-  * See [[../../../adr/0015-gemini-stream-json-driver.md ADR 0015]] for the
-  * protocol shape and rationale.
+/** Gemini backend. Both autonomous and interactive paths drive `gemini
+  * --output-format stream-json` over stdio: stdout JSONL is parsed into
+  * [[orca.backend.gemini.jsonl.InboundEvent]]s, and the accumulated assistant
+  * message content becomes the result at the terminal `result` event. See
+  * [[../../../adr/0015-gemini-stream-json-driver.md ADR 0015]] for the protocol
+  * shape and rationale.
   *
   * Both modes wrap the subprocess in a [[GeminiTurn]]. Multi-turn calls with
   * the same session id route through `gemini --resume <session-id>` via
@@ -87,9 +88,8 @@ private[orca] class GeminiBackend(
         GeminiSessionList.mentions(result.stdout, id)
     )
 
-  /** Spawn `gemini -p` (fresh) or `gemini --resume <server-id> -p`
-    * (continuation) and wrap the process in a [[GeminiTurn]]. Stdin is closed
-    * immediately — gemini consumes the prompt argv-side.
+  /** Spawn `gemini` (fresh) or `gemini --resume <server-id>` (continuation),
+    * send the prompt over stdin, and wrap the process in a [[GeminiTurn]].
     *
     * `Interactive` mode additionally wires the MCP `ask_user` tool: stand up
     * the bridge, merge the server URL into `.gemini/settings.json` (restored
@@ -105,23 +105,26 @@ private[orca] class GeminiBackend(
         val session = AskUserSession.allocate()
         GeminiSettings.register(workDir, session.server.url)
         session
+    // gemini has no `--append-system-prompt` flag, so fold the composed
+    // system prompt into the user prompt.
+    val finalPrompt = SystemPromptComposer.foldIntoPrompt(
+      config,
+      prompt,
+      extraHint = Option.when(askUser.isDefined)(AskUserMcpServer.Hint)
+    )
+    GeminiPrompt.checkFits(finalPrompt).orThrow
     SubprocessSpawn.open("gemini", events) {
-      // gemini has no `--append-system-prompt` flag, so fold the composed
-      // system prompt into the user prompt.
-      val finalPrompt = SystemPromptComposer.foldIntoPrompt(
-        config,
-        prompt,
-        extraHint = Option.when(askUser.isDefined)(AskUserMcpServer.Hint)
-      )
       val args = dispatch match
         case Dispatch.Resume(serverId, _) =>
-          GeminiArgs.resume(serverId, finalPrompt, config)
+          GeminiArgs.resume(serverId, config)
         case Dispatch.Fresh(_) =>
-          GeminiArgs.headless(finalPrompt, config)
+          GeminiArgs.headless(config)
       cli.spawnPiped(args, cwd = workDir)
     } { process =>
-      // Close stdin so the child stops waiting on EOF.
-      process.closeStdin()
+      // Sent right after the spawn: gemini reads stdin as empty if nothing
+      // arrives within 500 ms of starting to read (gemini-cli 0.50.0 source,
+      // probed 2026-12-16).
+      SubprocessSpawn.sendPrompt(process, finalPrompt)
       GeminiTurn(
         process,
         openingPrompt = mode.openingPrompt,
