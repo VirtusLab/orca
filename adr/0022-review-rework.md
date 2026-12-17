@@ -76,13 +76,16 @@ runs show the token waste.
 > here), out of scope (real, but outside the user's request) and not a problem
 > (the finding is wrong). Declined and out-of-scope findings stay open; an
 > out-of-scope one reaches the PR as a follow-up, in its own section. A
-> not-a-problem finding is resolved unless a reviewer reports it again, as a new
-> finding: it leaves the open set, is listed for later reviewers and never
-> reaches the PR. A fix turn that fixes nothing no longer always halts: a loop
-> reviews again when the turn rejected a reviewer's finding as not a problem, so
-> the reviewers see the rejection. Rejections of what only the lint gate or a
-> check reported still halt — lint is summarised afresh every round and would
-> report them again. A persistent disagreement is bounded by the round cap
+> not-a-problem finding is resolved unless a reviewer reports it again: it
+> leaves the open set, is listed for later reviewers without an id and never
+> reaches the PR. A re-report is a new finding, or reuses the id of a separate
+> open entry or follow-up for the same defect. A fix turn that fixes nothing no
+> longer always halts: a converging loop (`reviewAndFixLoop`) reviews again when
+> the turn rejected a reviewer's finding as not a problem, so the reviewers see
+> the rejection; a single pass still stops. Rejections of what only the lint
+> gate or a check reported don't by themselves trigger another round — lint is
+> summarised afresh every round, and a check repeats its failure on unchanged
+> code, so either would report them again. A persistent disagreement is bounded by the round cap
 > alone, and its last re-report is recorded as `CapReached`.
 > `LoopShape.afterFix` owns the rule.
 

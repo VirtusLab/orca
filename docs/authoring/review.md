@@ -67,12 +67,15 @@ stage("Final review"):
 Both calls return [`OpenFindings`](../api/data-structures.md#review), the
 review's result: its `findings` are every finding the review left open, each
 with a reason. The fixer answers each
-finding with one of four verdicts: fixed, declined (real, but it can't fix it
-here), out of scope (real, but outside the user's request) or not a problem (a
-false positive, already handled, or in conflict with another fix). A finding
-stays open when the fixer declined it, judged it out of scope or did not mention
-it, when it was first reported in the round that hit the cap, or when lint or a
-check still fails on it. Out-of-scope findings are follow-ups: open findings
+finding with one of four verdicts: fixed, declined (real and in scope, but it
+can't fix it here), out of scope (real, but outside the user's request) or not a
+problem (a false positive, already handled, or in conflict with another fix). A
+finding stays open when the fixer declined it or judged it out of scope, when
+the fixer did not mention it on the fix turn that ended the review, when it was
+reported in the final review-only round after `maxFixTurns` fix turns, or when
+lint or a check still fails on it. A finding the fixer did not mention is not
+kept when the loop reviews again: a reviewer reports it again if it is still
+real. Out-of-scope findings are follow-ups: open findings
 listed in their own section. Hand the result to the PR step, which lists the
 entries in the PR body, see
 [Pull requests](pull-requests.md). A flow can also add entries of its own with
@@ -130,8 +133,8 @@ A reviewer keeps its conversation across rounds, so it still has every diff it
 was sent before. Each later round it gets the findings still open, the
 follow-ups (to report again only if one belongs to this change or is in an
 always-report category), those rejected as not a problem (with the fixer's
-reason, so a reviewer that disagrees can report one again as a new finding),
-and one of:
+reason, so a reviewer that disagrees can report one again: as a new finding,
+or under the id of an open entry or follow-up for the same defect), and one of:
 
 - **nothing new**, when the diff is the same as the last one it got. It is told
   to check the code to see whether its findings still stand. An `InFile` diff

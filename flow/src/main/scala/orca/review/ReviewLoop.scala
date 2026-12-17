@@ -334,16 +334,19 @@ private case class RoundOutcome(
   * to be reported again only if they belong to this change or fall in the
   * always-report categories ([[ReviewLoopPrompts.Fix]]). So are the findings
   * rejected as not a problem, without ids: a reviewer that thinks one is real
-  * reports it again as a new finding. The `fixed` titles are not shown: a
-  * reviewer told its finding was fixed is handed the answer it exists to work
-  * out for itself. A refusal the fixer later reverses drops out of the open set
-  * the round the fix is observed.
+  * reports it again, as a new finding or under the id of an open entry for the
+  * same defect. The `fixed` titles are not shown: a reviewer told its finding
+  * was fixed is handed the answer it exists to work out for itself. A refusal
+  * the fixer later reverses drops out of the open set the round the fix is
+  * observed.
   *
-  * Nothing still open is lost at any exit: whatever the fixer declined, judged
-  * out of scope or left unaccounted for comes back in the returned
-  * [[OpenFindings]] with a reason, and is printed at the exit. Its
-  * `notAProblem` holds `priorNotAProblem` plus this loop's own rejections, also
-  * when the review is skipped.
+  * Nothing still open is lost at any exit: whatever the fixer declined or
+  * judged out of scope comes back in the returned [[OpenFindings]] with a
+  * reason, and is printed at the exit. What it left unmentioned comes back when
+  * that fix turn ends the review; when the loop goes on, a reviewer reports it
+  * again if it is still real ([[ReconciledFixOutcome]]). Its `notAProblem`
+  * holds `priorNotAProblem` plus this loop's own rejections, also when the
+  * review is skipped.
   */
 def reviewAndFixLoop(
     coderSession: FlowSession,

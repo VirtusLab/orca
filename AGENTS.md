@@ -552,7 +552,8 @@ screen output and the PR body:
 - **not a problem** (`FixOutcome.notAProblem`, `RejectedFinding`,
   `OpenFindings.notAProblem`) — the fixer judged a finding wrong. Resolved, so
   not an open finding and never in the PR; later rounds' reviewers are shown it
-  and may report it again, as a new finding.
+  and may report it again. It has no id of its own: a re-report is a new
+  finding, or reuses the id of a separate open entry for the same defect.
 - **open finding** (`OpenFinding`, `OpenFindings`) — a finding the run ends
   without resolving, paired with an `OpenReason`: declined, out of scope, never
   reported on by the fixer, past the round cap, still failing lint or a check
