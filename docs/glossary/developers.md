@@ -14,10 +14,15 @@ map to the code.
 - **finding** — A finding is a `ReviewFinding`, found in
   `ReviewResult.findings`. Note that `issue` is not a synonym: in this codebase
   it means a GitHub issue (`orca.tools.Issue`, `IssueHandle`).
-- **declined** — A declined finding is a `DeclinedFinding`, found in
-  `FixOutcome.declined`; it is one of several reasons a finding stays open.
-  This is the wire shape the fixing agent fills, so it carries a title and a
-  reason and nothing else.
+- **declined** — A declined finding is in `FixOutcome.declined` and stays
+  open as `OpenReason.Declined`; it is one of several reasons a finding stays
+  open. `DeclinedFinding` is the wire shape the fixing agent fills for all
+  three refusals, so it carries a title and a reason and nothing else.
+- **out of scope** / **follow-up** — An out-of-scope finding is in
+  `FixOutcome.outOfScope` and stays open as `OpenReason.OutOfScope`.
+- **not a problem** — A not-a-problem finding is in `FixOutcome.notAProblem`
+  and is returned as a `RejectedFinding` in `OpenFindings.notAProblem`, not as
+  an `OpenFinding`.
 - **open finding** — An open finding is an `OpenFinding`, found in
   `OpenFindings` and paired with an `OpenReason`. It is identified by its
   `FindingId`, never by its title. A review that could not run at all is

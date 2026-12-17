@@ -86,7 +86,9 @@ private[review] def cleanExitMessage(
   if round == 1 && open.isEmpty then "No findings"
   else "No new findings"
 
-/** The headline shown when a loop stops because the fixer reported no fixes. */
+/** The headline shown when a loop stops because a fix turn fixed nothing and
+  * rejected no reviewer's finding as not a problem.
+  */
 private[review] val FixerHaltMessage: String =
   "Fixer reported no fixes; ending review"
 
@@ -454,10 +456,11 @@ def reviewAndFixLoop(
   * alongside the lint gate; see [[reviewAndFixLoop]] for what each of the
   * shared parameters means and how the review turns are framed.
   *
-  * Nothing is silently dropped: what the fixer declined, what it never reported
-  * on, and what the lint gate or a check still reports after its re-run, come
-  * back in the returned [[OpenFindings]] with a reason and are printed at the
-  * exit.
+  * Nothing is silently dropped: what the fixer declined or judged out of scope,
+  * what it never reported on, and what the lint gate or a check still reports
+  * after its re-run, come back in the returned [[OpenFindings]] with a reason,
+  * what it rejected as not a problem in its `notAProblem`, and all are printed
+  * at the exit.
   */
 def reviewThenFix(
     coderSession: FlowSession,
