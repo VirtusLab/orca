@@ -70,7 +70,11 @@ class ReviewFormattingTest extends munit.FunSuite:
         )
       ),
       notAProblem = List(
-        RejectedFinding(Title("Rename foo"), None, "foo is the public name")
+        RejectedFinding(
+          Title("Rename foo"),
+          Some(Location("src/main/Bar.scala", Some(7))),
+          "foo is the public name"
+        )
       )
     )
     assertEquals(
@@ -85,6 +89,7 @@ class ReviewFormattingTest extends munit.FunSuite:
            |    not part of the request
            |Rejected as not a problem (1):
            |  - Rename foo
+           |    at src/main/Bar.scala:7
            |    foo is the public name""".stripMargin
       )
     )
@@ -104,3 +109,6 @@ class ReviewFormattingTest extends munit.FunSuite:
           |    foo is the public name""".stripMargin
       )
     )
+
+  test("formatOpenFindings has no block for an empty exit"):
+    assertEquals(formatOpenFindings(open = Nil, notAProblem = Nil), None)

@@ -3,7 +3,6 @@ package orca.review
 import orca.agents.Announce
 import orca.json.{JsonData, given}
 import orca.plan.Title
-import orca.util.TextUtil
 
 /** Why a finding is still open when the run ends — one case per way the loops
   * leave one behind, plus [[OpenReason.Custom]] for what a flow records itself.
@@ -46,8 +45,10 @@ enum OpenReason derives JsonData:
   /** A flow's own review policy left it open, in `text`, the flow's words. */
   case Custom(text: String)
 
-  /** A follow-up for the user rather than an open finding of this change. */
-  def isFollowUp: Boolean = this match
+  /** An open finding recorded as a follow-up for the user, shown in its own
+    * section rather than with the other open findings.
+    */
+  private[orca] def isFollowUp: Boolean = this match
     case OutOfScope(_) => true
     case _             => false
 
@@ -103,9 +104,6 @@ object OpenFinding:
       location
     )
 
-private[review] def oneLine(text: String): String =
-  TextUtil.collapseWhitespace(text.trim)
-
 /** Why a review never ran, so nothing it would have found is in the record. */
 enum SkippedReview derives JsonData:
   /** The run recorded no starting commit to diff the whole-run review against.
@@ -116,18 +114,20 @@ enum SkippedReview derives JsonData:
     case NoStartingCommit =>
       "the run has no usable starting commit to diff against"
 
-/** The run's record of what its review left open, one entry per finding however
-  * many rounds reported it, and whether the review was skipped — in which case
-  * `findings` holds only what the loop was seeded with. `notAProblem` holds the
-  * findings the fixer rejected, for a later loop's reviewers.
+/** A review's result: in `findings`, what it left open, one entry per finding
+  * however many rounds reported it; whether the review was skipped — in which
+  * case `findings` holds only what the loop was seeded with; and in
+  * `notAProblem`, the findings the fixer rejected, for a later loop's
+  * reviewers.
   */
 case class OpenFindings(
     findings: List[OpenFinding],
     skipped: Option[SkippedReview],
     notAProblem: List[RejectedFinding]
 ) derives JsonData:
-  /** Nothing to report: nothing open, and the review ran. `notAProblem` doesn't
-    * count — those findings are resolved and never reach the PR.
+  /** No open findings, follow-ups included, and the review ran — so the PR body
+    * has nothing to add. `notAProblem` doesn't count: those findings are
+    * resolved, though they still reach the run output and later reviewers.
     */
   def isEmpty: Boolean = findings.isEmpty && skipped.isEmpty
 

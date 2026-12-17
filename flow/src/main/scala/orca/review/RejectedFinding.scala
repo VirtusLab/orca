@@ -14,7 +14,7 @@ case class RejectedFinding(
     reason: String
 ) derives JsonData:
   /** [[title]] as one line, like [[OpenFinding.titleLine]]. */
-  def titleLine: String = oneLine(title.value)
+  private[review] def titleLine: String = oneLine(title.value)
 
   /** [[reason]] as one line, like [[OpenFinding.reasonLine]]. */
-  def reasonLine: String = oneLine(reason)
+  private[review] def reasonLine: String = oneLine(reason)

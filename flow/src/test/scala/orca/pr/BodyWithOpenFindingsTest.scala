@@ -80,7 +80,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
         OpenFinding(
           FindingId("R1.I1.1"),
           Title("Rename\n  foo"),
-          OpenReason.Declined("out of\n  scope:\nsee plan"),
+          OpenReason.OutOfScope("out of\n  scope:\nsee plan"),
           None
         )
       ),
@@ -109,15 +109,15 @@ class BodyWithOpenFindingsTest extends FunSuite:
     None
   )
 
-  test("an out-of-scope finding is listed under Follow-ups, not as open"):
-    val stillOpen = OpenFinding(
+  test("an out-of-scope finding is listed only under the Follow-ups heading"):
+    val inScope = OpenFinding(
       FindingId("R1.I1.2"),
       Title("Null check missing"),
       OpenReason.NoFixes,
       None
     )
     val open = OpenFindings(
-      List(followUp, stillOpen),
+      List(followUp, inScope),
       skipped = None,
       notAProblem = Nil
     )
