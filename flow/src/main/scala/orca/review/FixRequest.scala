@@ -4,9 +4,13 @@ import orca.agents.AgentInput
 import orca.json.{JsonData, given}
 
 /** The fix instruction plus the findings handed to the coding agent each round.
+  * `userRequest` is what the user asked for in this run: the fixer's session is
+  * seeded with the plan brief alone, and judging a finding out of scope needs
+  * the request itself.
   */
 private[review] case class FixRequest(
     instructions: String,
+    userRequest: String,
     findings: List[KeyedFinding]
 ) derives JsonData
 
@@ -43,6 +47,7 @@ private[review] object FixRequest:
       // No `stripMargin`: a reviewer's description or suggestion can carry
       // markdown tables and `|`-margin blocks, which it would eat.
       s"${r.instructions}\n\n${FixOutcome.ReplyFormat}\n\n" +
+        s"The user's request for this run:\n${r.userRequest}\n\n" +
         s"Findings to fix:\n$formatted"
 
   /** One finding as the fixer sees it. Deliberately not [[formatFinding]], the
