@@ -173,10 +173,9 @@ object ReviewLoopPrompts:
     * out of scope), and the findings the fixer rejected as not a problem — each
     * part omitted when empty.
     *
-    * Worded as a record of what happened rather than a verdict on the finding.
-    * A reviewer told "this was settled" would stop checking, which is the
-    * failure this block exists to avoid — the point is to save a round on
-    * findings that were already answered, not to withdraw them.
+    * Worded as a record of what happened rather than a verdict on the finding:
+    * showing the fixer's reasoning lets a reviewer reassess each earlier
+    * finding on its own and challenge a refusal that still matters.
     *
     * Open entries lead with their [[FindingId]], the only place ids are shown:
     * a reviewer names it in `reopens` so a re-report is matched to the entry
@@ -187,16 +186,18 @@ object ReviewLoopPrompts:
       open: List[OpenFinding],
       notAProblem: List[RejectedFinding]
   ): String =
-    val (followUps, stillOpen) = open.partition(_.reason.isFollowUp)
+    val (followUps, otherOpenFindings) = open.partition(_.reason.isFollowUp)
     val parts = List(
-      Option.when(stillOpen.nonEmpty)(stillOpenPart(stillOpen)),
+      Option.when(otherOpenFindings.nonEmpty)(
+        otherOpenFindingsPart(otherOpenFindings)
+      ),
       Option.when(followUps.nonEmpty)(followUpsPart(followUps)),
       Option.when(notAProblem.nonEmpty)(notAProblemPart(notAProblem))
     ).flatten
     if parts.isEmpty then ""
     else (parts :+ PlanIsNoAnswer).map("\n\n" + _).mkString
 
-  private def stillOpenPart(open: List[OpenFinding]): String =
+  private def otherOpenFindingsPart(open: List[OpenFinding]): String =
     "These findings were reported earlier and are still open. This is the " +
       s"reason recorded for each:\n\n${openFindingLines(open)}" +
       "\n\nIf you report one of them again, however you word it, set " +
@@ -209,8 +210,9 @@ object ReviewLoopPrompts:
     "These findings were recorded as follow-ups for the user: real, but " +
       "outside what the user asked for. This is the reason recorded for " +
       s"each:\n\n${openFindingLines(followUps)}" +
-      "\n\nReport one of them again only if it belongs to this change, and " +
-      "then set `reopens` to its id."
+      "\n\nReport one of them again only if it belongs to this change or " +
+      "falls in the always-report categories below, which are never out of " +
+      "scope. Whenever you report one again, set `reopens` to its id."
 
   private def notAProblemPart(notAProblem: List[RejectedFinding]): String =
     val lines = notAProblem

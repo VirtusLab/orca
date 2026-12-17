@@ -1993,6 +1993,29 @@ class ReviewAndFixTest extends munit.FunSuite:
       )
     )
 
+  test("a new rejection keeps the prior not-a-problem findings"):
+    val run = freshRun
+    import run.given
+    val reviewer = new FakeAgent(
+      "r",
+      outputs = List(ReviewResult(List(finding("nit"))), ReviewResult.empty)
+    )
+    val prior = RejectedFinding(Title("old nit"), None, "handled elsewhere")
+    val result = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent("coder", outputs = List(onlyNitRejected))
+      ),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("final review"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      diff = ReviewDiff.InFile("change.diff", Nil),
+      priorNotAProblem = List(prior)
+    )
+    assertEquals(
+      result.notAProblem,
+      List(prior, RejectedFinding(Title("nit"), None, "a false alarm"))
+    )
+
   test("prior not-a-problem findings reach round one and return at exit"):
     val run = freshRun
     import run.given

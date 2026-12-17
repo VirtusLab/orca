@@ -119,9 +119,11 @@ the repository is on GitHub. A new-branch run then leaves you on the branch
 it started from — the work is on the feature branch behind the PR, not the
 one you are standing on.
 
-Whenever the output has an "Open review findings" block, show it to the user
-verbatim. Say the review left nothing open only when a code flow exited 0
-without one: a failed run may have stopped before printing it.
+Whenever the output has an "Open review findings" or "Follow-ups" block, show
+it to the user verbatim — either can appear without the other ("Pull requests"
+in the orca docs). Say the review left nothing open only when a code flow
+exited 0 with neither block: a failed run may have stopped before printing
+them, and a skipped review is reported inside "Open review findings".
 
 If a run is interrupted, re-run the same `orca run` command: flows are
 resumable and pick up from the last committed stage. A re-run stashes local
