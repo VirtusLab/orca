@@ -114,7 +114,8 @@ flow(orcaArgs, branchNaming = issueHandle.map(BranchNamingStrategy.issue(_))):
           userRequest = Some(request),
           diff = ReviewDiff.WholeRun,
           maxFixTurns = 5,
-          priorOpenFindings = taskOpenFindings.flatMap(_.findings)
+          priorOpenFindings = taskOpenFindings.flatMap(_.findings),
+          priorNotAProblem = taskOpenFindings.flatMap(_.notAProblem)
         )
 
       openPrIfGitHub(

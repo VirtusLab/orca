@@ -206,6 +206,28 @@ class BuiltInFlowsTest extends munit.FunSuite:
       assert(text.contains("openFindings = openFindings"), name)
       assert(text.contains("val openFindings = stage("), name)
 
+  test(
+    "every loop handed prior open findings is handed prior not-a-problem findings"
+  ):
+    // Both come from the same earlier results, so the loop's reviewers see
+    // what an earlier fixer rejected as well as what it left open.
+    val prior = "priorOpenFindings\\s*=\\s*(\\w+)\\.flatMap\\(_\\.findings\\)".r
+    val calls = indexNames.flatMap: name =>
+      val text = resourceText(name)
+      "\\breviewAndFixLoop\\(".r
+        .findAllMatchIn(text)
+        .map(m => name -> callAt(text, m.start))
+        .filter((_, call) => call.contains("priorOpenFindings"))
+    assert(calls.nonEmpty, "no flow hands a loop prior open findings")
+    calls.foreach: (name, call) =>
+      val source = prior.findFirstMatchIn(call).map(_.group(1))
+      assert(source.nonEmpty, s"$name: $call")
+      source.foreach: xs =>
+        assert(
+          call.contains(s"priorNotAProblem = $xs.flatMap(_.notAProblem)"),
+          s"$name: $call"
+        )
+
   private def withTempHome(body: os.Path => Unit): Unit =
     val home = os.temp.dir(prefix = "orca-built-in-flows-test")
     try body(home)

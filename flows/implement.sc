@@ -40,7 +40,8 @@ flow(OrcaArgs(args)):
       task = Task(Title("The whole planned change"), plan.brief),
       diff = ReviewDiff.WholeRun,
       maxFixTurns = 5,
-      priorOpenFindings = taskOpenFindings.flatMap(_.findings)
+      priorOpenFindings = taskOpenFindings.flatMap(_.findings),
+      priorNotAProblem = taskOpenFindings.flatMap(_.notAProblem)
     )
 
   openPrIfGitHub(
