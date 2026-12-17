@@ -116,17 +116,13 @@ object DefaultPrompts extends Prompts:
       parseError: String,
       outputSchema: String,
       mode: StructuredOutputMode
-  ): String = mode match
-    case StructuredOutputMode.RawText =>
-      PromptResource.render(
-        RetryRawTextTemplate,
-        "failedResponse" -> failedResponse,
-        "parseError" -> parseError,
-        "outputSchema" -> outputSchema
-      )
-    case StructuredOutputMode.Tool =>
-      PromptResource.render(
-        RetryToolTemplate,
-        "failedResponse" -> failedResponse,
-        "parseError" -> parseError
-      )
+  ): String =
+    val template = mode match
+      case StructuredOutputMode.RawText => RetryRawTextTemplate
+      case StructuredOutputMode.Tool    => RetryToolTemplate
+    PromptResource.render(
+      template,
+      "failedResponse" -> failedResponse,
+      "parseError" -> parseError,
+      "outputSchema" -> outputSchema
+    )

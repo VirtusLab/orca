@@ -304,6 +304,25 @@ class AgentTest extends munit.FunSuite:
       List(AgentTest.noEditNotice("resumed ReadOnly"))
     )
 
+  test("a corrective retry on a RawText backend repeats the output schema"):
+    val failed = "not json"
+    val backend = ScriptedBackend.replying(BackendTag.Pi): turn =>
+      val isRetry = turn.prompt.contains(failed)
+      if isRetry && turn.outputSchema.exists(turn.prompt.contains) then
+        """{"fixed":[],"ignored":[]}"""
+      else failed
+    val tool = stubTool(
+      backend,
+      toolConfig = AgentConfig(retrySchedule =
+        Schedule.fixedInterval(1.milli).maxRetries(1)
+      ),
+      prompts = DefaultPrompts
+    )
+    assertEquals(
+      tool.resultAs[FixOutcome].autonomous.run("fix compile errors"),
+      FixOutcome(Nil, Nil)
+    )
+
   // The turn is named "resumed" whenever resuming is what weakened the answer,
   // not only where the fresh turn was a hard gate: this backend approximates the
   // `Only` list on the spawn and encodes nothing at all on the resume, and the
