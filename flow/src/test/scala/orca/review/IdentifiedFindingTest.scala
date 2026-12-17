@@ -26,13 +26,41 @@ class IdentifiedFindingTest extends munit.FunSuite:
       open: List[OpenFinding],
       findings: ReviewFinding*
   ): List[FindingId] =
+    idsWithRejected(open, Nil, findings*)
+
+  private def idsWithRejected(
+      open: List[OpenFinding],
+      rejected: List[RejectedFinding],
+      findings: ReviewFinding*
+  ): List[FindingId] =
     IdentifiedFinding
       .identify(
         round = 2,
         open = open,
+        rejected = rejected,
         keyed = KeyedFinding.forAgent(0, findings.toList)
       )
       .map(_.id)
+
+  test("a re-reported rejection does not take a same-title entry's id"):
+    // The rejection was at line 20; the open follow-up with its title is at
+    // line 80 of the same file.
+    val at20 = Some(Location("A.scala", Some(20)))
+    assertEquals(
+      idsWithRejected(
+        List(
+          OpenFinding(
+            FindingId("R1.I1.2"),
+            Title("leaks a handle"),
+            OpenReason.OutOfScope("later"),
+            Some(Location("A.scala", Some(80)))
+          )
+        ),
+        List(RejectedFinding(Title("leaks a handle"), at20, "a false alarm")),
+        finding("leaks a handle").copy(location = at20)
+      ),
+      List(FindingId("R2.I1.1"))
+    )
 
   test("a finding naming an open id takes it, whatever its title"):
     assertEquals(

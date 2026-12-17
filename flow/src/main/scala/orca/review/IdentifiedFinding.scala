@@ -35,16 +35,24 @@ private[review] object IdentifiedFinding:
     * names, or else the sole open entry with the same title in the same file,
     * for a reviewer that re-reports without naming the id — unless findings of
     * different defects in the round all claim that entry; then none takes it by
-    * title. Findings with the same title and location are one defect and share
-    * an id: the entry any of them reopens, or else a new one.
+    * title. A finding that is one defect with a `rejected` entry and names no
+    * id is a re-report of that rejection, so it takes no id by title. Findings
+    * with the same title and location are one defect and share an id: the entry
+    * any of them reopens, or else a new one.
     */
   def identify(
       round: Int,
       open: List[OpenFinding],
+      rejected: List[RejectedFinding],
       keyed: List[KeyedFinding]
   ): List[IdentifiedFinding] =
+    val rejectedDefects = rejected.map(r => defect(r.title, r.location)).toSet
+    def matchesByTitle(f: ReviewFinding): Boolean =
+      f.reopens.nonEmpty || !rejectedDefects(defectOf(f))
     val idOfDefect = keyed
-      .map(k => k -> reopened(open, keyed.map(_.finding), k.finding))
+      .map(k =>
+        k -> reopened(open, keyed.map(_.finding), matchesByTitle, k.finding)
+      )
       .groupBy((k, _) => defectOf(k.finding))
       .view
       .mapValues: copies =>
@@ -58,27 +66,26 @@ private[review] object IdentifiedFinding:
     keyed.map(k => IdentifiedFinding(idOfDefect(defectOf(k.finding)), k))
 
   /** The open entry `finding` reopens; `roundFindings` decide whether a title
-    * match is contested.
+    * match is contested, and only a finding `matchesByTitle` accepts takes or
+    * contests an entry by title.
     */
   private def reopened(
       open: List[OpenFinding],
       roundFindings: List[ReviewFinding],
+      matchesByTitle: ReviewFinding => Boolean,
       finding: ReviewFinding
   ): Option[FindingId] =
     def named(f: ReviewFinding): Option[FindingId] =
       f.reopens.filter(id => open.exists(_.id == id))
+    def byTitle(f: ReviewFinding): Option[FindingId] =
+      Option.when(matchesByTitle(f))(soleEntryWithTitleInFile(open, f)).flatten
     def uncontested(id: FindingId): Boolean =
       roundFindings
-        .filter(f =>
-          named(f).contains(id) ||
-            soleEntryWithTitleInFile(open, f).contains(id)
-        )
+        .filter(f => named(f).contains(id) || byTitle(f).contains(id))
         .map(defectOf)
         .distinct
         .size == 1
-    named(finding).orElse(
-      soleEntryWithTitleInFile(open, finding).filter(uncontested)
-    )
+    named(finding).orElse(byTitle(finding).filter(uncontested))
 
   private def soleEntryWithTitleInFile(
       open: List[OpenFinding],

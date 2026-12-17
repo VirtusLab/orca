@@ -424,11 +424,37 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     )
     assert(
       followUps.contains(
-        "Report one of them again only if it belongs to this change, and " +
-          "then set `reopens` to its id."
+        "Report one of them again only if it belongs to this change or " +
+          "falls in the always-report categories below, which are never out " +
+          "of scope. Whenever you report one again, set `reopens` to its id."
       ),
       prompt
     )
+
+  private val PlanIsNoAnswer: String =
+    "\"The plan chose this\" is not on its own a sufficient answer for a " +
+      "finding in the always-report categories below — re-report such a " +
+      "finding."
+
+  test("a prompt with only follow-ups keeps the always-report reminder"):
+    val prompt = reRendered(
+      List(
+        OpenFinding(
+          FindingId("R1.I1.2"),
+          Title("add a cache"),
+          OpenReason.OutOfScope("later"),
+          None
+        )
+      )
+    )
+    assert(prompt.contains(PlanIsNoAnswer), prompt)
+
+  test("a prompt with only rejections keeps the always-report reminder"):
+    val prompt = reRendered(
+      notAProblem =
+        List(RejectedFinding(Title("null check"), None, "never null"))
+    )
+    assert(prompt.contains(PlanIsNoAnswer), prompt)
 
   test("a not-a-problem entry shows its title, location and reason, no id"):
     val prompt = reRendered(

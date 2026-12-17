@@ -12,6 +12,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     IdentifiedFinding.identify(
       round = 1,
       open = Nil,
+      rejected = Nil,
       keyed = KeyedFinding.forAgent(0, titles.toList.map(t => finding(t)))
     )
 
@@ -187,6 +188,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val twoPlaces = IdentifiedFinding.identify(
       round = 1,
       open = Nil,
+      rejected = Nil,
       keyed = KeyedFinding.forAgent(
         0,
         List("A.scala", "B.scala").map(file =>
@@ -313,6 +315,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val twoPlaces = IdentifiedFinding.identify(
       round = 1,
       open = Nil,
+      rejected = Nil,
       keyed = KeyedFinding.forAgent(
         0,
         List("A.scala", "B.scala").map(file =>

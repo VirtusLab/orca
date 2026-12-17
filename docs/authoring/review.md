@@ -128,9 +128,10 @@ the current diff.
 
 A reviewer keeps its conversation across rounds, so it still has every diff it
 was sent before. Each later round it gets the findings still open, the
-follow-ups (to report again only if one belongs to this change), those rejected
-as not a problem (with the fixer's reason, so a reviewer that disagrees can
-report one again as a new finding), and one of:
+follow-ups (to report again only if one belongs to this change or is in an
+always-report category), those rejected as not a problem (with the fixer's
+reason, so a reviewer that disagrees can report one again as a new finding),
+and one of:
 
 - **nothing new**, when the diff is the same as the last one it got. It is told
   to check the code to see whether its findings still stand. An `InFile` diff
