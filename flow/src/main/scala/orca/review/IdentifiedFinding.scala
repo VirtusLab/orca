@@ -36,9 +36,10 @@ private[review] object IdentifiedFinding:
     * for a reviewer that re-reports without naming the id — unless findings of
     * different defects in the round all claim that entry; then none takes it by
     * title. A finding that is one defect with a `rejected` entry and names no
-    * id is a re-report of that rejection, so it takes no id by title. Findings
-    * with the same title and location are one defect and share an id: the entry
-    * any of them reopens, or else a new one.
+    * id is a re-report of that rejection, so it takes an id by title only from
+    * the sole open entry that is the same defect. Findings with the same title
+    * and location are one defect and share an id: the entry any of them
+    * reopens, or else a new one.
     */
   def identify(
       round: Int,
@@ -78,7 +79,8 @@ private[review] object IdentifiedFinding:
     def named(f: ReviewFinding): Option[FindingId] =
       f.reopens.filter(id => open.exists(_.id == id))
     def byTitle(f: ReviewFinding): Option[FindingId] =
-      Option.when(matchesByTitle(f))(soleEntryWithTitleInFile(open, f)).flatten
+      if matchesByTitle(f) then soleEntryWithTitleInFile(open, f)
+      else soleEntryOfDefect(open, f)
     def uncontested(id: FindingId): Boolean =
       roundFindings
         .filter(f => named(f).contains(id) || byTitle(f).contains(id))
@@ -95,6 +97,14 @@ private[review] object IdentifiedFinding:
       normalisedTitle(o.title.value) == normalisedTitle(finding.title.value) &&
         o.location.map(_.file) == finding.location.map(_.file)
     ) match
+      case List(only) => Some(only.id)
+      case _          => None
+
+  private def soleEntryOfDefect(
+      open: List[OpenFinding],
+      finding: ReviewFinding
+  ): Option[FindingId] =
+    open.filter(o => defect(o.title, o.location) == defectOf(finding)) match
       case List(only) => Some(only.id)
       case _          => None
 

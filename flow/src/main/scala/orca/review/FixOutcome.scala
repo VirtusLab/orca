@@ -53,7 +53,7 @@ private[review] case class NotAProblem(
   * belongs to the exit that records them, not to the reconciliation. The fix
   * prompt asks for every finding to be accounted for; when one isn't, it is
   * still open, so a loop halting here records it rather than dropping it. A
-  * loop that goes on to review fixes leaves it out instead: the reviewer's
+  * loop that goes on to another round leaves it out instead: the reviewer's
   * persistent session re-reports a forgotten finding that is still real, and
   * recording it here would report findings the next round went on to fix.
   *

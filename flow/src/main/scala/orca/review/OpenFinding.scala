@@ -27,10 +27,9 @@ enum OpenReason derives JsonData:
     */
   case NoFixes
 
-  /** The fixer neither fixed nor refused it, on a turn that went on: a single
-    * pass after a fix, or a loop's round that follows rejections alone. A loop
-    * that reviews fixes re-evaluates instead, and the finding either comes back
-    * or is gone.
+  /** The fixer neither fixed nor refused it, on a turn that did fix something.
+    * Only a single pass records this: a loop re-evaluates instead, and the
+    * finding either comes back or is gone.
     */
   case Unaccounted
 
