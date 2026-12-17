@@ -49,7 +49,8 @@ flow(OrcaArgs(args)):
           reviewers = allReviewers(reviewAgent),
           task = Task(epic.title, epic.goal),
           maxFixTurns = 3,
-          priorOpenFindings = taskOpenFindings.flatMap(_.findings)
+          priorOpenFindings = taskOpenFindings.flatMap(_.findings),
+          priorNotAProblem = taskOpenFindings.flatMap(_.notAProblem)
         )
 
   stage("Update documentation"):
@@ -69,7 +70,8 @@ flow(OrcaArgs(args)):
       task = Task(Title("The whole planned change"), roadmap.description),
       diff = ReviewDiff.WholeRun,
       maxFixTurns = 5,
-      priorOpenFindings = epicOpenFindings.flatMap(_.findings)
+      priorOpenFindings = epicOpenFindings.flatMap(_.findings),
+      priorNotAProblem = epicOpenFindings.flatMap(_.notAProblem)
     )
 
   openPrIfGitHub(

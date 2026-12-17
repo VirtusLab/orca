@@ -87,7 +87,8 @@ are satisfied:
       task = Task(Title("The whole planned change"), plan.brief),
       diff = ReviewDiff.WholeRun,
       maxFixTurns = 5,
-      priorOpenFindings = taskOpenFindings.flatMap(_.findings)
+      priorOpenFindings = taskOpenFindings.flatMap(_.findings),
+      priorNotAProblem = taskOpenFindings.flatMap(_.notAProblem)
     )
 ```
 
@@ -96,7 +97,8 @@ stages; it is seeded the same way as they were. `Title` wraps a task title.
 `ReviewDiff.WholeRun` shows the reviewers everything that changed since the run
 started. `maxFixTurns = 5` is above the default of 3, because nothing reviews
 the code after this loop. Finally, `priorOpenFindings` hands over what the
-per-task reviews left open.
+per-task reviews left open, and `priorNotAProblem` what their fixers rejected
+as not a problem.
 
 ## Open a PR
 
