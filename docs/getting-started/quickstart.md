@@ -13,7 +13,7 @@ Before you start, make sure you have:
 
 - a coding-agent CLI that you are logged in to. Orca calls such a CLI a
   [harness](../glossary/users.md#agents-and-conversations); the supported ones
-  are `claude`, `codex`, `opencode`, `pi` and `gemini`. See
+  are `claude`, `codex`, `opencode`, `pi`, `gemini` and `grok`. See
   [Agent CLIs](../using/agent-clis.md) for details.
 - `git`, and `gh` if you want Orca to open pull requests for you.
 

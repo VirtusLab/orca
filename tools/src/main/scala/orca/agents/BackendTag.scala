@@ -12,7 +12,7 @@ import orca.effect.Random
   * Persisted in the run's event log, and emitted, as its case name.
   */
 enum BackendTag:
-  case ClaudeCode, Codex, Opencode, Pi, Gemini
+  case ClaudeCode, Codex, Opencode, Pi, Gemini, Grok
 
   /** The harness's name in settings and messages, which is also its CLI binary:
     * `claude`, `codex`, ….
@@ -23,6 +23,7 @@ enum BackendTag:
     case Opencode   => "opencode"
     case Pi         => "pi"
     case Gemini     => "gemini"
+    case Grok       => "grok"
 
 object BackendTag:
   given codec: JsonCodec[BackendTag] =
@@ -78,11 +79,11 @@ private[orca] object SessionId:
     random.uuid()
 
 /** The id a backend actually resumes a conversation against on the wire —
-  * distinct from [[SessionId]], orca's stable client handle. For claude (and
-  * pi's claimed ids) the two coincide; for codex/gemini/opencode the wire id is
-  * a server-minted thread id learned from the protocol. A separate opaque type
-  * makes returning a wire id as the caller's handle — or resuming against a
-  * client id — a compile error.
+  * distinct from [[SessionId]], orca's stable client handle. On a
+  * `ClientClaimed` backend the two coincide; on a `ServerMinted` one the wire
+  * id is minted by the server and learned from the protocol. A separate opaque
+  * type makes returning a wire id as the caller's handle — or resuming against
+  * a client id — a compile error.
   */
 private[orca] opaque type WireSessionId[B <: BackendTag] = String
 

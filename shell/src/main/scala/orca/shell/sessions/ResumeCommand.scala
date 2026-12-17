@@ -58,6 +58,7 @@ private[shell] object ResumeCommand:
             )
           )
         case BackendTag.Opencode => Right(Seq(binary, "--session", wireId))
+        case BackendTag.Grok     => Right(Seq(binary, "--resume", wireId))
         case BackendTag.Gemini   =>
           geminiIndex(wireId) match
             case Some(index) =>
@@ -90,7 +91,7 @@ private[shell] object ResumeCommand:
             """{"permissions":[]}"""
           )
       case BackendTag.ClaudeCode | BackendTag.Codex | BackendTag.Gemini |
-          BackendTag.Pi =>
+          BackendTag.Grok | BackendTag.Pi =>
         None
 
   /** Rejects a blank wireId or one starting with `-`: passed straight into an

@@ -67,7 +67,7 @@ These are the words for talking to a coding agent, from the outside in.
   is the id the backend knows the conversation by. `SessionId#onWire` is the
   only crossing between the two.
 - **`IdScheme`** — The `IdScheme` says how wire ids come to be: `ClientClaimed`
-  means the client id is the wire id (claude, pi), and `ServerMinted` means the
+  means the client id is the wire id (claude, grok, pi), and `ServerMinted` means the
   backend mints it on the first turn (codex, gemini, opencode).
 - **conversation key** — The conversation key (`OrcaEvent.conversationKey`) is
   the wire id, or the client id before one is known. It is the one key that

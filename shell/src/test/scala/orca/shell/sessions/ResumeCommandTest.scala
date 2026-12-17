@@ -45,6 +45,13 @@ class ResumeCommandTest extends munit.FunSuite:
       Right(Seq("opencode", "--session", id))
     )
 
+  test("grok resumes via `grok --resume <uuid>`"):
+    val uuid = "6f0f1234-5678-4abc-9def-000000000004"
+    assertEquals(
+      build(session(BackendTag.Grok, Some(uuid))),
+      Right(Seq("grok", "--resume", uuid))
+    )
+
   test("an opencode resume first clears the session's permission rules"):
     assertEquals(
       ResumeCommand.preparation(session(BackendTag.Opencode, Some("ses_abc"))),

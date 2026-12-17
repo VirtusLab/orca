@@ -18,6 +18,7 @@ import orca.agents.{
   CodexAgent,
   DefaultPrompts,
   GeminiAgent,
+  GrokAgent,
   OpencodeAgent,
   PiAgent,
   Prompts
@@ -139,6 +140,7 @@ def flow(
     opencode: Option[AgentWiring => (Ox, Host) ?=> OpencodeAgent] = None,
     pi: Option[AgentWiring => (Ox, Host) ?=> PiAgent] = None,
     gemini: Option[AgentWiring => (Ox, Host) ?=> GeminiAgent] = None,
+    grok: Option[AgentWiring => (Ox, Host) ?=> GrokAgent] = None,
     gh: Option[GitHubTool] = None,
     fs: Option[FsTool] = None,
     prompts: Prompts = DefaultPrompts,
@@ -219,6 +221,7 @@ def flow(
             opencode = opencode,
             pi = pi,
             gemini = gemini,
+            grok = grok,
             gh = gh,
             fs = fs,
             prompts = prompts

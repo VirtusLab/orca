@@ -24,7 +24,7 @@ orca/
 ├── trusted/    # effect capabilities and their implementations, facades for safe-mode code, JsonData
 ├── tools/      # tool traits + os-lib-backed impls (git/gh/fs), LLM SPI, session durability, InStage, events, subprocess runner
 ├── flow/       # stage/display/fail, FlowContext/FlowControl; orca.{plan,review,pr,progress}
-├── claude/ codex/ gemini/ opencode/ pi/   # one module per coding-agent backend
+├── claude/ codex/ gemini/ opencode/ pi/ grok/   # one module per coding-agent backend
 ├── lifecycle/  # a run's setup, recovery and teardown; --worktree resolution
 ├── runner/     # flow() entry, DefaultFlowContext/DefaultFlowControl, wiring, terminal UI
 ├── shell/      # the `orca` CLI's interactive front-end (ADR 0021)
@@ -41,8 +41,8 @@ tools                               → trusted
   ├── flow                          → tools
   │     └── lifecycle               → tools + flow
   ├── claude / codex / gemini /
-  │     opencode / pi               → tools
-  ├── runner                        → tools + flow + lifecycle + all five backends
+  │     opencode / pi / grok        → tools
+  ├── runner                        → tools + flow + lifecycle + every backend
   └── shell                         → runner + lifecycle
 ```
 
@@ -59,7 +59,7 @@ read it before touching `stage`, the progress log or sessions.
 is a restricted subset of Scala built on capture checking: code may only use
 definitions that are themselves safe or explicitly marked `@assumeSafe`.
 
-The main sources of `tools`, `flow`, `lifecycle` and the five backends compile
+The main sources of `tools`, `flow`, `lifecycle` and every backend module compile
 in safe mode. `trusted` does not: it defines the capabilities and the
 `@assumeSafe` facades, and is reviewed by hand; its capability and facade
 files are capture-checked. `runner`, `shell`, all tests and flow scripts are
