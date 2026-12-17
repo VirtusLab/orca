@@ -206,26 +206,41 @@ class BuiltInFlowsTest extends munit.FunSuite:
       assert(text.contains("openFindings = openFindings"), name)
       assert(text.contains("val openFindings = stage("), name)
 
-  test(
-    "every loop handed prior open findings is handed prior not-a-problem findings"
-  ):
-    // Both come from the same earlier results, so the loop's reviewers see
-    // what an earlier fixer rejected as well as what it left open.
-    val prior = "priorOpenFindings\\s*=\\s*(\\w+)\\.flatMap\\(_\\.findings\\)".r
-    val calls = indexNames.flatMap: name =>
+  /** Each loop that gets an earlier review's results: the flow, the text its
+    * `reviewAndFixLoop(...)` call follows, and the results it is handed.
+    */
+  private val reviewHandoffs: List[(String, String, String)] = List(
+    ("implement.sc", "\"Final review\"", "taskReviewResults"),
+    ("resolve.sc", "\"Final review\"", "taskReviewResults"),
+    ("epics.sc", "\"epic-fixer\"", "taskReviewResults"),
+    ("epics.sc", "\"Final review\"", "epicReviewResults")
+  )
+
+  /** Whether `call` passes `arg = value` on a line of its own, so a
+    * commented-out argument does not count.
+    */
+  private def passesArgument(
+      call: String,
+      arg: String,
+      value: String
+  ): Boolean =
+    call.linesIterator.exists(_.trim.stripSuffix(",") == s"$arg = $value")
+
+  test("every review handoff passes both open and not-a-problem findings"):
+    reviewHandoffs.foreach: (name, anchor, results) =>
       val text = resourceText(name)
-      "\\breviewAndFixLoop\\(".r
-        .findAllMatchIn(text)
-        .map(m => name -> callAt(text, m.start))
-        .filter((_, call) => call.contains("priorOpenFindings"))
-    assert(calls.nonEmpty, "no flow hands a loop prior open findings")
-    calls.foreach: (name, call) =>
-      val source = prior.findFirstMatchIn(call).map(_.group(1))
-      assert(source.nonEmpty, s"$name: $call")
-      source.foreach: xs =>
+      val at = text.indexOf(anchor)
+      assert(at >= 0, s"$name has no $anchor")
+      val open = text.indexOf("reviewAndFixLoop(", at)
+      assert(open >= 0, s"$name has no reviewAndFixLoop after $anchor")
+      val call = callAt(text, open)
+      List(
+        "priorOpenFindings" -> s"$results.flatMap(_.findings)",
+        "priorNotAProblem" -> s"$results.flatMap(_.notAProblem)"
+      ).foreach: (arg, value) =>
         assert(
-          call.contains(s"priorNotAProblem = $xs.flatMap(_.notAProblem)"),
-          s"$name: $call"
+          passesArgument(call, arg, value),
+          s"$name, the loop after $anchor: expected `$arg = $value` in $call"
         )
 
   private def withTempHome(body: os.Path => Unit): Unit =

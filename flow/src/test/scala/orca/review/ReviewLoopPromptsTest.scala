@@ -470,12 +470,25 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
       prompt.contains(
         "The fixer judged these findings not a problem, for the reason " +
           "given with each: - null check missing (at Foo.scala:7): the " +
-          "caller never passes null If you think one is real, report it " +
-          "again as a new finding and say why the reason is wrong."
+          "caller never passes null"
       ),
       prompt
     )
-    assert(!prompt.contains("reopens"), prompt)
+    assert(!prompt.contains("- ["), prompt)
+
+  test("a rejection matching an open entry is re-reported with its id"):
+    val prompt = reRendered(
+      notAProblem =
+        List(RejectedFinding(Title("null check"), None, "never null"))
+    )
+    assert(
+      prompt.contains(
+        "If it is the same defect as an open or follow-up entry above, even " +
+          "at a moved line, set `reopens` to that entry's id; otherwise " +
+          "report it as a new finding."
+      ),
+      prompt
+    )
 
   test("the no-sections prompt tells the reviewer to read the files"):
     val prompt = ReviewLoopPrompts.reReview(

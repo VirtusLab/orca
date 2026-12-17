@@ -45,7 +45,7 @@ result.
 Next, we create one stage for each task in the plan:
 
 ```scala
-  val taskOpenFindings =
+  val taskReviewResults =
     for task <- plan.tasks yield
       stage(s"Task: ${task.title}"):
         val session = codingAgent.session("implementer", seed = plan.brief)
@@ -68,8 +68,8 @@ conversation, it is started again from that seed. [Talking to
 agents](talking-to-agents.md) describes sessions in detail.
 
 `reviewThenFix` runs one review round followed by one fix turn. It returns the
-findings that it left open, so that the final review below can be told about
-them. See [Review and fix loops](review.md) for how reviewers are picked, and
+findings that it left open and those its fixer rejected as not a problem, so
+that the final review below can be told about both. See [Review and fix loops](review.md) for how reviewers are picked, and
 how format and lint run.
 
 ## The final review
@@ -87,8 +87,8 @@ are satisfied:
       task = Task(Title("The whole planned change"), plan.brief),
       diff = ReviewDiff.WholeRun,
       maxFixTurns = 5,
-      priorOpenFindings = taskOpenFindings.flatMap(_.findings),
-      priorNotAProblem = taskOpenFindings.flatMap(_.notAProblem)
+      priorOpenFindings = taskReviewResults.flatMap(_.findings),
+      priorNotAProblem = taskReviewResults.flatMap(_.notAProblem)
     )
 ```
 

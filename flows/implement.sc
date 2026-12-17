@@ -20,7 +20,7 @@ flow(OrcaArgs(args)):
   val plan = stage("Plan"):
     Plan.autonomous.from(userPrompt, planningAgent).value
 
-  val taskOpenFindings =
+  val taskReviewResults =
     for task <- plan.tasks yield
       stage(s"Task: ${task.title}"):
         val session = codingAgent.session("implementer", seed = plan.brief)
@@ -40,8 +40,8 @@ flow(OrcaArgs(args)):
       task = Task(Title("The whole planned change"), plan.brief),
       diff = ReviewDiff.WholeRun,
       maxFixTurns = 5,
-      priorOpenFindings = taskOpenFindings.flatMap(_.findings),
-      priorNotAProblem = taskOpenFindings.flatMap(_.notAProblem)
+      priorOpenFindings = taskReviewResults.flatMap(_.findings),
+      priorNotAProblem = taskReviewResults.flatMap(_.notAProblem)
     )
 
   openPrIfGitHub(
