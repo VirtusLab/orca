@@ -71,6 +71,15 @@ zero-fixed halt already bound re-litigation; a damping rule would reintroduce
 silent dropping to solve a cost problem we have not measured. Revisit if real
 runs show the token waste.
 
+> **Amendment (2026-12-17).** A fix turn that fixes nothing no longer always
+> halts: a loop reviews again when the turn rejected a reviewer's finding as not
+> a problem, so the reviewers see the rejection and can report the finding
+> again. A not-a-problem finding is resolved unless a reviewer does. Rejections
+> of what only the lint gate or a check reported still halt — lint is summarised
+> afresh every round and would report them again. A persistent disagreement is
+> bounded by the round cap alone, and its last re-report is recorded as
+> `CapReached`. `LoopShape.afterFix` owns the rule.
+
 No existing ADR specified the gate, so part 1 amends nothing.
 
 ### 2. Review shape: one pass per task, one verification pass per run

@@ -19,9 +19,9 @@ still fail. Reviewers are picked once, with `ReviewerSelector.agentDriven`.
 ### `reviewAndFixLoop`
 
 `reviewAndFixLoop(coderSession, reviewers, task, ..., maxFixTurns?)` reviews,
-fixes and re-evaluates, until the reviewers come back clean, the fixer reports
-no fixes, or `maxFixTurns` fix turns have run. The default is 3, so up to four
-rounds.
+fixes and re-evaluates, until the reviewers come back clean, a fix turn neither
+fixes anything nor rejects a reviewer's finding as not a problem, or
+`maxFixTurns` fix turns have run. The default is 3, so up to four rounds.
 
 ### Parameters
 

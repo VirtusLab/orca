@@ -1461,18 +1461,20 @@ class ReviewAndFixTest extends munit.FunSuite:
   private def declinedNit(id: String, reason: String): OpenFinding =
     OpenFinding(FindingId(id), Title("nit"), OpenReason.Declined(reason), None)
 
-  /** A loop over one reviewer reporting `reported` once, whose fixer answers
-    * `outcome` — a turn that fixes nothing, so the loop halts after it.
+  /** A loop over one reviewer reporting `reported` in round one and nothing
+    * after, whose one fix turn answers `outcome`.
     */
-  private def haltingLoop(
+  private def oneFixTurnLoop(
       reported: ReviewFinding,
       outcome: FixOutcome,
       prior: List[OpenFinding]
   ): OpenFindings =
     val run = freshRun
     import run.given
-    val reviewer =
-      new FakeAgent("r", outputs = List(ReviewResult(List(reported))))
+    val reviewer = new FakeAgent(
+      "r",
+      outputs = List(ReviewResult(List(reported)), ReviewResult.empty)
+    )
     reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(
         new FakeAgent("coder", outputs = List(outcome))
@@ -1488,7 +1490,7 @@ class ReviewAndFixTest extends munit.FunSuite:
     List(DeclinedFinding(Title("nit"), "a false alarm"))
 
   test("an out-of-scope verdict is an open finding"):
-    val result = haltingLoop(
+    val result = oneFixTurnLoop(
       finding("nit"),
       FixOutcome(
         fixed = Nil,
@@ -1512,7 +1514,7 @@ class ReviewAndFixTest extends munit.FunSuite:
 
   test("a not-a-problem verdict is returned as rejected, not open"):
     val result =
-      haltingLoop(
+      oneFixTurnLoop(
         finding("nit"),
         FixOutcome(
           fixed = Nil,
@@ -1528,7 +1530,7 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
 
   test("a seeded finding rejected as not a problem leaves the open set"):
-    val result = haltingLoop(
+    val result = oneFixTurnLoop(
       finding("nit").copy(reopens = Some(FindingId("S1"))),
       FixOutcome(
         fixed = Nil,
@@ -1657,6 +1659,179 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("R2.I1.1"),
           Title("nit"),
           OpenReason.Declined("still disagree"),
+          None
+        )
+      )
+    )
+
+  /** A fix turn that rejects "nit" as not a problem and does nothing else. */
+  private val onlyNitRejected: FixOutcome =
+    FixOutcome(
+      fixed = Nil,
+      declined = Nil,
+      outOfScope = Nil,
+      notAProblem = nitRejected
+    )
+
+  test("a reviewer's finding rejected as not a problem runs another round"):
+    val run = freshRun
+    import run.given
+    val reviewer = new FakeAgent(
+      name = "loud",
+      outputs = List(ReviewResult(List(finding("nit"))), ReviewResult.empty)
+    )
+    val _ = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent("coder", outputs = List(onlyNitRejected))
+      ),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    val resumed = reviewer.seenPrompts
+      .lift(1)
+      .getOrElse(fail("the reviewer was never resumed"))
+    assert(
+      resumed.contains("- nit: a false alarm"),
+      s"rejection missing from re-review prompt: $resumed"
+    )
+
+  test("the fix line promises another round after a rejection-only turn"):
+    val steps = new ReviewLoopFixture.StepCapture
+    val run = ReviewLoopFixture.run(steps.dispatcher)
+    import run.given
+    val reviewer = new FakeAgent(
+      name = "loud",
+      outputs = List(ReviewResult(List(finding("nit"))), ReviewResult.empty)
+    )
+    val _ = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent("coder", outputs = List(onlyNitRejected))
+      ),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    assert(
+      steps.messages.contains(
+        "Fixed 0, declined 0, out of scope 0, not a problem 1; " +
+          "reviewing again to show the reviewers what was rejected"
+      ),
+      steps.messages.mkString("\n")
+    )
+
+  test("a fix turn rejecting only a lint finding halts the loop"):
+    val steps = new ReviewLoopFixture.StepCapture
+    val run = ReviewLoopFixture.run(steps.dispatcher)
+    import run.given
+    // One scripted summary: a second round's lint would fail the test.
+    val summariser = new FakeAgent(
+      name = "summariser",
+      outputs = List(ReviewResult(List(finding("nit"))))
+    )
+    val _ = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent("coder", outputs = List(onlyNitRejected))
+      ),
+      reviewers = Nil,
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      // `echo` emits output so `lint` doesn't short-circuit before calling the
+      // summariser.
+      lint = Configured.Use(Lint(List("echo lint-output"), summariser.agent)),
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    assert(
+      steps.messages.contains(FixerHaltMessage),
+      steps.messages.mkString("\n")
+    )
+
+  test("a fix turn rejecting only a check's finding halts the loop"):
+    val steps = new ReviewLoopFixture.StepCapture
+    val run = ReviewLoopFixture.run(steps.dispatcher)
+    import run.given
+    // One scripted result: a second round's check would fail the test.
+    val check =
+      new ScriptedCheck("bench", List(ReviewResult(List(finding("nit")))))
+    val _ = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent("coder", outputs = List(onlyNitRejected))
+      ),
+      reviewers = Nil,
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      lint = Configured.Off,
+      checks = List(check),
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    assert(
+      steps.messages.contains(FixerHaltMessage),
+      steps.messages.mkString("\n")
+    )
+
+  test("rejecting a check's copy of a reviewer's finding runs another round"):
+    val run = freshRun
+    import run.given
+    val reviewer = new FakeAgent(
+      name = "loud",
+      outputs = List(ReviewResult(List(finding("nit"))), ReviewResult.empty)
+    )
+    val check = new ScriptedCheck(
+      "bench",
+      List(ReviewResult(List(finding("nit"))), ReviewResult.empty)
+    )
+    // The check's copy is keyed after the one reviewer: `I2.1`.
+    val rejectCheckCopy = FixOutcome(
+      fixed = Nil,
+      declined = Nil,
+      outOfScope = Nil,
+      notAProblem = List(DeclinedFinding(Title("I2.1 nit"), "a false alarm"))
+    )
+    val _ = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent("coder", outputs = List(rejectCheckCopy))
+      ),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      lint = Configured.Off,
+      checks = List(check),
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    val resumed = reviewer.seenPrompts
+      .lift(1)
+      .getOrElse(fail("the reviewer was never resumed"))
+    assert(
+      resumed.contains("- nit: a false alarm"),
+      s"rejection missing from re-review prompt: $resumed"
+    )
+
+  test("a persistent disagreement ends at the cap, the re-report still open"):
+    val run = freshRun
+    import run.given
+    val reviewer = new FakeAgent(
+      name = "loud",
+      outputs = List.fill(3)(ReviewResult(List(finding("nit"))))
+    )
+    val result = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent("coder", outputs = List.fill(2)(onlyNitRejected))
+      ),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      maxFixTurns = 2,
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    assertEquals(
+      result.findings,
+      List(
+        OpenFinding(
+          FindingId("R3.I1.1"),
+          Title("nit"),
+          OpenReason.CapReached(2),
           None
         )
       )
