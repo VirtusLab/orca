@@ -156,6 +156,31 @@ class CodexArgsTest extends munit.FunSuite:
     assert(args.containsSlice(Seq("--sandbox", "read-only")), args.toString)
     assert(!args.contains("--dangerously-bypass-approvals-and-sandbox"))
 
+  private val neverAskApproval = Seq("-c", "approval_policy=\"never\"")
+
+  private def setsNeverAskBeforeExec(args: Seq[String]): Boolean =
+    val at = args.indexOfSlice(neverAskApproval)
+    at >= 0 && at < args.indexOf("exec")
+
+  test(
+    "exec sets approval_policy=never before the subcommand on every sandboxed tier"
+  ):
+    // codex-cli 0.178.0 defaults a sandboxed `exec` to `approval: on-request`,
+    // whose requests `exec` rejects with a stderr warning.
+    val configs = Seq(
+      AgentConfig(tools = ToolSet.ReadOnly),
+      AgentConfig(tools = ToolSet.NetworkOnly),
+      AgentConfig(tools = ToolSet.NoTools),
+      AgentConfig(autoApprove = AutoApprove.Only(Set("Bash")))
+    )
+    configs.foreach: config =>
+      val args = CodexArgs.exec(config, None, os.pwd)
+      assert(setsNeverAskBeforeExec(args), args)
+
+  test("exec omits approval_policy for Full + All"):
+    val args = CodexArgs.exec(AgentConfig(), None, os.pwd)
+    assert(!args.containsSlice(neverAskApproval), args)
+
   test("exec omits -c mcp_servers when no MCP url is supplied"):
     val args = CodexArgs.exec(AgentConfig(), None, os.pwd)
     assert(
@@ -231,6 +256,21 @@ class CodexArgsTest extends munit.FunSuite:
       networkOnly.containsSlice(Seq("-c", "sandbox_mode=\"workspace-write\"")),
       networkOnly
     )
+
+  test(
+    "execResume sets approval_policy=never before the subcommand on every sandboxed tier"
+  ):
+    // Re-asserted each turn, so a thread saved with `on-request` stops asking.
+    val sid = WireSessionId[BackendTag.Codex.type]("sid")
+    val configs = Seq(
+      AgentConfig(tools = ToolSet.ReadOnly),
+      AgentConfig(tools = ToolSet.NetworkOnly),
+      AgentConfig(tools = ToolSet.NoTools),
+      AgentConfig(autoApprove = AutoApprove.Only(Set("Bash")))
+    )
+    configs.foreach: config =>
+      val args = CodexArgs.execResume(sid, config)
+      assert(setsNeverAskBeforeExec(args), args)
 
   test(
     "execResume keeps --dangerously-bypass-approvals-and-sandbox (Full + All)"

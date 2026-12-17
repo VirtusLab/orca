@@ -137,6 +137,16 @@ private[codex] object CodexArgs:
       cell: EnforcementCell
   )
 
+  /** Keeps a sandboxed turn from asking for approval: codex-cli 0.178.0 runs
+    * `exec --sandbox <mode>` with `approval: on-request`, and `exec` rejects
+    * every request it gets, warning on stderr each turn. With `never` a command
+    * the sandbox blocks fails back to the model instead (probed 2026-12-17,
+    * codex-cli 0.178.0, fresh and resumed). `exec` has no dedicated flag for
+    * it.
+    */
+  private val NeverAskApproval: Seq[String] =
+    Seq("-c", "approval_policy=\"never\"")
+
   /** The tier's sandbox mode as each dispatch carries it: `--sandbox <mode>`
     * after the subcommand on a fresh turn; on a resumed one, which rejects that
     * flag, the same mode as a global `-c` override — a TOML value, hence the
@@ -146,8 +156,10 @@ private[codex] object CodexArgs:
       mode: String,
       dispatch: TurnDispatch
   ): (Seq[String], Seq[String]) = dispatch match
-    case TurnDispatch.Fresh   => (Nil, Seq("--sandbox", mode))
-    case TurnDispatch.Resumed => (Seq("-c", s"sandbox_mode=\"$mode\""), Nil)
+    case TurnDispatch.Fresh =>
+      (NeverAskApproval, Seq("--sandbox", mode))
+    case TurnDispatch.Resumed =>
+      (NeverAskApproval ++ Seq("-c", s"sandbox_mode=\"$mode\""), Nil)
 
   /** codex's isolation wiring for one `(tools, autoApprove, dispatch)`: which
     * flags [[exec]] / [[execResume]] emit, and how strongly they hold.
@@ -168,9 +180,8 @@ private[codex] object CodexArgs:
     * (which `Plan.reviewed` does) would keep workspace write.
     *
     * The fresh arms spell `workspace-write` out rather than using
-    * `--full-auto`, which the CLI now warns is deprecated in favour of exactly
-    * that flag. Both spellings were probed identical under `exec` (2026-08-07,
-    * codex-cli 0.145.0): `approval: never`, `sandbox: workspace-write`.
+    * `--full-auto`, which the CLI warns is deprecated in favour of exactly that
+    * flag. Every sandboxed arm also sets [[NeverAskApproval]].
     */
   private def sandboxWiring(
       tools: ToolSet,
@@ -242,9 +253,10 @@ private[codex] object CodexArgs:
           case AutoApprove.Only(_) =>
             dispatch match
               case TurnDispatch.Fresh =>
+                val (pre, post) = sandboxModeArgs("workspace-write", dispatch)
                 SandboxWiring(
-                  Nil,
-                  Seq("--sandbox", "workspace-write"),
+                  pre,
+                  post,
                   EnforcementCell(
                     Enforcement.SandboxApprox,
                     "no per-tool allowlist, so the requested subset becomes `--sandbox workspace-write`, a whole-sandbox approximation wider than what was asked"
@@ -252,7 +264,7 @@ private[codex] object CodexArgs:
                 )
               case TurnDispatch.Resumed =>
                 SandboxWiring(
-                  Nil,
+                  NeverAskApproval,
                   Nil,
                   EnforcementCell(
                     Enforcement.Ignored,
