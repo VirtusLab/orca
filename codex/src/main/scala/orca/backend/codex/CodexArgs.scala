@@ -26,10 +26,7 @@ import orca.agents.{
   */
 private[codex] object CodexArgs:
 
-  /** Single-turn `codex exec --json -` invocation; the `-` makes codex read the
-    * prompt from stdin up to EOF, verbatim (probed 2026-12-16, codex-cli
-    * 0.178.0).
-    */
+  /** Single-turn `codex exec --json -` invocation. */
   def exec(
       config: AgentConfig,
       outputSchemaFile: Option[os.Path],
@@ -52,8 +49,7 @@ private[codex] object CodexArgs:
       outputSchemaArgs(outputSchemaFile) ++
       Seq(StdinPrompt)
 
-  /** Multi-turn continuation: `codex exec resume <id> -`, reading the prompt
-    * from stdin like [[exec]] (probed 2026-12-16, codex-cli 0.178.0).
+  /** Multi-turn continuation: `codex exec resume <id> -`.
     *
     * Three limitations vs. [[exec]]:
     *   - no `--cd / -C`, so cwd is set on the OS process spawn, not the argv.
@@ -85,10 +81,10 @@ private[codex] object CodexArgs:
       Seq("--skip-git-repo-check") ++
       Seq(StdinPrompt)
 
-  /** The positional prompt argument that tells codex to read the prompt from
-    * stdin.
+  /** The positional prompt argument that makes codex read the prompt from stdin
+    * up to EOF, verbatim (probed 2026-12-16, codex-cli 0.178.0).
     */
-  val StdinPrompt: String = "-"
+  private val StdinPrompt: String = "-"
 
   /** Top-level `-c mcp_servers.<name>.{url,tool_timeout_sec}` overrides, placed
     * BEFORE the subcommand so they land in codex's global-config slot. The URL

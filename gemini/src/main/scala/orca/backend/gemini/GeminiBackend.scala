@@ -112,7 +112,7 @@ private[orca] class GeminiBackend(
       prompt,
       extraHint = Option.when(askUser.isDefined)(AskUserMcpServer.Hint)
     )
-    val stdinPrompt = GeminiPrompt(finalPrompt).orThrow
+    GeminiPrompt.checkFits(finalPrompt).orThrow
     SubprocessSpawn.open("gemini", events) {
       val args = dispatch match
         case Dispatch.Resume(serverId, _) =>
@@ -121,11 +121,10 @@ private[orca] class GeminiBackend(
           GeminiArgs.headless(config)
       cli.spawnPiped(args, cwd = workDir)
     } { process =>
-      // Without `-p`, gemini takes stdin verbatim as the prompt, on fresh and
-      // `--resume` turns alike, and reads stdin as empty if nothing arrives
-      // within 500 ms of starting to read (gemini-cli 0.50.0 source, probed
-      // 2026-12-16).
-      SubprocessSpawn.sendPrompt(process, stdinPrompt.text)
+      // Sent right after the spawn: gemini reads stdin as empty if nothing
+      // arrives within 500 ms of starting to read (gemini-cli 0.50.0 source,
+      // probed 2026-12-16).
+      SubprocessSpawn.sendPrompt(process, finalPrompt)
       GeminiTurn(
         process,
         openingPrompt = mode.openingPrompt,

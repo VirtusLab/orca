@@ -19,7 +19,7 @@ class CodexArgsTest extends munit.FunSuite:
       workDir = os.pwd
     )
     assertEquals(args.take(3), Seq("codex", "exec", "--json"))
-    assertEquals(args.last, CodexArgs.StdinPrompt)
+    assertEquals(args.last, "-")
 
   test("exec passes --model when AgentConfig.model is set"):
     val args = CodexArgs.exec(
@@ -173,7 +173,7 @@ class CodexArgsTest extends munit.FunSuite:
     )
     assertEquals(args.take(4), Seq("codex", "exec", "resume", "--json"))
     assert(args.contains("019dc-thread"))
-    assertEquals(args.last, CodexArgs.StdinPrompt)
+    assertEquals(args.last, "-")
 
   test("execResume omits -C and --output-schema (codex doesn't accept them)"):
     val sid = WireSessionId[BackendTag.Codex.type]("sid")

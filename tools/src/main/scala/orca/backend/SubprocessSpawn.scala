@@ -4,7 +4,7 @@ import orca.OrcaFlowException
 import orca.effect.{Clock, Processes}
 import orca.events.OrcaListener
 import orca.concurrency.releaseAfterScope
-import orca.prelude.{catching, discard}
+import orca.prelude.{catching, discard, utf8Bytes}
 import orca.subprocess.PipedCliProcess
 import ox.ResourceScope
 
@@ -51,3 +51,6 @@ private[backend] object SubprocessSpawn:
       process.writeLine(prompt)
       process.closeStdin()
     send().catching[java.io.IOException].discard
+
+  /** The UTF-8 size of `prompt` as [[sendPrompt]] writes it. */
+  def promptBytes(prompt: String): Int = utf8Bytes(prompt).length + 1

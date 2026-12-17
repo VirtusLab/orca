@@ -249,12 +249,14 @@ class GeminiBackendTest extends munit.FunSuite:
       assert(args.contains("--resume"), args.toString.take(300))
       assertPromptSentOverStdin(args, resumed)
 
-  test("a prompt over gemini's stdin limit fails before spawning"):
+  test(
+    "a prompt the folded guidance pushes over gemini's stdin limit fails before spawning"
+  ):
     val runner = new SpawnStubCliRunner(List(successfulProcess()))
     withBackend(runner): backend =>
       val _ = intercept[GeminiPrompt.TooLarge]:
         backend.runAutonomous(
-          "x" * GeminiPrompt.MaxStdinBytes,
+          "x" * (GeminiPrompt.MaxStdinBytes - 1),
           clientSid,
           AgentConfig()
         )
