@@ -1092,7 +1092,11 @@ class ReviewAndFixTest extends munit.FunSuite:
 
   /** What a skipped whole-run review with no seeds returns. */
   private val skippedWholeRunReview =
-    OpenFindings(Nil, skipped = Some(SkippedReview.NoStartingCommit))
+    OpenFindings(
+      Nil,
+      skipped = Some(SkippedReview.NoStartingCommit),
+      notAProblem = Nil
+    )
 
   test("a whole-run review with no recorded starting commit is skipped"):
     // Without a base, diffing against anything else would review the wrong
@@ -1245,7 +1249,8 @@ class ReviewAndFixTest extends munit.FunSuite:
       result,
       OpenFindings(
         List(declinedNit("S1", "the shape is deliberate")),
-        skipped = None
+        skipped = None,
+        notAProblem = Nil
       )
     )
 

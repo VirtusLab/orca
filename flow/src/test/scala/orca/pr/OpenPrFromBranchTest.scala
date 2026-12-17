@@ -113,7 +113,8 @@ class OpenPrFromBranchTest extends FunSuite:
         None
       )
     ),
-    skipped = None
+    skipped = None,
+    notAProblem = Nil
   )
 
   test("openPrFromBranch runs push, summarise, create as three ordered stages"):
@@ -289,7 +290,8 @@ class OpenPrFromBranchTest extends FunSuite:
           None
         )
       ),
-      skipped = None
+      skipped = None,
+      notAProblem = Nil
     )
     val body = run("stub-diff", open).prBody
     assert(

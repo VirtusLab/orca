@@ -8,6 +8,7 @@ class ReviewSchemaParityTest extends orca.json.SchemaParitySuite:
   parity[ReviewFinding]
   parity[OpenReason]
   parity[OpenFinding]
+  parity[RejectedFinding]
   parity[OpenFindings]
   parity[ReviewerFindings]
   parity[ReviewReport]
