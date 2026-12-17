@@ -52,3 +52,55 @@ class ReviewFormattingTest extends munit.FunSuite:
         !rendered.contains("src/main/Foo.scala:"),
       s"expected a file-only location with no line; got: $rendered"
     )
+
+  test("formatOpenFindings splits open, follow-ups and not-a-problem"):
+    val rendered = formatOpenFindings(
+      open = List(
+        OpenFinding(
+          FindingId("R1.I1.1"),
+          Title("Cache the parser"),
+          OpenReason.OutOfScope("not part of the request"),
+          None
+        ),
+        OpenFinding(
+          FindingId("R1.I1.2"),
+          Title("Null check missing"),
+          OpenReason.NoFixes,
+          Some(Location("src/main/Foo.scala", Some(42)))
+        )
+      ),
+      notAProblem = List(
+        RejectedFinding(Title("Rename foo"), None, "foo is the public name")
+      )
+    )
+    assertEquals(
+      rendered,
+      Some(
+        s"""Findings still open (1):
+           |  - Null check missing
+           |    at src/main/Foo.scala:42
+           |    ${OpenReason.NoFixes.describe}
+           |Follow-ups (1):
+           |  - Cache the parser
+           |    not part of the request
+           |Rejected as not a problem (1):
+           |  - Rename foo
+           |    foo is the public name""".stripMargin
+      )
+    )
+
+  test("formatOpenFindings prints a rejection-only exit"):
+    val rendered = formatOpenFindings(
+      open = Nil,
+      notAProblem = List(
+        RejectedFinding(Title("Rename foo"), None, "foo is the public name")
+      )
+    )
+    assertEquals(
+      rendered,
+      Some(
+        """Rejected as not a problem (1):
+          |  - Rename foo
+          |    foo is the public name""".stripMargin
+      )
+    )

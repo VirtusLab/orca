@@ -518,7 +518,11 @@ object FlowCanary:
           )
       val _ = openPrIfGitHub(
         summarisingAgent = claude.haiku,
-        openFindings = OpenFindings(perEpic.flatMap(_.findings), skipped = None)
+        openFindings = OpenFindings(
+          perEpic.flatMap(_.findings),
+          skipped = None,
+          notAProblem = Nil
+        )
       )
 
   /** `resolve.sc`: optional issue → triage → reject comment, or reproduce /

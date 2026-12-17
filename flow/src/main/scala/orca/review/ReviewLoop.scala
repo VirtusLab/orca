@@ -84,8 +84,8 @@ private[review] val SinglePassMessage: String =
   "Fixes applied; not reviewing again"
 
 /** End a loop: announce `headline`, then the closing block naming everything
-  * `open` still holds and why ([[formatOpenFindings]]), and return `open` as
-  * the loop's result.
+  * `open` still holds and why, and what the fixer rejected as not a problem
+  * ([[formatOpenFindings]]), and return both as the loop's result.
   *
   * Every exit of the loop ends here, because the returned [[OpenFindings]] is
   * the one thing a run's callers discard — without this the record would exist
@@ -96,11 +96,12 @@ private[review] val SinglePassMessage: String =
   */
 private def exitWith(
     headline: String,
-    open: List[OpenFinding]
+    open: List[OpenFinding],
+    notAProblem: List[RejectedFinding]
 )(using FlowContext): OpenFindings =
   orca.display(headline)
-  formatOpenFindings(open).foreach(orca.display)
-  OpenFindings(open, skipped = None)
+  formatOpenFindings(open, notAProblem).foreach(orca.display)
+  OpenFindings(open, skipped = None, notAProblem = notAProblem)
 
 /** `existing` with `additions` merged in, keyed by [[FindingId]]: an id
   * `existing` already carries is refreshed with the latest reason in place, a
@@ -357,7 +358,7 @@ def reviewAndFixLoop(
         )
       )
       // The seeds stay in: nothing after this loop reports them.
-      OpenFindings(seededOpen, skipped = Some(skipped))
+      OpenFindings(seededOpen, skipped = Some(skipped), notAProblem = Nil)
     case Right(source) =>
       new ReviewFixLoop(
         ReviewLoopConfig(
@@ -821,7 +822,7 @@ private[review] class ReviewFixLoop(
         keyed = evaluated.findings
       )
       if findings.isEmpty then
-        exitWith(cleanExitMessage(accumulated, round), accumulated)
+        exitWith(cleanExitMessage(accumulated, round), accumulated, Nil)
       else
         shape match
           // Round N follows N - 1 fix turns.
@@ -831,7 +832,8 @@ private[review] class ReviewFixLoop(
               recordOpen(
                 accumulated,
                 findings.map(_.open(OpenReason.CapReached(max)))
-              )
+              ),
+              Nil
             )
           case _ =>
             val next = shape.afterFix
@@ -839,7 +841,8 @@ private[review] class ReviewFixLoop(
             if outcome.fixed.isEmpty then
               exitWith(
                 FixerHaltMessage,
-                recordOpen(accumulated, outcome.stillOpen(OpenReason.NoFixes))
+                recordOpen(accumulated, outcome.stillOpen(OpenReason.NoFixes)),
+                Nil
               )
             else
               next match
@@ -874,7 +877,8 @@ private[review] class ReviewFixLoop(
       recheckAfterFix(state.lintChat, fixTurnOpen, round = round + 1)
     exitWith(
       SinglePassMessage,
-      recordOpen(accumulated, fixTurnOpen ++ stillFailing)
+      recordOpen(accumulated, fixTurnOpen ++ stillFailing),
+      Nil
     )
 
   /** Re-run the lint gate and the checks over the fix turn's edits — the

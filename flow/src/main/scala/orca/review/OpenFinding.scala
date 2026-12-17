@@ -8,13 +8,18 @@ import orca.util.TextUtil
 /** Why a finding is still open when the run ends — one case per way the loops
   * leave one behind, plus [[OpenReason.Custom]] for what a flow records itself.
   * [[describe]] is the sentence a reader of the PR body or of the exit block
-  * sees; nothing but [[OpenReason.Declined]] takes its words from a model, so a
-  * run summary can count the rest by case.
+  * sees; only [[OpenReason.Declined]] and [[OpenReason.OutOfScope]] take their
+  * words from a model, so a run summary can count the rest by case.
   */
 enum OpenReason derives JsonData:
   /** The fixer considered the finding and refused it, in `text`, its own words.
     */
   case Declined(text: String)
+
+  /** The fixer judged it real but outside what the user asked for, in `text`,
+    * its own words: a follow-up, listed apart from the other open findings.
+    */
+  case OutOfScope(text: String)
 
   /** The fixer neither fixed nor declined it, on a turn where it claimed no fix
     * at all — so the loop halted rather than reviewing again.
@@ -39,8 +44,14 @@ enum OpenReason derives JsonData:
   /** A flow's own review policy left it open, in `text`, the flow's words. */
   case Custom(text: String)
 
+  /** A follow-up for the user rather than an open finding of this change. */
+  def isFollowUp: Boolean = this match
+    case OutOfScope(_) => true
+    case _             => false
+
   def describe: String = this match
     case Declined(text)        => text
+    case OutOfScope(text)      => text
     case NoFixes               => "fixer reported no fixes"
     case Unaccounted           => "fixer did not report on it"
     case CapReached(max)       => s"max fix turns ($max) reached"
@@ -68,8 +79,8 @@ case class OpenFinding(
     */
   def titleLine: String = oneLine(title.value)
 
-  /** [[titleLine]] for the reason's prose, which a declined entry takes from a
-    * model.
+  /** [[titleLine]] for the reason's prose, which a declined or out-of-scope
+    * entry takes from a model.
     */
   def reasonLine: String = oneLine(reason.describe)
 
@@ -90,7 +101,7 @@ object OpenFinding:
       location
     )
 
-private def oneLine(text: String): String =
+private[review] def oneLine(text: String): String =
   TextUtil.collapseWhitespace(text.trim)
 
 /** Why a review never ran, so nothing it would have found is in the record. */
@@ -105,17 +116,22 @@ enum SkippedReview derives JsonData:
 
 /** The run's record of what its review left open, one entry per finding however
   * many rounds reported it, and whether the review was skipped — in which case
-  * `findings` holds only what the loop was seeded with.
+  * `findings` holds only what the loop was seeded with. `notAProblem` holds the
+  * findings the fixer rejected, for a later loop's reviewers.
   */
 case class OpenFindings(
     findings: List[OpenFinding],
-    skipped: Option[SkippedReview]
+    skipped: Option[SkippedReview],
+    notAProblem: List[RejectedFinding]
 ) derives JsonData:
-  /** Nothing to report: every finding resolved, and the review ran. */
+  /** Nothing to report: nothing open, and the review ran. `notAProblem` doesn't
+    * count — those findings are resolved and never reach the PR.
+    */
   def isEmpty: Boolean = findings.isEmpty && skipped.isEmpty
 
 object OpenFindings:
-  val empty: OpenFindings = OpenFindings(Nil, skipped = None)
+  val empty: OpenFindings =
+    OpenFindings(Nil, skipped = None, notAProblem = Nil)
 
   /** Silent — the fix loop prints these itself when it exits. */
   given Announce[OpenFindings] = Announce.from(_ => "")
