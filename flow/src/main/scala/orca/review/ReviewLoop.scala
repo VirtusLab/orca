@@ -284,14 +284,19 @@ private case class RoundOutcome(
   * Everything still open goes to the next round's reviewers, each with the
   * reason recorded for it, so a reviewer knows a finding was considered and
   * refused rather than missed — the one thing in the loop it could not have
-  * worked out by reading the code. The `fixed` titles do not: a reviewer told
-  * its finding was fixed is handed the answer it exists to work out for itself.
-  * A refusal the fixer later reverses drops out of that set the round the fix
-  * is observed.
+  * worked out by reading the code. Follow-ups (out of scope) are listed apart,
+  * to be reported again only if they belong to this change. So are the findings
+  * rejected as not a problem, without ids: a reviewer that thinks one is real
+  * reports it again as a new finding. The `fixed` titles are not shown: a
+  * reviewer told its finding was fixed is handed the answer it exists to work
+  * out for itself. A refusal the fixer later reverses drops out of the open set
+  * the round the fix is observed.
   *
   * Nothing still open is lost at any exit: whatever the fixer declined, judged
   * out of scope or left unaccounted for comes back in the returned
-  * [[OpenFindings]] with a reason, and is printed at the exit.
+  * [[OpenFindings]] with a reason, and is printed at the exit. Its
+  * `notAProblem` holds `priorNotAProblem` plus this loop's own rejections, also
+  * when the review is skipped.
   */
 def reviewAndFixLoop(
     coderSession: FlowSession,
@@ -352,7 +357,15 @@ def reviewAndFixLoop(
       * names still points at the code. Two entries stay two unless they share
       * title and location, which makes them one defect.
       */
-    priorOpenFindings: List[OpenFinding] = Nil
+    priorOpenFindings: List[OpenFinding] = Nil,
+    /** What earlier reviews' fixers rejected as not a problem — typically
+      * [[OpenFindings.notAProblem]] of per-task [[reviewThenFix]] calls. Shown
+      * to reviewers from round one, so one that disagrees can report the
+      * finding again, and returned in [[OpenFindings.notAProblem]] alongside
+      * this loop's own. One entry per title and location, with the latest
+      * reason.
+      */
+    priorNotAProblem: List[RejectedFinding] = Nil
 )(using
     ctx: FlowContext,
     ev: InStage,
@@ -361,6 +374,7 @@ def reviewAndFixLoop(
     host: Host
 ): OpenFindings =
   val seededOpen = IdentifiedFinding.withSeedIds(priorOpenFindings)
+  val seededNotAProblem = recordRejected(Nil, priorNotAProblem)
   // Resolved at loop entry, so the loop carries a plain commit hash rather
   // than `fc`.
   ReviewDiff.resolve(diff) match
@@ -374,7 +388,11 @@ def reviewAndFixLoop(
         )
       )
       // The seeds stay in: nothing after this loop reports them.
-      OpenFindings(seededOpen, skipped = Some(skipped), notAProblem = Nil)
+      OpenFindings(
+        seededOpen,
+        skipped = Some(skipped),
+        notAProblem = seededNotAProblem
+      )
     case Right(source) =>
       new ReviewFixLoop(
         ReviewLoopConfig(
@@ -389,7 +407,7 @@ def reviewAndFixLoop(
           fixInstructions = fixInstructions,
           diffSource = source
         )
-      ).drive(LoopShape.Converge(maxFixTurns), seededOpen)
+      ).drive(LoopShape.Converge(maxFixTurns), seededOpen, seededNotAProblem)
 
 /** One review round over the enclosing stage's changes and, if it found
   * anything, one fix turn — then done. The fixer's `fixed` claims are taken on
@@ -442,7 +460,7 @@ def reviewThenFix(
       fixInstructions = ReviewLoopPrompts.Fix,
       diffSource = ReviewDiffSource.stage(ctx.git, fc.stageBaseCommit)
     )
-  ).drive(LoopShape.SinglePass, priorOpen = Nil)
+  ).drive(LoopShape.SinglePass, priorOpen = Nil, priorNotAProblem = Nil)
 
 /** The format commands an entry point runs each round, resolved at entry (ADR
   * 0019) so what it hands the loop is plain data.
@@ -535,12 +553,14 @@ private[review] class ReviewFixLoop(
     *
     * The diff is sampled once per call so every reviewer in the round sees the
     * same payload. `open` is every finding still open — each with the reason
-    * recorded for it — delivered to this round's reviewers.
+    * recorded for it — and `notAProblem` every finding the fixer rejected as
+    * not a problem, both delivered to this round's reviewers.
     */
   private def runReviewersAndLint(
       active: List[RosterEntry],
       currentState: ReviewLoopState,
-      open: List[OpenFinding]
+      open: List[OpenFinding],
+      notAProblem: List[RejectedFinding]
   )(using Host): RoundOutcome =
     // A resumed reviewer that isn't handed the change set falls back to its own
     // `git diff HEAD`, which is empty as soon as the fixer commits — and an
@@ -561,7 +581,15 @@ private[review] class ReviewFixLoop(
         val stored = currentState.sessions.get(e.id)
         () =>
           val (result, session) =
-            ReviewerTurn.run(e, stored, current, framing, open, round)
+            ReviewerTurn.run(
+              e,
+              stored,
+              current,
+              framing,
+              open,
+              notAProblem,
+              round
+            )
           AgentOutcome.Reviewer(
             RoundContribution(
               e,
@@ -700,12 +728,14 @@ private[review] class ReviewFixLoop(
     * a loop.
     *
     * `open` is what the round's reviewers are shown as still open, each with
-    * the reason recorded for it.
+    * the reason recorded for it, and `notAProblem` what they are shown as
+    * rejected by the fixer.
     */
   private def evaluate(
       state: ReviewLoopState,
       selectRound: List[ReviewBatch] -> List[RosterEntry],
-      open: List[OpenFinding]
+      open: List[OpenFinding],
+      notAProblem: List[RejectedFinding]
   )(using WorkspaceWrite, Host): RoundOutcome =
     // Format before reviewing so the implementation's and each fix's edits are
     // cleaned up before reviewers and the lint see them, and the committed tree
@@ -740,7 +770,7 @@ private[review] class ReviewFixLoop(
       ctx.emit(
         OrcaEvent.Step("reviewer selection returned no reviewers this round")
       )
-    val reviewed = runReviewersAndLint(active, state, open)
+    val reviewed = runReviewersAndLint(active, state, open, notAProblem)
     reviewed.copy(findings = reviewed.findings ++ checkFindings)
 
   // Routed through the durable [[FlowSession]] door: a coder whose backend
@@ -806,14 +836,16 @@ private[review] class ReviewFixLoop(
     * problem leaves the open set and is returned in
     * [[OpenFindings.notAProblem]].
     *
-    * `priorOpen` starts the open set, each entry already given its id — see
-    * [[reviewAndFixLoop]]'s `priorOpenFindings`.
+    * `priorOpen` starts the open set, each entry already given its id, and
+    * `priorNotAProblem` the not-a-problem list — see [[reviewAndFixLoop]]'s
+    * `priorOpenFindings` and `priorNotAProblem`.
     *
     * `fc`/`ws` are method parameters, not fields — see the file header.
     */
   def drive(
       shape: LoopShape,
-      priorOpen: List[OpenFinding]
+      priorOpen: List[OpenFinding],
+      priorNotAProblem: List[RejectedFinding]
   )(using fc: FlowControl, ws: WorkspaceWrite, host: Host): OpenFindings =
     // A progress marker, not a committing stage: the enclosing implement-task
     // stage already names the work and owns the commit (ADR 0018 §2.2).
@@ -840,8 +872,8 @@ private[review] class ReviewFixLoop(
       // reviewer first activated in round three still learns what was settled
       // in round one. Not split per reviewer — a [[FixOutcome]] doesn't say
       // which reviewer reported what. `rejected` is what the fixer judged not
-      // a problem.
-      val evaluated = evaluate(state, selectRound, accumulated)
+      // a problem, shown to the reviewers as well.
+      val evaluated = evaluate(state, selectRound, accumulated, rejected)
       val findings = IdentifiedFinding.identify(
         round = round,
         open = accumulated,
@@ -897,7 +929,7 @@ private[review] class ReviewFixLoop(
                     evaluated.state,
                     round
                   )
-    loop(priorOpen, Nil, 1, ReviewLoopState.empty)
+    loop(priorOpen, priorNotAProblem, 1, ReviewLoopState.empty)
 
   /** End a single pass after a fix turn that fixed something: its fixes go
     * unreviewed, so what the fixer did not report on stays open

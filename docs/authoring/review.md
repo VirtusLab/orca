@@ -43,6 +43,9 @@ Both calls share these parameters:
   [Customising prompts](extending.md#customising-prompts)
 - `reviewerSelection` (`reviewAndFixLoop` only): how reviewers are picked each
   round, see [Selecting reviewers per round](#selecting-reviewers-per-round)
+- `priorNotAProblem` (`reviewAndFixLoop` only): findings an earlier review's
+  fixer rejected as not a problem, usually `xs.flatMap(_.notAProblem)` of the
+  per-task results; they are shown to the reviewers from round one
 
 The built-in flows use `reviewThenFix` after each task, because the final
 review sees that code again anyway. They end with a single `reviewAndFixLoop`
@@ -68,6 +71,10 @@ round that hit the cap, or when lint or a check still fails on it. Hand the
 result to the PR step, which lists the entries in the PR body, see
 [Pull requests](pull-requests.md). A flow can also add entries of its own with
 `OpenFinding.custom`, see [Gates and checks](gates-and-checks.md).
+
+The result's `notAProblem` lists the findings the fixer rejected as not a
+problem, with its reasons: those given in `priorNotAProblem` plus the loop's
+own. They are resolved, so they never reach the PR body.
 
 ## What reviewers see
 
@@ -114,7 +121,9 @@ the current diff.
 ### Later rounds
 
 A reviewer keeps its conversation across rounds, so it still has every diff it
-was sent before. Each later round it gets the findings still open, and one of:
+was sent before. Each later round it gets the findings still open, those
+rejected as not a problem (with the fixer's reason, so a reviewer that disagrees
+can report one again as a new finding), and one of:
 
 - **nothing new**, when the diff is the same as the last one it got. It is told
   to check the code to see whether its findings still stand. An `InFile` diff

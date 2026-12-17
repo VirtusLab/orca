@@ -71,7 +71,8 @@ object ReviewLoopPrompts:
     * never instead of it: it only lets a reviewer read the repo at that commit,
     * and a reviewer with no way to do so is unaffected.
     *
-    * `open` matters for a reviewer first activated after round one — see
+    * `open` and `notAProblem` matter for a reviewer first activated after round
+    * one, and for a loop handed an earlier review's record — see
     * [[reviewAndFixLoop]].
     */
   private[review] def initialReview(
@@ -79,7 +80,8 @@ object ReviewLoopPrompts:
       userRequest: String,
       diff: DiffText,
       coverage: DiffCoverage,
-      open: List[OpenFinding]
+      open: List[OpenFinding],
+      notAProblem: List[RejectedFinding]
   ): String =
     PromptResource.render(
       InitialReviewTemplate,
@@ -88,7 +90,7 @@ object ReviewLoopPrompts:
       "diffIntro" -> diffIntro(coverage),
       "diffBlock" -> diffBlock(diff),
       "baseNote" -> baseNote(coverage.base),
-      "openFindings" -> openFindingsBlock(open)
+      "openFindings" -> openFindingsBlock(open, notAProblem)
     )
 
   /** The sentence introducing the initial diff: what the change set covers. A
@@ -150,43 +152,79 @@ object ReviewLoopPrompts:
     * including the base commit, which the initial prompt named and this one
     * therefore doesn't repeat.
     *
-    * `open` is every finding still open, each with the reason recorded for it —
-    * see [[reviewAndFixLoop]].
+    * `open` is every finding still open, each with the reason recorded for it,
+    * and `notAProblem` every finding the fixer rejected as not a problem — see
+    * [[reviewAndFixLoop]].
     */
   private[review] def reReview(
       changes: ReReviewChanges,
-      open: List[OpenFinding]
+      open: List[OpenFinding],
+      notAProblem: List[RejectedFinding]
   ): String =
     PromptResource.render(
       ReReviewTemplate,
       "changes" -> changesBlock(changes),
-      "openFindings" -> openFindingsBlock(open)
+      "openFindings" -> openFindingsBlock(open, notAProblem)
     )
 
-  /** The findings still open as a paragraph after the change set, carrying its
-    * own leading blank line for the same reason as [[baseNote]].
+  /** What earlier rounds left behind, as paragraphs after the change set,
+    * carrying their own leading blank line for the same reason as [[baseNote]]:
+    * the findings still open, the follow-ups (open findings the fixer judged
+    * out of scope), and the findings the fixer rejected as not a problem — each
+    * part omitted when empty.
     *
     * Worded as a record of what happened rather than a verdict on the finding.
     * A reviewer told "this was settled" would stop checking, which is the
     * failure this block exists to avoid — the point is to save a round on
     * findings that were already answered, not to withdraw them.
     *
-    * Each entry leads with its [[FindingId]], the only place ids are shown: a
-    * reviewer names it in `reopens` so a re-report is matched to the entry
-    * however it is worded.
+    * Open entries lead with their [[FindingId]], the only place ids are shown:
+    * a reviewer names it in `reopens` so a re-report is matched to the entry
+    * however it is worded. Not-a-problem entries have no id — nothing tracks
+    * them, so a re-report is a new finding.
     */
-  private def openFindingsBlock(open: List[OpenFinding]): String =
-    if open.isEmpty then ""
-    else
-      "\n\nThese findings were reported earlier and are still open. This is " +
-        s"the reason recorded for each:\n\n${openFindingLines(open)}" +
-        "\n\nIf you report one of them again, however you word it, set " +
-        "`reopens` to its id (the text in its brackets)." +
-        "\n\nThat is a record of what happened, not a ruling. If you still " +
-        "think a finding is real, report it again and say why the reason is " +
-        "wrong. \"The plan chose this\" is not on its own a sufficient " +
-        "answer for a finding in the always-report categories below — " +
-        "re-report such a finding."
+  private def openFindingsBlock(
+      open: List[OpenFinding],
+      notAProblem: List[RejectedFinding]
+  ): String =
+    val (followUps, stillOpen) = open.partition(_.reason.isFollowUp)
+    val parts = List(
+      Option.when(stillOpen.nonEmpty)(stillOpenPart(stillOpen)),
+      Option.when(followUps.nonEmpty)(followUpsPart(followUps)),
+      Option.when(notAProblem.nonEmpty)(notAProblemPart(notAProblem))
+    ).flatten
+    if parts.isEmpty then ""
+    else (parts :+ PlanIsNoAnswer).map("\n\n" + _).mkString
+
+  private def stillOpenPart(open: List[OpenFinding]): String =
+    "These findings were reported earlier and are still open. This is the " +
+      s"reason recorded for each:\n\n${openFindingLines(open)}" +
+      "\n\nIf you report one of them again, however you word it, set " +
+      "`reopens` to its id (the text in its brackets)." +
+      "\n\nThat is a record of what happened, not a ruling. If you still " +
+      "think a finding is real, report it again and say why the reason is " +
+      "wrong."
+
+  private def followUpsPart(followUps: List[OpenFinding]): String =
+    "These findings were recorded as follow-ups for the user: real, but " +
+      "outside what the user asked for. This is the reason recorded for " +
+      s"each:\n\n${openFindingLines(followUps)}" +
+      "\n\nReport one of them again only if it belongs to this change, and " +
+      "then set `reopens` to its id."
+
+  private def notAProblemPart(notAProblem: List[RejectedFinding]): String =
+    val lines = notAProblem
+      .map(r => s"- ${entry(r.titleLine, r.location, r.reasonLine)}")
+      .mkString("\n")
+    "The fixer judged these findings not a problem, for the reason given with " +
+      s"each:\n\n$lines\n\nIf you think one is real, report it again as a " +
+      "new finding and say why the reason is wrong."
+
+  // Applies to every refusal above: declined, out of scope or not a problem.
+  private val PlanIsNoAnswer: String =
+    "\"The plan chose this\" is not on its own a sufficient answer for a " +
+      "finding in the always-report categories below — re-report such a " +
+      "finding."
 
   /** One bullet per entry: id, title, where it points, reason — each on one
     * line.
@@ -194,9 +232,16 @@ object ReviewLoopPrompts:
   private def openFindingLines(open: List[OpenFinding]): String =
     open
       .map: f =>
-        val where = f.location.fold("")(l => s" (at ${l.text})")
-        s"- [${f.id.value}] ${f.titleLine}$where: ${f.reasonLine}"
+        s"- [${f.id.value}] ${entry(f.titleLine, f.location, f.reasonLine)}"
       .mkString("\n")
+
+  private def entry(
+      title: String,
+      location: Option[Location],
+      reason: String
+  ): String =
+    val where = location.fold("")(l => s" (at ${l.text})")
+    s"$title$where: $reason"
 
   private def changesBlock(changes: ReReviewChanges): String =
     changes match
