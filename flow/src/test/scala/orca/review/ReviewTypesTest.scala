@@ -117,7 +117,7 @@ class ReviewTypesTest extends munit.FunSuite:
         OpenFinding(
           FindingId("R1.I1.1"),
           Title("Null check missing"),
-          OpenReason.CapReached(3),
+          OpenReason.OutOfScope("the request is about the CLI flags"),
           None
         )
       ),

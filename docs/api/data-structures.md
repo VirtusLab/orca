@@ -92,8 +92,8 @@ Two handles represent a conversation with an agent.
 - **`orca.review.ReviewResult(findings)`** is what one reviewer, the lint gate
   or a check returns: a list of findings. `ReviewResult.empty` is a clean
   result.
-- **`orca.review.OpenFindings(findings, skipped, notAProblem)`** is what a
-  review loop leaves open once it halts. Each
+- **`orca.review.OpenFindings(findings, skipped, notAProblem)`** is a review
+  loop's result once it halts; `findings` is what it left open. Each
   `OpenFinding(id, title, reason, location)` carries an `OpenReason`, one of:
   - `Declined(text)`: the fixer could not fix it here, in its own words
   - `OutOfScope(text)`: the fixer judged it real but outside the user's

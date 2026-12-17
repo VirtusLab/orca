@@ -4,6 +4,12 @@ import orca.util.TextUtil
 
 // Rendering of review outcomes into `Step`-body text for the event log.
 
+/** `text` on one line: model-written titles and reasons can carry their own
+  * line breaks, which would split a bullet.
+  */
+private[review] def oneLine(text: String): String =
+  TextUtil.collapseWhitespace(text.trim)
+
 /** Wrap width shared by every renderer here, so one run's output lines up. */
 private val WrapWidth: Int = 74
 
@@ -74,11 +80,11 @@ private[review] def formatOpenFindings(
     open: List[OpenFinding],
     notAProblem: List[RejectedFinding]
 ): Option[String] =
-  val (followUps, stillOpen) = open.partition(_.reason.isFollowUp)
+  val (followUps, inScopeFindings) = open.partition(_.reason.isFollowUp)
   val sections = List(
     exitSection(
       "Findings still open",
-      stillOpen.map(f => (f.titleLine, f.location, f.reasonLine))
+      inScopeFindings.map(f => (f.titleLine, f.location, f.reasonLine))
     ),
     exitSection(
       "Follow-ups",

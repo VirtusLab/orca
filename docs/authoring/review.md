@@ -64,8 +64,9 @@ stage("Final review"):
 
 ## What comes back
 
-Both calls return [`OpenFindings`](../api/data-structures.md#review): every
-finding the review left open, each with a reason. The fixer answers each
+Both calls return [`OpenFindings`](../api/data-structures.md#review), the
+review's result: its `findings` are every finding the review left open, each
+with a reason. The fixer answers each
 finding with one of four verdicts: fixed, declined (real, but it can't fix it
 here), out of scope (real, but outside the user's request) or not a problem (a
 false positive, already handled, or in conflict with another fix). A finding

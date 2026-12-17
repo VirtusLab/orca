@@ -32,7 +32,7 @@ import orca.prelude.NonFatal
   * [[openPrFromBranch]], which throws instead.
   *
   * Whatever happens to the PR, `openFindings` is also printed to the run output
-  * under the same heading as in the PR body.
+  * ([[reportOpenFindings]]) in the sections the PR body gets.
   *
   * Parameters are [[openPrFromBranch]]'s, passed straight through —
   * `openFindings` included, so a PR opened here lists what the run's review

@@ -84,8 +84,8 @@ in the [developer glossary](developers.md).
   reviewers see it and may report it again.
 - **open finding** — An open finding is a finding the review ended without
   resolving, follow-ups included.
-- **`OpenFindings`** — `OpenFindings` is what a review returns: the findings it
-  left open. See [Data structures](../api/data-structures.md#review).
+- **`OpenFindings`** — `OpenFindings` is a review's result: the findings it
+  left open, and the ones the fixer rejected as not a problem. See [Data structures](../api/data-structures.md#review).
 - **gate** — A gate is a stack command: `format`, `lint` or `test`. The lint
   gate runs each review round.
 - **stack settings** — The stack settings are the project's gate commands,

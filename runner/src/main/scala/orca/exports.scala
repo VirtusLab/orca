@@ -65,7 +65,7 @@ export orca.plan.{
 // orcaCommentMarker is the idempotency marker gh.upsertComment keys on;
 // recordOpenedPr is for a flow that opens its PR with a bare gh.createPr, and
 // bodyWithOpenFindings builds that PR's body and reportOpenFindings prints
-// the same section to the run output.
+// the same sections to the run output.
 export orca.pr.{
   bodyWithOpenFindings,
   reportOpenFindings,

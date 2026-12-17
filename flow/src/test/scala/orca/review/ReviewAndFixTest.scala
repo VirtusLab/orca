@@ -167,6 +167,42 @@ class ReviewAndFixTest extends munit.FunSuite:
       emitted.mkString("\n")
     )
 
+  test("the exit block names what the fixer rejected as not a problem"):
+    val steps = new ReviewLoopFixture.StepCapture
+    val run = ReviewLoopFixture.run(steps.dispatcher)
+    import run.given
+    val reviewer = new FakeAgent(
+      name = "loud",
+      outputs = List(ReviewResult(List(finding("nit"))), ReviewResult.empty)
+    )
+    val coder = new FakeAgent(
+      name = "coder",
+      outputs = List(
+        FixOutcome(
+          fixed = Nil,
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = List(DeclinedFinding(Title("nit"), "a false alarm"))
+        )
+      )
+    )
+    val _ = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(coder),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    val emitted = steps.messages
+    assert(
+      emitted.contains(
+        """Rejected as not a problem (1):
+          |  - nit
+          |    a false alarm""".stripMargin
+      ),
+      emitted.mkString("\n")
+    )
+
   test("a clean exit still names what the fixer declined in an earlier round"):
     // The reviewer drops the finding once it is told the fixer refused it, so
     // the last round comes back clean while the refusal is still open. The
