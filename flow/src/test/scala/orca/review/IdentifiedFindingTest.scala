@@ -4,21 +4,23 @@ import orca.plan.Title
 
 class IdentifiedFindingTest extends munit.FunSuite:
 
-  private def open(id: String, title: String, file: String): OpenFinding =
-    OpenFinding(
-      FindingId(id),
-      Title(title),
-      OpenReason.NoFixes,
-      Some(Location(file, None))
-    )
+  private def at(file: String, line: Int): Option[Location] =
+    Some(Location(file, Some(line)))
+
+  private def open(
+      id: String,
+      title: String,
+      location: Option[Location]
+  ): OpenFinding =
+    OpenFinding(FindingId(id), Title(title), OpenReason.NoFixes, location)
 
   private def reported(
       title: String,
-      file: String,
+      location: Option[Location],
       reopens: Option[String] = None
   ): ReviewFinding =
     finding(title).copy(
-      location = Some(Location(file, None)),
+      location = location,
       reopens = reopens.map(FindingId(_))
     )
 
@@ -37,84 +39,86 @@ class IdentifiedFindingTest extends munit.FunSuite:
   test("a finding naming an open id takes it, whatever its title"):
     assertEquals(
       idsOf(
-        List(open("R1.I1.1", "leaks a handle", "A.scala")),
-        reported("stream left open", "B.scala", reopens = Some("R1.I1.1"))
+        List(open("R1.I1.1", "leaks a handle", at("A.scala", 3))),
+        reported("stream left open", at("B.scala", 9), Some("R1.I1.1"))
       ),
       List(FindingId("R1.I1.1"))
     )
 
-  test("a finding naming an id that is not open falls back to its title"):
+  test("a finding that is an open entry's defect takes its id"):
     assertEquals(
       idsOf(
-        List(open("R1.I1.1", "leaks a handle", "A.scala")),
-        reported("leaks a handle", "A.scala", reopens = Some("R9.I9.9"))
+        List(open("R1.I1.1", "leaks a handle", at("A.scala", 3))),
+        reported("Leaks  a handle", at("A.scala", 3))
       ),
       List(FindingId("R1.I1.1"))
     )
 
-  test("the same title in another file is a new finding"):
+  test("a same-title finding at another line is a new finding"):
+    // A rejected finding re-reported beside an unrelated follow-up must not
+    // take the follow-up's id.
     assertEquals(
       idsOf(
-        List(open("R1.I1.1", "missing test", "A.scala")),
-        reported("missing test", "B.scala")
+        List(
+          OpenFinding(
+            FindingId("R1.I1.2"),
+            Title("leaks a handle"),
+            OpenReason.OutOfScope("later"),
+            at("A.scala", 50)
+          )
+        ),
+        reported("leaks a handle", at("A.scala", 21))
       ),
       List(FindingId("R2.I1.1"))
+    )
+
+  test("a stale reopens id falls back to the exact defect only"):
+    assertEquals(
+      idsOf(
+        List(open("R1.I1.2", "leaks a handle", at("A.scala", 80))),
+        reported("leaks a handle", at("A.scala", 20), Some("R1.I1.1"))
+      ),
+      List(FindingId("R2.I1.1"))
+    )
+
+  test("a stale reopens id still takes the exact defect's id"):
+    assertEquals(
+      idsOf(
+        List(open("R1.I1.2", "leaks a handle", at("A.scala", 80))),
+        reported("leaks a handle", at("A.scala", 80), Some("R1.I1.1"))
+      ),
+      List(FindingId("R1.I1.2"))
     )
 
   test("one round's findings sharing title and location share an id"):
     assertEquals(
       idsOf(
         Nil,
-        reported("missing test", "A.scala"),
-        reported("missing test", "B.scala"),
-        reported("missing test", "A.scala")
+        reported("missing test", at("A.scala", 1)),
+        reported("missing test", at("B.scala", 1)),
+        reported("missing test", at("A.scala", 1))
       ),
       List(FindingId("R2.I1.1"), FindingId("R2.I1.2"), FindingId("R2.I1.1"))
-    )
-
-  test("a title matching two open entries in one file is a new finding"):
-    assertEquals(
-      idsOf(
-        List(
-          open("R1.I1.1", "missing test", "A.scala"),
-          open("R1.I1.2", "missing test", "A.scala")
-        ),
-        reported("missing test", "A.scala")
-      ),
-      List(FindingId("R2.I1.1"))
-    )
-
-  test("an entry two different findings match by title reopens neither"):
-    // Which of them the entry was cannot be told, so both are new.
-    val lines = List(10, 50).map: line =>
-      finding("missing null check")
-        .copy(location = Some(Location("Foo.scala", Some(line))))
-    assertEquals(
-      idsOf(List(open("R1.I1.1", "missing null check", "Foo.scala")), lines*),
-      List(FindingId("R2.I1.1"), FindingId("R2.I1.2"))
     )
 
   test("a copy of a defect without `reopens` shares the id another names"):
     assertEquals(
       idsOf(
-        List(open("R1.I1.1", "leaks a handle", "A.scala")),
-        reported("stream left open", "A.scala"),
-        reported("stream left open", "A.scala", reopens = Some("R1.I1.1"))
+        List(open("R1.I1.1", "leaks a handle", at("A.scala", 3))),
+        reported("stream left open", at("A.scala", 7)),
+        reported("stream left open", at("A.scala", 7), Some("R1.I1.1"))
       ),
       List(FindingId("R1.I1.1"), FindingId("R1.I1.1"))
     )
 
   test(
-    "an entry one finding names and another matches by title goes to the namer"
+    "an entry one finding names and another matches exactly goes to the namer"
   ):
-    // The reworded finding names the entry, so the other one with its old
-    // title elsewhere in the file is a different defect.
     assertEquals(
       idsOf(
-        List(open("R1.I1.1", "missing null check", "Foo.scala")),
-        reported("null deref in parse", "Foo.scala", reopens = Some("R1.I1.1")),
-        finding("missing null check")
-          .copy(location = Some(Location("Foo.scala", Some(50))))
+        List(open("R1.I1.1", "missing null check", at("Foo.scala", 50))),
+        reported("null deref in parse", at("Foo.scala", 9), Some("R1.I1.1")),
+        reported("missing null check", at("Foo.scala", 50))
       ),
       List(FindingId("R1.I1.1"), FindingId("R2.I1.2"))
     )

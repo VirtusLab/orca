@@ -63,7 +63,7 @@ export orca.plan.{
 // orcaCommentMarker is the idempotency marker gh.upsertComment keys on;
 // recordOpenedPr is for a flow that opens its PR with a bare gh.createPr, and
 // bodyWithOpenFindings builds that PR's body and reportOpenFindings prints
-// the same section to the run output.
+// the same sections to the run output.
 export orca.pr.{
   bodyWithOpenFindings,
   reportOpenFindings,
@@ -80,9 +80,9 @@ export orca.pr.{
 // records a flow's own; Lint is constructed at the call site for their `lint`
 // parameter and LintReport is what the summariser-taking `lint` returns;
 // ReviewCheck is implemented for reviewAndFixLoop's `checks`. Location is a
-// ReviewFinding and OpenFinding field type, and SkippedReview an OpenFindings
-// one — needed by any flow that consumes findings. reviewOnce returns a
-// ReviewReport of ReviewerFindings.
+// ReviewFinding and OpenFinding field type, and SkippedReview and
+// RejectedFinding OpenFindings ones — needed by any flow that consumes
+// findings. reviewOnce returns a ReviewReport of ReviewerFindings.
 export orca.review.{
   allReviewers,
   buildReviewers,
@@ -96,6 +96,7 @@ export orca.review.{
   Location,
   OpenFinding,
   OpenFindings,
+  RejectedFinding,
   Reviewer,
   ReviewerAgent,
   ReviewerCatalog,

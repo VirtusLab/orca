@@ -48,9 +48,12 @@ with the reviewers' findings.
 
 Checks run one at a time, after the format commands and before the reviewers
 and the lint gate, so a check that builds or times the code has the machine to
-itself. A check must not modify sources. Keep a finding's title the same across
-rounds and put the measurements in its description, because the loop matches a
-check's finding to the one it already holds by its title and file.
+itself. A check must not modify sources. Keep a finding's title and location
+the same across rounds and put the measurements in its description: the loop
+matches a check's finding to the one it already holds only by its title and
+full location, so a finding whose line moves is a new one unless its `reopens`
+names the open entry. A check that reports one finding per title per file can
+leave the line out of its locations.
 
 With no reviewers at all, the loop just evaluates the check and fixes. For
 example:

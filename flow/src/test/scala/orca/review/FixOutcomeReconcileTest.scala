@@ -24,7 +24,12 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val findings = handed((1 to 10).map(n => s"finding $n")*)
     val reconciled = FixOutcome.reconcile(
       findings,
-      FixOutcome(List(Title("I1.10 finding 10")), Nil)
+      FixOutcome(
+        fixed = List(Title("I1.10 finding 10")),
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem = Nil
+      )
     )
     assertEquals(reconciled.fixed, List(idOf(10)))
 
@@ -32,7 +37,12 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     // The boundary check covers a following letter, not just a digit.
     val reconciled = FixOutcome.reconcile(
       handed("first", "second"),
-      FixOutcome(Nil, List(DeclinedFinding(Title("I1.2C bus timing"), "no")))
+      FixOutcome(
+        fixed = Nil,
+        declined = List(DeclinedFinding(Title("I1.2C bus timing"), "no")),
+        outOfScope = Nil,
+        notAProblem = Nil
+      )
     )
     assertEquals(reconciled.declined, Nil)
     assertEquals(reconciled.unresolvedEchoes, List("I1.2C bus timing"))
@@ -41,8 +51,11 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val reconciled = FixOutcome.reconcile(
       handed("Leaks a handle"),
       FixOutcome(
-        Nil,
-        List(DeclinedFinding(Title("  leaks   a handle "), "by design"))
+        fixed = Nil,
+        declined =
+          List(DeclinedFinding(Title("  leaks   a handle "), "by design")),
+        outOfScope = Nil,
+        notAProblem = Nil
       )
     )
     assertEquals(
@@ -61,8 +74,11 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val reconciled = FixOutcome.reconcile(
       handed("leaks a handle"),
       FixOutcome(
-        List(Title("I1.1 leaks a handle — closed it in a finally block")),
-        Nil
+        fixed =
+          List(Title("I1.1 leaks a handle — closed it in a finally block")),
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem = Nil
       )
     )
     assertEquals(reconciled.fixed, List(idOf(1)))
@@ -71,8 +87,10 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val reconciled = FixOutcome.reconcile(
       handed("leaks a handle"),
       FixOutcome(
-        List(Title("leaks a handle — closed it in a finally block")),
-        Nil
+        fixed = List(Title("leaks a handle — closed it in a finally block")),
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem = Nil
       )
     )
     assertEquals(reconciled.fixed, List(idOf(1)))
@@ -82,7 +100,12 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     // would be a guess; the echo is dropped instead.
     val reconciled = FixOutcome.reconcile(
       handed("leaks a handle", "leaks a handle badly"),
-      FixOutcome(List(Title("leaks a handle badly — fixed")), Nil)
+      FixOutcome(
+        fixed = List(Title("leaks a handle badly — fixed")),
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem = Nil
+      )
     )
     assertEquals(reconciled.fixed, Nil)
     assertEquals(
@@ -93,16 +116,24 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
   test("a finding the fixer claimed twice is one fixed entry"):
     val reconciled = FixOutcome.reconcile(
       handed("real bug"),
-      FixOutcome(List(Title("I1.1 real bug"), Title("real bug")), Nil)
+      FixOutcome(
+        fixed = List(Title("I1.1 real bug"), Title("real bug")),
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem = Nil
+      )
     )
     assertEquals(reconciled.fixed, List(idOf(1)))
 
-  test("a finding echoed in both lists counts as fixed only"):
+  test("a finding both fixed and declined counts as fixed only"):
     val reconciled = FixOutcome.reconcile(
       handed("real bug"),
       FixOutcome(
-        List(Title("real bug")),
-        List(DeclinedFinding(Title("real bug"), "on second thoughts"))
+        fixed = List(Title("real bug")),
+        declined =
+          List(DeclinedFinding(Title("real bug"), "on second thoughts")),
+        outOfScope = Nil,
+        notAProblem = Nil
       )
     )
     assertEquals(reconciled.fixed, List(idOf(1)))
@@ -114,7 +145,12 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     // copy is not dropped from `declined` only to reappear as unaccounted.
     val reconciled = FixOutcome.reconcile(
       handed("duplicate", "duplicate"),
-      FixOutcome(Nil, List(DeclinedFinding(Title("duplicate"), "known")))
+      FixOutcome(
+        fixed = Nil,
+        declined = List(DeclinedFinding(Title("duplicate"), "known")),
+        outOfScope = Nil,
+        notAProblem = Nil
+      )
     )
     assertEquals(
       reconciled.declined,
@@ -132,7 +168,12 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
   test("an echo matching nothing is dropped and its finding left unaccounted"):
     val reconciled = FixOutcome.reconcile(
       handed("real bug"),
-      FixOutcome(Nil, List(DeclinedFinding(Title("something else"), "no")))
+      FixOutcome(
+        fixed = Nil,
+        declined = List(DeclinedFinding(Title("something else"), "no")),
+        outOfScope = Nil,
+        notAProblem = Nil
+      )
     )
     assertEquals(
       reconciled.unaccounted.map(_.finding),
@@ -155,6 +196,146 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     )
     val reconciled = FixOutcome.reconcile(
       twoPlaces,
-      FixOutcome(Nil, List(DeclinedFinding(Title("unused import"), "kept")))
+      FixOutcome(
+        fixed = Nil,
+        declined = List(DeclinedFinding(Title("unused import"), "kept")),
+        outOfScope = Nil,
+        notAProblem = Nil
+      )
     )
     assertEquals(reconciled.declined.map(_.id), List(idOf(1), idOf(2)))
+
+  private val bug: List[DeclinedFinding] =
+    List(DeclinedFinding(Title("real bug"), "a reason"))
+
+  test("a finding both fixed and out of scope counts as fixed only"):
+    val reconciled = FixOutcome.reconcile(
+      handed("real bug"),
+      FixOutcome(
+        fixed = List(Title("real bug")),
+        declined = Nil,
+        outOfScope = bug,
+        notAProblem = Nil
+      )
+    )
+    assertEquals(
+      (reconciled.fixed, reconciled.outOfScope),
+      (List(idOf(1)), Nil)
+    )
+
+  test("a finding both fixed and not a problem counts as fixed only"):
+    val reconciled = FixOutcome.reconcile(
+      handed("real bug"),
+      FixOutcome(
+        fixed = List(Title("real bug")),
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem = bug
+      )
+    )
+    assertEquals(
+      (reconciled.fixed, reconciled.notAProblem),
+      (List(idOf(1)), Nil)
+    )
+
+  test("a finding both declined and out of scope counts as declined only"):
+    val reconciled = FixOutcome.reconcile(
+      handed("real bug"),
+      FixOutcome(
+        fixed = Nil,
+        declined = bug,
+        outOfScope = bug,
+        notAProblem = Nil
+      )
+    )
+    assertEquals(
+      (reconciled.declined.map(_.id), reconciled.outOfScope),
+      (List(idOf(1)), Nil)
+    )
+
+  test("a finding both out of scope and not a problem counts as out of scope"):
+    val reconciled = FixOutcome.reconcile(
+      handed("real bug"),
+      FixOutcome(
+        fixed = Nil,
+        declined = Nil,
+        outOfScope = bug,
+        notAProblem = bug
+      )
+    )
+    assertEquals(
+      (reconciled.outOfScope.map(_.id), reconciled.notAProblem),
+      (List(idOf(1)), Nil)
+    )
+
+  test("an out-of-scope echo matching nothing is an unresolved echo"):
+    val reconciled = FixOutcome.reconcile(
+      handed("other"),
+      FixOutcome(
+        fixed = Nil,
+        declined = Nil,
+        outOfScope = bug,
+        notAProblem = Nil
+      )
+    )
+    assertEquals(reconciled.unresolvedEchoes, List("real bug"))
+
+  test("a not-a-problem echo matching nothing is an unresolved echo"):
+    val reconciled = FixOutcome.reconcile(
+      handed("other"),
+      FixOutcome(
+        fixed = Nil,
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem = bug
+      )
+    )
+    assertEquals(reconciled.unresolvedEchoes, List("real bug"))
+
+  test("a finding both declined and not a problem counts as declined only"):
+    val reconciled = FixOutcome.reconcile(
+      handed("real bug"),
+      FixOutcome(
+        fixed = Nil,
+        declined = bug,
+        outOfScope = Nil,
+        notAProblem = bug
+      )
+    )
+    assertEquals(
+      (reconciled.declined.map(_.id), reconciled.notAProblem),
+      (List(idOf(1)), Nil)
+    )
+
+  test("a rejection whose title names two defects resolves neither"):
+    // Two findings share a title but not a place; a keyless rejection can't
+    // say which one is wrong.
+    val twoPlaces = IdentifiedFinding.identify(
+      round = 1,
+      open = Nil,
+      keyed = KeyedFinding.forAgent(
+        0,
+        List("A.scala", "B.scala").map(file =>
+          finding("missing validation")
+            .copy(location = Some(Location(file, None)))
+        )
+      )
+    )
+    val reconciled = FixOutcome.reconcile(
+      twoPlaces,
+      FixOutcome(
+        fixed = Nil,
+        declined = Nil,
+        outOfScope = Nil,
+        notAProblem =
+          List(DeclinedFinding(Title("missing validation"), "handled"))
+      )
+    )
+    assertEquals(
+      (
+        reconciled.notAProblem,
+        reconciled.unaccounted.size,
+        reconciled.unresolvedEchoes
+      ),
+      (Nil, 2, List("missing validation"))
+    )

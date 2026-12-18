@@ -32,11 +32,11 @@ private[review] object IdentifiedFinding:
   /** Give each of one round's findings its id.
     *
     * A finding takes the id of the open entry it reopens: the one its `reopens`
-    * names, or else the sole open entry with the same title in the same file,
-    * for a reviewer that re-reports without naming the id — unless findings of
-    * different defects in the round all claim that entry; then none takes it by
-    * title. Findings with the same title and location are one defect and share
-    * an id: the entry any of them reopens, or else a new one.
+    * names, or else the sole open entry that is the same defect — unless a
+    * finding of a different defect names that entry. A report at another
+    * location takes an open id only through `reopens`. Findings with the same
+    * title and location are one defect and share an id: the entry any of them
+    * reopens, or else a new one.
     */
   def identify(
       round: Int,
@@ -57,8 +57,8 @@ private[review] object IdentifiedFinding:
       .toMap
     keyed.map(k => IdentifiedFinding(idOfDefect(defectOf(k.finding)), k))
 
-  /** The open entry `finding` reopens; `roundFindings` decide whether a title
-    * match is contested.
+  /** The open entry `finding` reopens; `roundFindings` decide whether another
+    * defect names the entry it matches.
     */
   private def reopened(
       open: List[OpenFinding],
@@ -67,35 +67,29 @@ private[review] object IdentifiedFinding:
   ): Option[FindingId] =
     def named(f: ReviewFinding): Option[FindingId] =
       f.reopens.filter(id => open.exists(_.id == id))
-    def uncontested(id: FindingId): Boolean =
-      roundFindings
-        .filter(f =>
-          named(f).contains(id) ||
-            soleEntryWithTitleInFile(open, f).contains(id)
-        )
-        .map(defectOf)
-        .distinct
-        .size == 1
+    def namedByAnotherDefect(id: FindingId): Boolean =
+      roundFindings.exists(f =>
+        named(f).contains(id) && defectOf(f) != defectOf(finding)
+      )
     named(finding).orElse(
-      soleEntryWithTitleInFile(open, finding).filter(uncontested)
+      soleEntryOfDefect(open, finding).filterNot(namedByAnotherDefect)
     )
 
-  private def soleEntryWithTitleInFile(
+  private def soleEntryOfDefect(
       open: List[OpenFinding],
       finding: ReviewFinding
   ): Option[FindingId] =
-    open.filter(o =>
-      normalisedTitle(o.title.value) == normalisedTitle(finding.title.value) &&
-        o.location.map(_.file) == finding.location.map(_.file)
-    ) match
+    open.filter(o => defect(o.title, o.location) == defectOf(finding)) match
       case List(only) => Some(only.id)
       case _          => None
 
   private def defectOf(f: ReviewFinding): (String, Option[Location]) =
     defect(f.title, f.location)
 
-  /** What makes two findings one defect. */
-  private def defect(
+  /** What makes two findings one defect: the title, compared case- and
+    * whitespace-insensitively, and the location.
+    */
+  def defect(
       title: Title,
       location: Option[Location]
   ): (String, Option[Location]) =

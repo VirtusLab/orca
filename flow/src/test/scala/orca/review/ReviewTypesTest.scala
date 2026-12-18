@@ -45,8 +45,9 @@ class ReviewTypesTest extends munit.FunSuite:
     // `FixRequest`'s renderer keeps a suggestion's own line breaks and indents,
     // so a quoted margin block reaches the prompt as a `|` line.
     val request = FixRequest(
-      "fix these",
-      KeyedFinding.forAgent(
+      instructions = "fix these",
+      userRequest = "add a widget",
+      findings = KeyedFinding.forAgent(
         0,
         List(
           ReviewFinding(
@@ -64,13 +65,14 @@ class ReviewTypesTest extends munit.FunSuite:
     )
 
   test(
-    "the fix prompt puts the instructions and reply format above the findings"
+    "the fix prompt puts the instructions, reply format and user request above the findings"
   ):
     // Every fix turn arrives in this shape; the label is what separates the
     // caller's instructions from the findings under them.
     val request = FixRequest(
-      "fix these",
-      KeyedFinding.forAgent(
+      instructions = "fix these",
+      userRequest = "add a widget",
+      findings = KeyedFinding.forAgent(
         0,
         List(
           ReviewFinding(
@@ -88,6 +90,7 @@ class ReviewTypesTest extends munit.FunSuite:
         .serialize(request)
         .startsWith(
           s"fix these\n\n${FixOutcome.ReplyFormat}\n\n" +
+            "The user's request for this run:\nadd a widget\n\n" +
             "Findings to fix:\nI1.1 Leaks a handle"
         ),
       summon[AgentInput[FixRequest]].serialize(request)
@@ -114,11 +117,18 @@ class ReviewTypesTest extends munit.FunSuite:
         OpenFinding(
           FindingId("R1.I1.1"),
           Title("Null check missing"),
-          OpenReason.CapReached(3),
+          OpenReason.OutOfScope("the request is about the CLI flags"),
           None
         )
       ),
-      skipped = Some(SkippedReview.NoStartingCommit)
+      skipped = Some(SkippedReview.NoStartingCommit),
+      notAProblem = List(
+        RejectedFinding(
+          Title("Rename foo"),
+          Some(Location("src/main/Foo.scala", Some(3))),
+          "foo is the public name"
+        )
+      )
     )
     assertEquals(
       readFromString[OpenFindings](writeToString(original)),

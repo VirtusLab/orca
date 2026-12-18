@@ -71,6 +71,32 @@ zero-fixed halt already bound re-litigation; a damping rule would reintroduce
 silent dropping to solve a cost problem we have not measured. Revisit if real
 runs show the token waste.
 
+> **Amendment (2026-12-17).** The fixer refuses a finding with one of three
+> verdicts, each with a reason: declined (real and in scope, but not fixable
+> here), out of scope (real, but outside the user's request) and not a problem
+> (the finding is wrong). Declined and out-of-scope findings stay open; an
+> out-of-scope one reaches the PR as a follow-up, in its own section. A
+> not-a-problem finding is resolved unless a reviewer reports it again: it
+> leaves the open set, is listed for later reviewers without an id and never
+> reaches the PR. A re-report is a new finding, or reuses the id of a separate
+> open entry or follow-up for the same defect. A fix turn that fixes nothing no
+> longer always halts: a converging loop (`reviewAndFixLoop`) reviews again when
+> the turn rejected a reviewer's finding as not a problem, so the reviewers see
+> the rejection; a single pass still stops. Rejections of what only the lint
+> gate or a check reported don't by themselves trigger another round — lint is
+> summarised afresh every round, and a check repeats its failure on unchanged
+> code, so either would report them again. A persistent disagreement is bounded by the round cap
+> alone, and its last re-report is recorded as `CapReached`.
+> `LoopShape.afterFix` owns the rule.
+
+> **Amendment (2026-12-18).** A finding takes an open entry's id without
+> `reopens` only when it is the same defect (title and location); a report at
+> another location needs `reopens`. This replaces the same-file title fallback
+> of the 2026-09-23 amendment: with rejected findings re-reported as new, that
+> fallback let a re-report take the id of an unrelated follow-up with the same
+> title, and a fix to the re-report then dropped the follow-up.
+> `IdentifiedFinding.identify` owns the rule.
+
 No existing ADR specified the gate, so part 1 amends nothing.
 
 ### 2. Review shape: one pass per task, one verification pass per run
@@ -134,6 +160,13 @@ Reviewer prompts gain:
 > **must always be reported**, and **fix cost is never a reason to withhold or
 > soften a finding**. The intent is unchanged — only the vocabulary, since
 > there is no longer a label to lower.
+
+> **Amendment (2026-12-17).** With three refusals (see part 1's amendment of
+> the same date), the plan-choice rule covers every refusal of a
+> mandatory-category finding, not only a decline, and such a finding can't be
+> out of scope: it counts as within the request, so one the fixer can't fix is
+> declined, with the actual blocker. The fixer's instruction is
+> `flow/src/main/resources/orca/review/prompts/fix.md`.
 
 ### 4. Reviewer-picker inclusion checklists
 

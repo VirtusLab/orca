@@ -36,17 +36,20 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         userRequest = userRequest,
         diff = DiffText.Inline(""),
         coverage = coverage,
-        open = Nil
+        open = Nil,
+        notAProblem = Nil
       )
     )
 
   private def reRendered(
-      open: List[OpenFinding] = Nil
+      open: List[OpenFinding] = Nil,
+      notAProblem: List[RejectedFinding] = Nil
   ): String =
     TextUtil.collapseWhitespace(
       ReviewLoopPrompts.reReview(
         ReReviewChanges.AlreadySeen(LastSent.NoteOnly(DiffSample.empty)),
-        open
+        open,
+        notAProblem
       )
     )
 
@@ -332,7 +335,13 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
   // A caller replacing the fix or selection brief replaces only the policy;
   // the reply format the parsers depend on is sent after it regardless.
   private def fixRequestText(instructions: String): String =
-    summon[AgentInput[FixRequest]].serialize(FixRequest(instructions, Nil))
+    summon[AgentInput[FixRequest]].serialize(
+      FixRequest(
+        instructions = instructions,
+        userRequest = "a request",
+        findings = Nil
+      )
+    )
 
   test("a replaced fix brief still names every field the reply must fill"):
     // The schema is what the reply is held to; a rename on one side alone
@@ -344,6 +353,17 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     fields.foreach: field =>
       assert(schema.contains(s"\"$field\""), s"$field missing from $schema")
       assert(text.contains(s"`$field`"), s"$field missing from: $text")
+
+  test("the default fix brief keeps always-report findings from refusals"):
+    val brief = TextUtil.collapseWhitespace(ReviewLoopPrompts.Fix)
+    assert(
+      brief.contains(
+        s"A finding of ${ReviewLoopPrompts.MandatoryCategories} always " +
+          "counts as within the request, and \"the plan chose this\" is not " +
+          "a reason to refuse one."
+      ),
+      brief
+    )
 
   test("a replaced fix brief still asks which alternative was taken"):
     assert(
@@ -366,15 +386,128 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
       text
     )
 
-  test("reReview says nothing about open findings when none are open"):
+  test("reReview says nothing about earlier findings when there are none"):
     // Same separator argument as the base-commit section above.
     val prompt = reRendered()
     assert(!prompt.contains("These findings were reported earlier"), prompt)
+    assert(!prompt.contains("follow-ups for the user"), prompt)
+    assert(!prompt.contains("not a problem"), prompt)
+    assert(!prompt.contains("The plan chose this"), prompt)
+
+  test("the follow-ups section lists only out-of-scope entries, with ids"):
+    val prompt = reRendered(
+      List(
+        OpenFinding(
+          FindingId("R1.I1.1"),
+          Title("rename the field"),
+          OpenReason.Declined("the name is on our API"),
+          None
+        ),
+        OpenFinding(
+          FindingId("R1.I1.2"),
+          Title("add a cache"),
+          OpenReason.OutOfScope("the user asked for a median only"),
+          None
+        )
+      )
+    )
+    val followUps = prompt.substring(prompt.indexOf("follow-ups for the user"))
+    assert(
+      followUps.contains(
+        "- [R1.I1.2] add a cache: the user asked for a median only"
+      ),
+      prompt
+    )
+    assert(!followUps.contains("R1.I1.1"), prompt)
+    assert(
+      prompt.indexOf("[R1.I1.2]") > prompt.indexOf("follow-ups for the user"),
+      prompt
+    )
+    assert(
+      followUps.contains(
+        "Report one of them again only if it belongs to this change or " +
+          "falls in the always-report categories below, which are never out " +
+          "of scope. Whenever you report one again, set `reopens` to its id."
+      ),
+      prompt
+    )
+
+  private val PlanIsNoAnswer: String =
+    "\"The plan chose this\" is not on its own a sufficient answer for a " +
+      "finding in the always-report categories below — re-report such a " +
+      "finding."
+
+  test("a prompt with only follow-ups keeps the always-report reminder"):
+    val prompt = reRendered(
+      List(
+        OpenFinding(
+          FindingId("R1.I1.2"),
+          Title("add a cache"),
+          OpenReason.OutOfScope("later"),
+          None
+        )
+      )
+    )
+    assert(prompt.contains(PlanIsNoAnswer), prompt)
+
+  test("a prompt with only rejections keeps the always-report reminder"):
+    val prompt = reRendered(
+      notAProblem =
+        List(RejectedFinding(Title("null check"), None, "never null"))
+    )
+    assert(prompt.contains(PlanIsNoAnswer), prompt)
+
+  test("a not-a-problem entry shows its title, location and reason, no id"):
+    val prompt = reRendered(
+      notAProblem = List(
+        RejectedFinding(
+          Title("null check missing"),
+          Some(Location("Foo.scala", Some(7))),
+          "the caller never passes null"
+        )
+      )
+    )
+    assert(
+      prompt.contains(
+        "The fixer judged these findings not a problem, for the reason " +
+          "given with each: - null check missing (at Foo.scala:7): the " +
+          "caller never passes null"
+      ),
+      prompt
+    )
+    assert(!prompt.contains("- ["), prompt)
+
+  test("a rejection matching a follow-up is re-reported under its rule"):
+    val prompt = reRendered(
+      open = List(
+        OpenFinding(
+          FindingId("R1.I1.2"),
+          Title("null check"),
+          OpenReason.OutOfScope("later"),
+          None
+        )
+      ),
+      notAProblem =
+        List(RejectedFinding(Title("null check"), None, "never null"))
+    )
+    assert(
+      prompt.contains("- [R1.I1.2] null check: later") &&
+        prompt.contains("- null check: never null") &&
+        prompt.contains(
+          "If it is the same defect as a follow-up above, report it again " +
+            "only as that follow-up's rule allows, with `reopens` set to the " +
+            "follow-up's id. If it is the same defect as another open entry " +
+            "above, set `reopens` to that entry's id; otherwise report it " +
+            "as a new finding."
+        ),
+      prompt
+    )
 
   test("the no-sections prompt tells the reviewer to read the files"):
     val prompt = ReviewLoopPrompts.reReview(
       ReReviewChanges.Paths(List("a.scala")),
-      open = Nil
+      open = Nil,
+      notAProblem = Nil
     )
     assert(prompt.contains("- a.scala"), prompt)
     assert(prompt.contains("read them directly"), prompt)
@@ -388,7 +521,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         List("b.scala"),
         Nil
       ),
-      open = Nil
+      open = Nil,
+      notAProblem = Nil
     )
     assert(prompt.contains("as much of it as fits"), prompt)
     assert(!prompt.contains("unchanged since your previous round"), prompt)
@@ -400,7 +534,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         List("b.scala"),
         List("a.scala")
       ),
-      open = Nil
+      open = Nil,
+      notAProblem = Nil
     )
     assert(prompt.contains("+three"), prompt)
     assert(prompt.contains("- a.scala"), prompt)

@@ -1,8 +1,9 @@
-Fixes have been applied based on your earlier review. Re-review the current
-state — focus on whether your earlier findings were addressed and on any new
-problems the fix introduced. Do not survey unrelated files, but unchanged code
-is in scope precisely when the change alters what it can be handed. If nothing
-in your scope still applies, report no findings.
+The fixer has responded to the earlier review: it may have fixed findings,
+refused some with a reason, or both. Re-review the current state — check in
+the code which of your earlier findings still apply, reconsider any rejections
+listed below, and look for new problems the changes introduced. Do not survey unrelated files, but
+unchanged code is in scope precisely when the change alters what it can be
+handed. If nothing in your scope still applies, report no findings.
 
 {{changes}}{{openFindings}}
 

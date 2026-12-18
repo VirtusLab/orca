@@ -92,20 +92,31 @@ Two handles represent a conversation with an agent.
 - **`orca.review.ReviewResult(findings)`** is what one reviewer, the lint gate
   or a check returns: a list of findings. `ReviewResult.empty` is a clean
   result.
-- **`orca.review.OpenFindings(findings, skipped)`** is what a review loop
-  leaves open once it halts. Each `OpenFinding(id, title, reason, location)`
-  carries an `OpenReason`, one of:
-  - `Declined(text)`: the fixer refused, in its own words
-  - `NoFixes`: the fixer reported no fixes at all
+- **`orca.review.OpenFindings(findings, skipped, notAProblem)`** is a review
+  loop's result once it halts; `findings` is what it left open. Each
+  `OpenFinding(id, title, reason, location)` carries an `OpenReason`, one of:
+  - `Declined(text)`: the fixer judged it real and in scope but could not fix
+    it here, in its own words; a finding in the always-report categories
+    counts as in scope
+  - `OutOfScope(text)`: the fixer judged it real but outside the user's
+    request, in its own words; a follow-up
+  - `NoFixes`: the fixer left it unmentioned on a turn that fixed nothing and
+    ended the review
   - `Unaccounted`: the fixer never mentioned the finding
-  - `CapReached(max)`: the finding was first reported in the round that hit
-    `maxFixTurns`
+  - `CapReached(max)`: the finding was reported in the final review-only round,
+    after `maxFixTurns` fix turns
   - `StillFailing(sources)`: lint or a check still fails after the fix turn
   - `Custom(text)`: recorded by the flow with `OpenFinding.custom`
 
   `reason.describe` is the sentence shown to a reader. Entries merge across
   rounds by `id`, never by title. `skipped` is `Some(SkippedReview)` when the
-  review never ran.
+  review never ran. `notAProblem` lists the findings the fixer rejected as not
+  a problem; they are resolved, not open, and `isEmpty` ignores them. In
+  `reviewThenFix` a gate failure still present after its re-run replaces a
+  matching rejection (see [Review](../authoring/review.md)).
+- **`orca.review.RejectedFinding(title, location, reason)`** is a finding the
+  fixer rejected as not a problem, with its reason. Pass a result's
+  `notAProblem` to a later `reviewAndFixLoop` as `priorNotAProblem`.
 - **`orca.review.ReviewReport(task, changedFiles, byReviewer)`** is what
   `reviewOnce` returns: each reviewer's findings as a
   `ReviewerFindings(reviewer, findings)`.

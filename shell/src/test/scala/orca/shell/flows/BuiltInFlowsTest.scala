@@ -206,6 +206,43 @@ class BuiltInFlowsTest extends munit.FunSuite:
       assert(text.contains("openFindings = openFindings"), name)
       assert(text.contains("val openFindings = stage("), name)
 
+  /** Each loop that gets an earlier review's results: the flow, the text its
+    * `reviewAndFixLoop(...)` call follows, and the results it is handed.
+    */
+  private val reviewHandoffs: List[(String, String, String)] = List(
+    ("implement.sc", "\"Final review\"", "taskReviewResults"),
+    ("resolve.sc", "\"Final review\"", "taskReviewResults"),
+    ("epics.sc", "\"epic-fixer\"", "taskReviewResults"),
+    ("epics.sc", "\"Final review\"", "epicReviewResults")
+  )
+
+  /** Whether `call` passes `arg = value` on a line of its own, so a
+    * commented-out argument does not count.
+    */
+  private def passesArgument(
+      call: String,
+      arg: String,
+      value: String
+  ): Boolean =
+    call.linesIterator.exists(_.trim.stripSuffix(",") == s"$arg = $value")
+
+  reviewHandoffs.foreach: (name, anchor, results) =>
+    test(s"$name's loop after $anchor gets open and not-a-problem findings"):
+      val text = resourceText(name)
+      val at = text.indexOf(anchor)
+      assert(at >= 0, s"$name has no $anchor")
+      val open = text.indexOf("reviewAndFixLoop(", at)
+      assert(open >= 0, s"$name has no reviewAndFixLoop after $anchor")
+      val call = callAt(text, open)
+      List(
+        "priorOpenFindings" -> s"$results.flatMap(_.findings)",
+        "priorNotAProblem" -> s"$results.flatMap(_.notAProblem)"
+      ).foreach: (arg, value) =>
+        assert(
+          passesArgument(call = call, arg = arg, value = value),
+          s"expected `$arg = $value` in $call"
+        )
+
   private def withTempHome(body: os.Path => Unit): Unit =
     val home = os.temp.dir(prefix = "orca-built-in-flows-test")
     try body(home)

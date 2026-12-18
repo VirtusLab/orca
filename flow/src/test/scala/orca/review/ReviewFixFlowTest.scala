@@ -38,8 +38,10 @@ class ReviewFixFlowTest extends munit.FunSuite:
       name = "coder",
       outputs = List(
         FixOutcome(
-          Nil,
-          List(DeclinedFinding(Title("real problem"), "trade-off"))
+          fixed = Nil,
+          declined = List(DeclinedFinding(Title("real problem"), "trade-off")),
+          outOfScope = Nil,
+          notAProblem = Nil
         )
       )
     )
@@ -78,7 +80,14 @@ class ReviewFixFlowTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       name = "fixer",
-      outputs = List.fill(20)(FixOutcome(List(Title("never ends")), Nil))
+      outputs = List.fill(20)(
+        FixOutcome(
+          fixed = List(Title("never ends")),
+          declined = Nil,
+          outOfScope = Nil,
+          notAProblem = Nil
+        )
+      )
     )
 
     val result = reviewAndFixLoop(
