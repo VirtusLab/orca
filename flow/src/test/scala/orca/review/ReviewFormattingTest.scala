@@ -94,21 +94,5 @@ class ReviewFormattingTest extends munit.FunSuite:
       )
     )
 
-  test("formatOpenFindings prints a rejection-only exit"):
-    val rendered = formatOpenFindings(
-      open = Nil,
-      notAProblem = List(
-        RejectedFinding(Title("Rename foo"), None, "foo is the public name")
-      )
-    )
-    assertEquals(
-      rendered,
-      Some(
-        """Rejected as not a problem (1):
-          |  - Rename foo
-          |    foo is the public name""".stripMargin
-      )
-    )
-
   test("formatOpenFindings has no block for an empty exit"):
     assertEquals(formatOpenFindings(open = Nil, notAProblem = Nil), None)

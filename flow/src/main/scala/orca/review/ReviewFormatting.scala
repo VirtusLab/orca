@@ -80,11 +80,11 @@ private[review] def formatOpenFindings(
     open: List[OpenFinding],
     notAProblem: List[RejectedFinding]
 ): Option[String] =
-  val (followUps, inScopeFindings) = open.partition(_.reason.isFollowUp)
+  val (followUps, otherOpenFindings) = open.partition(_.reason.isFollowUp)
   val sections = List(
     exitSection(
       "Findings still open",
-      inScopeFindings.map(f => (f.titleLine, f.location, f.reasonLine))
+      otherOpenFindings.map(f => (f.titleLine, f.location, f.reasonLine))
     ),
     exitSection(
       "Follow-ups",

@@ -220,9 +220,11 @@ object ReviewLoopPrompts:
       .mkString("\n")
     "The fixer judged these findings not a problem, for the reason given with " +
       s"each:\n\n$lines\n\nIf you think one is real, report it again and " +
-      "say why the reason is wrong. If it is the same defect as an open or " +
-      "follow-up entry above, even at a moved line, set `reopens` to that " +
-      "entry's id; otherwise report it as a new finding."
+      "say why the reason is wrong. If it is the same defect as a follow-up " +
+      "above, report it again only as that follow-up's rule allows, with " +
+      "`reopens` set to the follow-up's id. If it is the same defect as " +
+      "another open entry above, set `reopens` to that entry's id; otherwise " +
+      "report it as a new finding."
 
   // Applies to every refusal above: declined, out of scope or not a problem.
   private val PlanIsNoAnswer: String =

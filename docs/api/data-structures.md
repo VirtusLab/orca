@@ -96,7 +96,8 @@ Two handles represent a conversation with an agent.
   loop's result once it halts; `findings` is what it left open. Each
   `OpenFinding(id, title, reason, location)` carries an `OpenReason`, one of:
   - `Declined(text)`: the fixer judged it real and in scope but could not fix
-    it here, in its own words
+    it here, in its own words; a finding in the always-report categories
+    counts as in scope
   - `OutOfScope(text)`: the fixer judged it real but outside the user's
     request, in its own words; a follow-up
   - `NoFixes`: the fixer left it unmentioned on a turn that fixed nothing and
@@ -110,7 +111,9 @@ Two handles represent a conversation with an agent.
   `reason.describe` is the sentence shown to a reader. Entries merge across
   rounds by `id`, never by title. `skipped` is `Some(SkippedReview)` when the
   review never ran. `notAProblem` lists the findings the fixer rejected as not
-  a problem; they are resolved, not open, and `isEmpty` ignores them.
+  a problem; they are resolved, not open, and `isEmpty` ignores them. In
+  `reviewThenFix` a gate failure still present after its re-run replaces a
+  matching rejection (see [Review](../authoring/review.md)).
 - **`orca.review.RejectedFinding(title, location, reason)`** is a finding the
   fixer rejected as not a problem, with its reason. Pass a result's
   `notAProblem` to a later `reviewAndFixLoop` as `priorNotAProblem`.
