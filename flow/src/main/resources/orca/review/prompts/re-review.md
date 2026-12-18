@@ -1,7 +1,7 @@
 The fixer has responded to the earlier review: it may have fixed findings,
-refused some with a reason, or both. Re-review the current state — check that
-each claimed fix addresses its finding, reconsider any rejections listed below,
-and look for new problems a fix introduced. Do not survey unrelated files, but
+refused some with a reason, or both. Re-review the current state — check in
+the code which of your earlier findings still apply, reconsider any rejections
+listed below, and look for new problems the changes introduced. Do not survey unrelated files, but
 unchanged code is in scope precisely when the change alters what it can be
 handed. If nothing in your scope still applies, report no findings.
 

@@ -35,15 +35,15 @@ def reportOpenFindings(open: OpenFindings)(using ctx: FlowContext): Unit =
   */
 private[pr] def openFindingsSection(open: OpenFindings): Option[String] =
   Option.when(!open.isEmpty):
-    val (followUps, inScopeFindings) =
+    val (followUps, otherOpenFindings) =
       open.findings.partition(_.reason.isFollowUp)
     val skipped =
       open.skipped.map(s => s"The review did not run: ${s.describe}.")
     // "Left open", not "findings unfixed": the record also holds what stayed
     // open at the cap or still failed a check, alongside what was declined.
-    val listed = Option.when(inScopeFindings.nonEmpty):
+    val listed = Option.when(otherOpenFindings.nonEmpty):
       "What the run's review left open, each with the reason recorded — " +
-        s"including findings the fixer declined:\n\n${bullets(inScopeFindings)}"
+        s"including findings the fixer declined:\n\n${bullets(otherOpenFindings)}"
     val openSection = Option.when(skipped.nonEmpty || listed.nonEmpty):
       (Some("## Open review findings") :: skipped :: listed :: Nil).flatten
         .mkString("\n\n")

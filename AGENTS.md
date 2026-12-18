@@ -542,7 +542,9 @@ screen output and the PR body:
   `IssueHandle`).
 - **declined** (`FixOutcome.declined`, `OpenReason.Declined`) — the fixer
   refused a finding that is real and in scope but that it can't fix here,
-  giving a reason. It names one way a finding stays open, not the set of
+  giving a reason. A real finding in the always-report categories counts as in
+  scope, so it is never out of scope; one the fixer can't fix is declined with
+  the actual blocker. It names one way a finding stays open, not the set of
   everything that does. `DeclinedFinding` is the wire shape the fixing agent
   fills for all three refusals (declined, out of scope, not a problem), so it
   carries title and reason and nothing else.

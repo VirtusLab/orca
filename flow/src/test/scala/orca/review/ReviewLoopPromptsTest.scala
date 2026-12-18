@@ -358,8 +358,9 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     val brief = TextUtil.collapseWhitespace(ReviewLoopPrompts.Fix)
     assert(
       brief.contains(
-        s"A finding of ${ReviewLoopPrompts.MandatoryCategories} can't be out " +
-          "of scope, and \"the plan chose this\" is not a reason to refuse one."
+        s"A finding of ${ReviewLoopPrompts.MandatoryCategories} always " +
+          "counts as within the request, and \"the plan chose this\" is not " +
+          "a reason to refuse one."
       ),
       brief
     )
@@ -476,17 +477,29 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     )
     assert(!prompt.contains("- ["), prompt)
 
-  test("a rejection matching an open entry is re-reported with its id"):
+  test("a rejection matching a follow-up is re-reported under its rule"):
     val prompt = reRendered(
+      open = List(
+        OpenFinding(
+          FindingId("R1.I1.2"),
+          Title("null check"),
+          OpenReason.OutOfScope("later"),
+          None
+        )
+      ),
       notAProblem =
         List(RejectedFinding(Title("null check"), None, "never null"))
     )
     assert(
-      prompt.contains(
-        "If it is the same defect as an open or follow-up entry above, even " +
-          "at a moved line, set `reopens` to that entry's id; otherwise " +
-          "report it as a new finding."
-      ),
+      prompt.contains("- [R1.I1.2] null check: later") &&
+        prompt.contains("- null check: never null") &&
+        prompt.contains(
+          "If it is the same defect as a follow-up above, report it again " +
+            "only as that follow-up's rule allows, with `reopens` set to the " +
+            "follow-up's id. If it is the same defect as another open entry " +
+            "above, set `reopens` to that entry's id; otherwise report it " +
+            "as a new finding."
+        ),
       prompt
     )
 

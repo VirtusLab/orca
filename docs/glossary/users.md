@@ -75,7 +75,8 @@ in the [developer glossary](developers.md).
 - **finding** — A finding is a problem a reviewer, the lint gate or a check
   reported.
 - **declined finding** — A declined finding is a real, in-scope finding the
-  fixer could not fix here, with a reason. It stays open.
+  fixer could not fix here, with a reason. It stays open. A finding in the
+  always-report categories always counts as in scope.
 - **follow-up** — A follow-up is a real finding the fixer judged out of scope:
   outside what the user asked for. It stays open and is listed in the PR's
   "Follow-ups" section.

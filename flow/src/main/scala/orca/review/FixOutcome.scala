@@ -7,9 +7,11 @@ import orca.util.PromptResource
 
 /** What the fixing agent reports back per fix turn: the findings it fixed in
   * the code, and the findings it refused, each refusal with a reason — declined
-  * (real and in scope, but not fixed here), out of scope (real, but outside the
-  * user's request) or not a problem (the finding is wrong). Each is named by
-  * the per-turn key [[FixRequest]] gave it, followed by its title.
+  * (real and in scope, but not fixed here; a finding in the always-report
+  * categories counts as in scope, see [[ReviewLoopPrompts.Fix]]), out of scope
+  * (real, but outside the user's request) or not a problem (the finding is
+  * wrong). Each is named by the per-turn key [[FixRequest]] gave it, followed
+  * by its title.
   *
   * The prompt requires every input finding to land in exactly one list, but a
   * fallible agent forgets or paraphrases, so the raw reply is never read
@@ -22,15 +24,6 @@ private[review] case class FixOutcome(
     outOfScope: List[DeclinedFinding],
     notAProblem: List[DeclinedFinding]
 ) derives JsonData
-
-/** One finding the fixer refused on a turn — declined, out of scope or not a
-  * problem — and the reason it gave. The wire shape the agent fills, so it
-  * holds only what the agent can know: where the finding points is the
-  * reviewer's, and [[FixOutcome.reconcile]] puts it back when it resolves the
-  * echo to the [[ReviewFinding]] that was handed out.
-  */
-private[review] case class DeclinedFinding(title: Title, reason: String)
-    derives JsonData
 
 /** A handed finding the fixer rejected as not a problem, with its reason. Keeps
   * the whole finding: its id is what leaves the open set, and its key tells a
@@ -109,8 +102,9 @@ private[review] object FixOutcome:
     * not-a-problem echo, which must name one defect, since it takes the finding
     * out of the open set; one naming several stays unresolved. Each handed
     * finding takes at most one verdict, so a paraphrase cannot record one real
-    * finding twice: fixed, then declined, then out of scope, then not a problem
-    * — the verdict that keeps a finding most visible wins.
+    * finding twice. A reported fix wins over any refusal, since the code
+    * changed for the finding; among refusals, the one that keeps the finding
+    * most visible wins: declined, then out of scope, then not a problem.
     */
   private[review] def reconcile(
       handed: List[IdentifiedFinding],
@@ -148,16 +142,16 @@ private[review] object FixOutcome:
     // Buckets are keyed by id throughout, so two reviewers reporting the same
     // finding cannot land one copy in `declined` and the other in
     // `unaccounted`.
-    def claim(
-        echoes: List[(String, String)],
+    def claim[P](
+        echoes: List[(String, P)],
         claimedAbove: Set[FindingId],
         accept: List[IdentifiedFinding] => List[IdentifiedFinding]
-    ): Claim =
+    ): Claim[P] =
       val resolved =
-        echoes.map((echo, reason) => (echo, accept(resolve(echo)), reason))
+        echoes.map((echo, payload) => (echo, accept(resolve(echo)), payload))
       Claim(
         entries = resolved
-          .flatMap((_, matched, reason) => matched.map(_ -> reason))
+          .flatMap((_, matched, payload) => matched.map(_ -> payload))
           .filterNot((h, _) => claimedAbove(h.id))
           .distinctBy((h, _) => h.id),
         unresolved = resolved.collect { case (echo, Nil, _) => echo }
@@ -170,7 +164,7 @@ private[review] object FixOutcome:
       if matched.map(_.id).distinct.size == 1 then matched else Nil
 
     val fixed =
-      claim(outcome.fixed.map(t => (t.value, "")), Set.empty, identity)
+      claim(outcome.fixed.map(t => (t.value, ())), Set.empty, identity)
     val claimedThroughFixed = fixed.ids
     val declined =
       claim(refusals(outcome.declined), claimedThroughFixed, identity)
@@ -181,7 +175,6 @@ private[review] object FixOutcome:
     val notAProblem =
       claim(refusals(outcome.notAProblem), claimedThroughOutOfScope, oneDefect)
     val claimed = claimedThroughOutOfScope ++ notAProblem.ids
-    val claims = List(fixed, declined, outOfScope, notAProblem)
 
     ReconciledFixOutcome(
       fixed = fixed.entries.map((h, _) => h.id),
@@ -193,14 +186,16 @@ private[review] object FixOutcome:
       ),
       notAProblem = notAProblem.entries.map(NotAProblem(_, _)),
       unaccounted = handed.distinctBy(_.id).filterNot(h => claimed(h.id)),
-      unresolvedEchoes = claims.flatMap(_.unresolved)
+      unresolvedEchoes = fixed.unresolved ++ declined.unresolved ++
+        outOfScope.unresolved ++ notAProblem.unresolved
     )
 
   /** What one verdict's echoes resolved to: the findings it claimed, each with
-    * the fixer's reason, and the echoes that resolved to none.
+    * its echo's payload — the fixer's reason for a refusal, nothing for a fix —
+    * and the echoes that resolved to none.
     */
-  private case class Claim(
-      entries: List[(IdentifiedFinding, String)],
+  private case class Claim[P](
+      entries: List[(IdentifiedFinding, P)],
       unresolved: List[String]
   ):
     def ids: Set[FindingId] = entries.map((h, _) => h.id).toSet

@@ -226,8 +226,8 @@ class BuiltInFlowsTest extends munit.FunSuite:
   ): Boolean =
     call.linesIterator.exists(_.trim.stripSuffix(",") == s"$arg = $value")
 
-  test("every review handoff passes both open and not-a-problem findings"):
-    reviewHandoffs.foreach: (name, anchor, results) =>
+  reviewHandoffs.foreach: (name, anchor, results) =>
+    test(s"$name's loop after $anchor gets open and not-a-problem findings"):
       val text = resourceText(name)
       val at = text.indexOf(anchor)
       assert(at >= 0, s"$name has no $anchor")
@@ -239,8 +239,8 @@ class BuiltInFlowsTest extends munit.FunSuite:
         "priorNotAProblem" -> s"$results.flatMap(_.notAProblem)"
       ).foreach: (arg, value) =>
         assert(
-          passesArgument(call, arg, value),
-          s"$name, the loop after $anchor: expected `$arg = $value` in $call"
+          passesArgument(call = call, arg = arg, value = value),
+          s"expected `$arg = $value` in $call"
         )
 
   private def withTempHome(body: os.Path => Unit): Unit =

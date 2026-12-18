@@ -126,6 +126,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
       rendered.splitAt(rendered.indexOf("## Follow-ups"))
     assert(!openPart.contains("Cache the parser"), rendered)
     assert(openPart.contains("Null check missing"), rendered)
+    assert(!followUpPart.contains("Null check missing"), rendered)
     assert(
       followUpPart.endsWith(
         "- Cache the parser — the request is about the CLI flags"

@@ -12,9 +12,9 @@ described in [Gates and checks](gates-and-checks.md).
 
 `reviewThenFix(coderSession, reviewers, task, ...)` runs one review round,
 followed by one fix turn if the review found anything. The reviewer findings
-are not re-checked after the fix: the fixer's word is taken. The lint gate and
-the checks, however, are re-run over the fix, with one more fix turn if they
-still fail. Reviewers are picked once, with `ReviewerSelector.agentDriven`.
+are not re-checked after the fix: the fixer's word is taken. If the fix turn
+reports a fix, the lint gate and the checks are re-run over it, with one more
+fix turn if they still fail. Reviewers are picked once, with `ReviewerSelector.agentDriven`.
 
 ### `reviewAndFixLoop`
 
@@ -73,7 +73,9 @@ problem (a false positive, already handled, or in conflict with another fix). A
 finding stays open when the fixer declined it or judged it out of scope, when
 the fixer did not mention it on the fix turn that ended the review, when it was
 reported in the final review-only round after `maxFixTurns` fix turns, or when
-lint or a check still fails on it. A finding the fixer did not mention is not
+lint or a check still fails on it. In `reviewThenFix`, a fix turn scoped to
+the gates can still resolve an entry the first fix turn left open; its scaladoc
+has the exact contract. A finding the fixer did not mention is not
 kept when the loop reviews again: a reviewer reports it again if it is still
 real. Out-of-scope findings are follow-ups: open findings
 listed in their own section. Hand the result to the PR step, which lists the
@@ -83,7 +85,10 @@ entries in the PR body, see
 
 The result's `notAProblem` lists the findings the fixer rejected as not a
 problem, with its reasons: those given in `priorNotAProblem` plus the loop's
-own. They are resolved, so they never reach the PR body.
+own. They are resolved, so they never reach the PR body. In `reviewThenFix`, a
+rejected finding that the lint gate or a check still reports after the re-run,
+at the same title and location, is recorded as still failing instead; see its
+scaladoc for the full rule.
 
 ## What reviewers see
 
@@ -134,7 +139,9 @@ was sent before. Each later round it gets the findings still open, the
 follow-ups (to report again only if one belongs to this change or is in an
 always-report category), those rejected as not a problem (with the fixer's
 reason, so a reviewer that disagrees can report one again: as a new finding,
-or under the id of an open entry or follow-up for the same defect), and one of:
+or under the id of an open entry for the same defect; a rejection that is also
+listed as a follow-up is reported again only under the follow-up rule), and
+one of:
 
 - **nothing new**, when the diff is the same as the last one it got. It is told
   to check the code to see whether its findings still stand. An `InFile` diff
