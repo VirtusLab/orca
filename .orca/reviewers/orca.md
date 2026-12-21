@@ -30,7 +30,7 @@ performance, tests — belongs to the shipped reviewers running beside you.
   a `finding` (`ReviewFinding`); `DeclinedFinding` is the fixer refusing one,
   with a reason it wrote — declined (real, in scope — always-report categories
   included — can't fix here), out of scope (a follow-up) or not a problem (`RejectedFinding`: resolved, not open, never in
-  the PR); `OpenFinding(s)` is what the run leaves unresolved, each with an
+  the PR — a gate's finding stays open until a gate run clears it); `OpenFinding(s)` is what the run leaves unresolved, each with an
   `OpenReason`, follow-ups included. `issue` means a GitHub issue. Don't name the open
   set after one of its reasons, and don't rename inside a dated record.
 - **Run and backend vocabulary**: a run is one prompt across every process

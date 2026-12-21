@@ -7,8 +7,9 @@ import orca.plan.Title
 /** Why a finding is still open when the run ends — one case per way the loops
   * leave one behind, plus [[OpenReason.Custom]] for what a flow records itself.
   * [[describe]] is the sentence a reader of the PR body or of the exit block
-  * sees; only [[OpenReason.Declined]] and [[OpenReason.OutOfScope]] take their
-  * words from a model, so a run summary can count the rest by case.
+  * sees; only [[OpenReason.Declined]], [[OpenReason.OutOfScope]] and
+  * [[OpenReason.NotAProblemButFailing]] take their words from a model, so a run
+  * summary can count the rest by case.
   */
 enum OpenReason derives JsonData:
   /** The fixer judged the finding real and in scope but could not fix it here,
@@ -42,6 +43,11 @@ enum OpenReason derives JsonData:
     */
   case StillFailing(sources: List[String])
 
+  /** The fixer judged it not a problem, in `text`, its own words, but `sources`
+    * reported it and no later run of them cleared it.
+    */
+  case NotAProblemButFailing(sources: List[String], text: String)
+
   /** A flow's own review policy left it open, in `text`, the flow's words. */
   case Custom(text: String)
 
@@ -60,6 +66,9 @@ enum OpenReason derives JsonData:
     case CapReached(max)       => s"max fix turns ($max) reached"
     case StillFailing(sources) =>
       s"${sources.mkString(", ")} still failing after the fix turn"
+    case NotAProblemButFailing(sources, text) =>
+      s"${sources.mkString(", ")} failing; the fixer judged it not a problem: " +
+        text
     case Custom(text) => text
 
 /** A finding the run ends without resolving, the reason recorded for it, and

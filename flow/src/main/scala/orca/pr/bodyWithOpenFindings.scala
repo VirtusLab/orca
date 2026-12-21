@@ -11,8 +11,10 @@ import orca.review.{OpenFinding, OpenFindings}
   * it points when the reviewer that reported it named a place. Findings the
   * fixer judged out of scope ([[orca.review.OpenReason.OutOfScope]]) go under
   * "Follow-ups" instead, in the same shape; findings it rejected as not a
-  * problem are left out. Each section is omitted when it has nothing, and
-  * `body` is unchanged when both are.
+  * problem are left out, except a lint or check finding no later gate run
+  * cleared ([[orca.review.OpenReason.NotAProblemButFailing]]), which is open.
+  * Each section is omitted when it has nothing, and `body` is unchanged when
+  * both are.
   *
   * The single home for the assembly — [[openPrFromBranch]], [[openPrIfGitHub]]
   * and a flow writing its own body (`gh.updatePr`) all go through it.

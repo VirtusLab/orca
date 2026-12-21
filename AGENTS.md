@@ -550,16 +550,20 @@ screen output and the PR body:
   carries title and reason and nothing else.
 - **out of scope** / **follow-up** (`FixOutcome.outOfScope`,
   `OpenReason.OutOfScope`) — the fixer judged a finding real but outside the
-  user's request. An open finding, listed in its own "Follow-ups" PR section.
+  user's request. A defect in code the run added or changed is never out of
+  scope. An open finding, listed in its own "Follow-ups" PR section.
 - **not a problem** (`FixOutcome.notAProblem`, `RejectedFinding`,
   `OpenFindings.notAProblem`) — the fixer judged a finding wrong. Resolved, so
   not an open finding and never in the PR; later rounds' reviewers are shown it
-  and may report it again. It has no id of its own: a re-report is a new
+  and may report it again. A lint or check finding rejected on the fix turn
+  that ends the review stays open (`OpenReason.NotAProblemButFailing`): no gate
+  run since has cleared it. It has no id of its own: a re-report is a new
   finding, or reuses the id of a separate open entry for the same defect.
 - **open finding** (`OpenFinding`, `OpenFindings`) — a finding the run ends
   without resolving, paired with an `OpenReason`: declined, out of scope, never
   reported on by the fixer, past the round cap, still failing lint or a check
-  after its fix turn, or recorded by a flow itself (`OpenFinding.custom`).
+  after its fix turn, failing lint or a check the fixer judged not a problem,
+  or recorded by a flow itself (`OpenFinding.custom`).
   Identified by its `FindingId`, never by its title. This is what
   `reviewThenFix` and `reviewAndFixLoop` return, what later rounds' reviewers
   are shown, and what the PR body and the run output list under "Open review

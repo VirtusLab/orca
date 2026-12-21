@@ -38,7 +38,8 @@ Both calls share these parameters:
 - `formatCommands`, `lint`, `checks`: the gates and checks, see
   [Gates and checks](gates-and-checks.md)
 - `priorOpenFindings`: findings an earlier review left open; they are shown to
-  the reviewers
+  the reviewers. One recorded as failing lint or a check is dropped once a
+  round runs every source it names and none reports it again
 - `fixInstructions`: the fixer's prompt, see
   [Customising prompts](extending.md#customising-prompts)
 - `reviewerSelection` (`reviewAndFixLoop` only): how reviewers are picked each
@@ -73,7 +74,9 @@ problem (a false positive, already handled, or in conflict with another fix). A
 finding stays open when the fixer declined it or judged it out of scope, when
 the fixer did not mention it on the fix turn that ended the review, when it was
 reported in the final review-only round after `maxFixTurns` fix turns, or when
-lint or a check still fails on it. In `reviewThenFix`, a fix turn scoped to
+lint or a check still fails on it — also when the fixer rejected a lint or
+check finding as not a problem on the fix turn that ended the review, since no
+gate ran after it. In `reviewThenFix`, a fix turn scoped to
 the gates can still resolve an entry the first fix turn left open; its scaladoc
 has the exact contract. A finding the fixer did not mention is not
 kept when the loop reviews again: a reviewer reports it again if it is still
@@ -85,7 +88,9 @@ entries in the PR body, see
 
 The result's `notAProblem` lists the findings the fixer rejected as not a
 problem, with its reasons: those given in `priorNotAProblem` plus the loop's
-own. They are resolved, so they never reach the PR body. In `reviewThenFix`, a
+own, minus any reported again at the same title and location, which the
+fixer's verdict on the re-report replaces. They are resolved, so they never
+reach the PR body. In `reviewThenFix`, a
 rejected finding that the lint gate or a check still reports after the re-run,
 at the same title and location, is recorded as still failing instead; see its
 scaladoc for the full rule.

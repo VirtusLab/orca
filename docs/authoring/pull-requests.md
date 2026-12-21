@@ -53,7 +53,8 @@ already open for the branch is reused with its state unchanged.
 "Open review findings": its title, its location if it has one, and the reason
 it is open. If the review was skipped, a line says so. Findings the fixer judged
 out of scope go under "Follow-ups" instead, in the same shape. Findings it
-rejected as not a problem are not in the PR. Both sections also go to the run
+rejected as not a problem are not in the PR, except a lint or check finding no
+later gate run cleared, which stays open. Both sections also go to the run
 output, including when the PR fails.
 
 `title` and `body` are functions `PrSummary => String` that rewrite the

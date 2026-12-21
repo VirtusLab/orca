@@ -209,8 +209,8 @@ class ReviewCheckTest extends munit.FunSuite:
     assertEquals(
       result.findings.map(f => (f.id, f.reason)),
       List(
-        FindingId("R2.I1.1") -> OpenReason.StillFailing(List("lint")),
-        FindingId("R2.I2.1") -> OpenReason.StillFailing(List("bench"))
+        FindingId("R3.I1.1") -> OpenReason.StillFailing(List("lint")),
+        FindingId("R3.I2.1") -> OpenReason.StillFailing(List("bench"))
       )
     )
     assert(check.exhausted, "the check must run in the round and twice after")

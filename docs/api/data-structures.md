@@ -106,6 +106,9 @@ Two handles represent a conversation with an agent.
   - `CapReached(max)`: the finding was reported in the final review-only round,
     after `maxFixTurns` fix turns
   - `StillFailing(sources)`: lint or a check still fails after the fix turn
+  - `NotAProblemButFailing(sources, text)`: lint or a check reported it and the
+    fixer judged it not a problem, in its own words, on a fix turn that ended
+    the review, so no gate run cleared it
   - `Custom(text)`: recorded by the flow with `OpenFinding.custom`
 
   `reason.describe` is the sentence shown to a reader. Entries merge across

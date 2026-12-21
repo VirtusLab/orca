@@ -89,13 +89,22 @@ runs show the token waste.
 > alone, and its last re-report is recorded as `CapReached`.
 > `LoopShape.afterFix` owns the rule.
 
-> **Amendment (2026-12-18).** A finding takes an open entry's id without
-> `reopens` only when it is the same defect (title and location); a report at
-> another location needs `reopens`. This replaces the same-file title fallback
-> of the 2026-09-23 amendment: with rejected findings re-reported as new, that
-> fallback let a re-report take the id of an unrelated follow-up with the same
-> title, and a fix to the re-report then dropped the follow-up.
-> `IdentifiedFinding.identify` owns the rule.
+> **Amendment (2026-12-18).** A reviewer's finding takes an open entry's id
+> without `reopens` only when it is the same defect (title and location); a
+> report at another location needs `reopens`. This narrows the same-file title
+> fallback of the 2026-09-23 amendment for reviewers: with rejected findings
+> re-reported as new, that fallback let a re-report take the id of an
+> unrelated follow-up with the same title, and a fix to the re-report then
+> dropped the follow-up. A finding of the lint gate or a check keeps the
+> fallback: it doesn't set `reopens`, so without it a gate's report whose line a
+> fix moved would never match its open entry. Findings of different defects
+> claiming one entry still contest it, so neither takes it by title.
+> A rejected gate finding stays open, with the fixer's reason, until a later
+> gate run clears it: on a fix turn that ends the review, no gate runs after
+> it. A follow-up keeps its reason until the fixer judges it again: reaching
+> the cap, a halt or a still-failing gate leaves it a follow-up.
+> `IdentifiedFinding.identify`, `ReviewFixLoop.drive` and `recordOpen` own the
+> rules.
 
 No existing ADR specified the gate, so part 1 amends nothing.
 
@@ -165,8 +174,10 @@ Reviewer prompts gain:
 > the same date), the plan-choice rule covers every refusal of a
 > mandatory-category finding, not only a decline, and such a finding can't be
 > out of scope: it counts as within the request, so one the fixer can't fix is
-> declined, with the actual blocker. The fixer's instruction is
-> `flow/src/main/resources/orca/review/prompts/fix.md`.
+> declined, with the actual blocker. Neither can a defect in code the run
+> added or changed. A reviewer re-reports a follow-up only with a reason the
+> recorded scope call is wrong; the fixer then revisits that call. The fixer's
+> instruction is `flow/src/main/resources/orca/review/prompts/fix.md`.
 
 ### 4. Reviewer-picker inclusion checklists
 

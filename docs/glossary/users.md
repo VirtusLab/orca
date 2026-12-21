@@ -81,7 +81,8 @@ in the [developer glossary](developers.md).
   outside what the user asked for. It stays open and is listed in the PR's
   "Follow-ups" section.
 - **not-a-problem finding** — A not-a-problem finding is a finding the fixer
-  rejected as wrong, with a reason. It is resolved and never in the PR; later
+  rejected as wrong, with a reason. It is resolved and never in the PR, except
+  a lint or check finding no later gate run cleared, which stays open; later
   reviewers see it and may report it again.
 - **open finding** — An open finding is a finding the review ended without
   resolving, follow-ups included.

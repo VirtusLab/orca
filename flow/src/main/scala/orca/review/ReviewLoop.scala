@@ -119,9 +119,9 @@ private def exitWith(
   OpenFindings(open, skipped = None, notAProblem = notAProblem)
 
 /** `existing` with `additions` merged in, keyed by [[FindingId]]: an id
-  * `existing` already carries is refreshed with the latest reason in place, a
+  * `existing` already carries is refreshed with the latest entry in place, a
   * new one is appended, and duplicate ids within `additions` collapse to the
-  * last.
+  * last. An entry is refreshed as [[refreshedEntry]] says.
   *
   * Every accumulation point in the loop goes through this, so a finding
   * declined in round one and re-declined — or later reported unaccounted for —
@@ -134,10 +134,36 @@ private[review] def recordOpen(
 ): List[OpenFinding] =
   val latest = additions.map(f => f.id -> f).toMap
   val existingIds = existing.map(_.id).toSet
-  val refreshed = existing.map(f => latest.getOrElse(f.id, f))
+  val refreshed =
+    existing.map(f =>
+      latest.get(f.id).fold(f)(l => refreshedEntry(earlier = f, latest = l))
+    )
   val added =
     additions.map(_.id).distinct.filterNot(existingIds.contains).map(latest)
   refreshed ++ added
+
+/** `earlier` updated by `latest`, a later record of the same finding: `latest`,
+  * except that a follow-up ([[OpenReason.OutOfScope]]) keeps its reason unless
+  * `latest`'s is a new verdict from the fixer ([[isFixerVerdict]]).
+  */
+private[review] def refreshedEntry(
+    earlier: OpenFinding,
+    latest: OpenFinding
+): OpenFinding =
+  if earlier.reason.isFollowUp && !isFixerVerdict(latest.reason) then
+    latest.copy(reason = earlier.reason)
+  else latest
+
+/** Whether `reason` is the fixer's judgement of a finding, rather than an
+  * observation that it is still reported or went unanswered.
+  */
+private def isFixerVerdict(reason: OpenReason): Boolean = reason match
+  case OpenReason.Declined(_) | OpenReason.OutOfScope(_) |
+      OpenReason.NotAProblemButFailing(_, _) | OpenReason.Custom(_) =>
+    true
+  case OpenReason.NoFixes | OpenReason.Unaccounted | OpenReason.CapReached(_) |
+      OpenReason.StillFailing(_) =>
+    false
 
 /** `accumulated` with the findings the fixer resolved — fixed or rejected as
   * not a problem ([[ReconciledFixOutcome.resolved]]) — dropped, then
@@ -263,18 +289,22 @@ private case class LintRound(gate: Lint, summariser: Lint.Summariser)
   */
 private case class SourceFindings(name: String, findings: List[KeyedFinding])
 
-/** What [[ReviewFixLoop.recheckAfterFix]] returns: the ids its gate-scoped fix
-  * turn resolved — fixed or rejected as not a problem — those rejections, and
-  * what the lint gate or a check still reports after it, as still failing.
+/** What [[ReviewFixLoop.recheckAfterFix]] returns: the defects
+  * ([[IdentifiedFinding.defect]]) its first gate run reported, which its
+  * gate-scoped fix turn judged; the ids that turn fixed, rejected as not a
+  * problem, declined or judged out of scope, whose earlier entries give way to
+  * its verdict; those rejections, and what the lint gate or a check still
+  * reports after it, as still failing or as a follow-up that turn recorded.
   */
 private case class RecheckOutcome(
-    resolved: Set[FindingId],
+    reported: Set[(String, Option[Location])],
+    judged: Set[FindingId],
     rejected: List[RejectedFinding],
     stillFailing: List[OpenFinding]
 )
 
 private object RecheckOutcome:
-  val clean: RecheckOutcome = RecheckOutcome(Set.empty, Nil, Nil)
+  val clean: RecheckOutcome = RecheckOutcome(Set.empty, Set.empty, Nil, Nil)
 
 /** One re-run of the lint gate and the checks after a single pass's fix turn,
   * and the lint conversation it hands back as safe to resume.
@@ -291,11 +321,48 @@ private case class Recheck(
   */
 private case class RoundOutcome(
     reviewerFindings: List[KeyedFinding],
-    gateFindings: List[KeyedFinding],
+    gateFindings: List[SourceFindings],
     state: ReviewLoopState
 ):
-  /** Everything reported this round, in the order the fixer is handed it. */
-  def findings: List[KeyedFinding] = reviewerFindings ++ gateFindings
+  /** What the lint gate and the checks reported, in the order the fixer is
+    * handed it.
+    */
+  def gated: List[KeyedFinding] = gateFindings.flatMap(_.findings)
+
+  /** Of `identified`, each id the lint gate or a check reported, with the names
+    * of the sources that did.
+    */
+  def gateSources(
+      identified: List[IdentifiedFinding]
+  ): Map[FindingId, List[String]] =
+    val sourceOf =
+      gateFindings.flatMap(s => s.findings.map(_.key -> s.name)).toMap
+    identified
+      .flatMap(f => sourceOf.get(f.keyed.key).map(f.id -> _))
+      .groupMap(_._1)(_._2)
+      .view
+      .mapValues(_.distinct)
+      .toMap
+
+  /** Whether `entry` records a lint or check failure
+    * ([[OpenReason.StillFailing]], [[OpenReason.NotAProblemButFailing]]) that
+    * this round cleared: every source it names ran, and none reported a finding
+    * `identified` gives its id.
+    */
+  def clearedGateFailure(
+      entry: OpenFinding,
+      identified: List[IdentifiedFinding]
+  ): Boolean =
+    val ran = gateFindings.map(_.name).toSet
+    val sources = entry.reason match
+      case OpenReason.StillFailing(s)             => s
+      case OpenReason.NotAProblemButFailing(s, _) => s
+      case OpenReason.Declined(_) | OpenReason.OutOfScope(_) |
+          OpenReason.NoFixes | OpenReason.Unaccounted |
+          OpenReason.CapReached(_) | OpenReason.Custom(_) =>
+        Nil
+    sources.nonEmpty && sources.forall(ran) &&
+    !identified.exists(_.id == entry.id)
 
   /** Of `identified`, the ids a reviewer reported. One id covers every copy of
     * a defect, so an id counts when any of its copies came from a reviewer.
@@ -345,7 +412,11 @@ private case class RoundOutcome(
   * that fix turn ends the review; when the loop goes on, a reviewer reports it
   * again if it is still real ([[ReconciledFixOutcome]]). Its `notAProblem`
   * holds `priorNotAProblem` plus this loop's own rejections, also when the
-  * review is skipped.
+  * review is skipped. A rejection reported again with the same title and
+  * location ([[IdentifiedFinding.defect]]) leaves it: the verdict on the
+  * re-report replaces it. A rejection of what the lint gate or a check reported
+  * on the fix turn that ends the review is not in it: no gate runs after that
+  * turn, so the finding stays open ([[OpenReason.NotAProblemButFailing]]).
   */
 def reviewAndFixLoop(
     coderSession: FlowSession,
@@ -401,10 +472,12 @@ def reviewAndFixLoop(
       * [[reviewThenFix]] calls, handed to a whole-run final loop. They seed
       * this loop's open set: shown to reviewers from round one so
       * already-answered findings aren't re-reported from scratch, and returned
-      * at exit (minus any since fixed) alongside this loop's own. Each keeps
-      * the location the earlier loop recorded, so a seeded entry the exit block
-      * names still points at the code. Two entries stay two unless they share
-      * title and location, which makes them one defect.
+      * at exit (minus any since fixed, and a lint or check failure once a round
+      * runs every source it names without it being reported again) alongside
+      * this loop's own. Each keeps the location the earlier loop recorded, so a
+      * seeded entry the exit block names still points at the code. Two entries
+      * stay two unless they share title and location, which makes them one
+      * defect.
       */
     priorOpenFindings: List[OpenFinding] = Nil,
     /** What earlier reviews' fixers rejected as not a problem — typically
@@ -473,15 +546,19 @@ def reviewAndFixLoop(
   * shared parameters means and how the review turns are framed.
   *
   * Nothing is silently dropped: what the fixer declined, judged out of scope or
-  * never reported on (unless the gate-scoped fix turn then fixes or rejects
-  * it), and what the lint gate or a check still reports after its re-run, come
-  * back in the returned [[OpenFindings]] with a reason, and all are printed at
-  * the exit. `notAProblem` holds what either fix turn rejected as not a
-  * problem, except a finding the last re-run still reports with the same
-  * normalised title and full location ([[IdentifiedFinding.defect]]): that
-  * failure takes precedence and is recorded as [[OpenReason.StillFailing]]. A
-  * report at another location leaves the rejection in place beside its own
-  * `StillFailing` entry.
+  * never reported on (unless the gate-scoped fix turn then gives it a verdict —
+  * the last re-run then decides), and what the lint gate or a check still
+  * reports after its re-run, come back in the returned [[OpenFindings]] with a
+  * reason, and all are printed at the exit. `notAProblem` holds what either fix
+  * turn rejected as not a problem, except a finding the last re-run still
+  * reports with the same normalised title and full location
+  * ([[IdentifiedFinding.defect]]): that failure takes precedence and is
+  * recorded as [[OpenReason.StillFailing]]. A report at another location leaves
+  * the rejection in place beside its own `StillFailing` entry. A rejection the
+  * first re-run reports again, as the same defect, gives way to the verdict of
+  * the fix turn scoped to it. A fix turn that reports no fix skips the re-run,
+  * so what it rejects of the lint gate's or a check's findings stays open
+  * ([[OpenReason.NotAProblemButFailing]]).
   */
 def reviewThenFix(
     coderSession: FlowSession,
@@ -722,7 +799,7 @@ private[review] class ReviewFixLoop(
     val reviewed = contributions.flatMap(_.findings)
     RoundOutcome(
       reviewerFindings = reviewed,
-      gateFindings = lint.toList.flatMap(_.findings),
+      gateFindings = lint.toList.map(c => SourceFindings(lintName, c.findings)),
       state = currentState.afterRound(
         contributions,
         lint.flatMap(_.resumableSummariser)
@@ -806,8 +883,7 @@ private[review] class ReviewFixLoop(
     // Before the fan-out, so a check timing or building the code doesn't compete
     // with lint and the reviewers. Keyed after the reviewers and the lint gate,
     // the order the fixer is handed them in.
-    val checkFindings =
-      runChecks(active.size + lintGate.size).flatMap(_.findings)
+    val checkFindings = runChecks(active.size + lintGate.size)
     // The same names the per-agent Steps use, in selection order with the lint
     // gate last; those Steps arrive in completion order, not this one.
     val agentNames =
@@ -895,7 +971,11 @@ private[review] class ReviewFixLoop(
     * the checks and recording what the fixer did not report on as
     * [[OpenReason.Unaccounted]]; one that reports no fix halts. What a fix turn
     * rejects as not a problem leaves the open set and is returned in
-    * [[OpenFindings.notAProblem]].
+    * [[OpenFindings.notAProblem]] — except, on a halt, what the lint gate or a
+    * check reported, which no gate run clears after that turn
+    * ([[OpenReason.NotAProblemButFailing]]). A rejection a later round reports
+    * again, as the same defect ([[IdentifiedFinding.defect]]), leaves that
+    * list: the verdict on the re-report replaces it.
     *
     * `priorOpen` starts the open set, each entry already given its id, and
     * `priorNotAProblem` the not-a-problem list — see [[reviewAndFixLoop]]'s
@@ -938,10 +1018,23 @@ private[review] class ReviewFixLoop(
       val findings = IdentifiedFinding.identify(
         round = round,
         open = accumulated,
-        keyed = evaluated.findings
+        reviewed = evaluated.reviewerFindings,
+        gated = evaluated.gated
+      )
+      // A gate failure whose every source ran this round without reporting it
+      // again is cleared.
+      val current =
+        accumulated.filterNot(f => evaluated.clearedGateFailure(f, findings))
+      // A rejection reported again is judged afresh: the verdict on the
+      // re-report replaces it.
+      val reported = findings
+        .map(f => IdentifiedFinding.defect(f.finding.title, f.finding.location))
+        .toSet
+      val standing = rejected.filterNot(r =>
+        reported(IdentifiedFinding.defect(r.title, r.location))
       )
       if findings.isEmpty then
-        exitWith(cleanExitMessage(accumulated, round), accumulated, rejected)
+        exitWith(cleanExitMessage(current, round), current, rejected)
       else
         shape match
           // Round N follows N - 1 fix turns.
@@ -949,25 +1042,38 @@ private[review] class ReviewFixLoop(
             exitWith(
               capExitMessage(max),
               recordOpen(
-                accumulated,
+                current,
                 findings.map(_.open(OpenReason.CapReached(max)))
               ),
-              rejected
+              standing
             )
           case _ =>
             val reviewerReported = evaluated.reviewerReported(findings)
             val (outcome, next) = fixTurn(findings, shape, reviewerReported)
-            val nowRejected = rejected ++ outcome.notAProblem.map(_.rejected)
+            val nowRejected = standing ++ outcome.notAProblem.map(_.rejected)
             next match
               case AfterFixTurn.Halt =>
+                // No gate runs after this turn, so a rejection of what the
+                // lint gate or a check reported leaves that failure standing.
+                val gateSources = evaluated.gateSources(findings)
+                val (failing, cleared) = outcome.notAProblem.partition(r =>
+                  gateSources.contains(r.finding.id)
+                )
                 exitWith(
                   FixerHaltMessage,
                   updateOpenFindings(
-                    accumulated,
-                    outcome.resolved,
-                    outcome.stillOpen(OpenReason.NoFixes)
+                    current,
+                    outcome.resolved -- failing.map(_.finding.id),
+                    outcome.stillOpen(OpenReason.NoFixes) ++ failing.map(r =>
+                      r.finding.open(
+                        OpenReason.NotAProblemButFailing(
+                          gateSources(r.finding.id),
+                          r.reason
+                        )
+                      )
+                    )
                   ),
-                  nowRejected
+                  standing ++ cleared.map(_.rejected)
                 )
               // Both continue paths leave out what the fixer did not report
               // on: the next round's reviewers re-report it if it is still
@@ -975,7 +1081,7 @@ private[review] class ReviewFixLoop(
               case AfterFixTurn.ReviewFixes | AfterFixTurn.ReviewRejections =>
                 loop(
                   updateOpenFindings(
-                    accumulated,
+                    current,
                     outcome.resolved,
                     outcome.refusedOpen
                   ),
@@ -992,11 +1098,13 @@ private[review] class ReviewFixLoop(
 
   /** End a single pass after a fix turn that fixed something: no reviewer sees
     * the result, so what the fixer did not report on stays open
-    * ([[OpenReason.Unaccounted]]) unless the gate-scoped fix turn resolves it,
+    * ([[OpenReason.Unaccounted]]) unless the gate-scoped fix turn judges it,
     * since no later round can recover it, and only the lint gate and the checks
     * are re-checked ([[recheckAfterFix]]), starting from `lintChat`. What the
     * last gate run still reports is recorded as still failing, in place of a
-    * rejection of the same defect ([[IdentifiedFinding.defect]]).
+    * rejection of the same defect ([[IdentifiedFinding.defect]]). A rejection
+    * from the fix turn that the first gate run reports again, as the same
+    * defect, gives way to the gate-scoped fix turn's verdict.
     */
   private def exitUnreviewed(
       outcome: ReconciledFixOutcome,
@@ -1010,10 +1118,14 @@ private[review] class ReviewFixLoop(
     exitWith(
       SinglePassMessage,
       recordOpen(
-        fixTurnOpen.filterNot(f => rechecked.resolved(f.id)),
+        fixTurnOpen.filterNot(f => rechecked.judged(f.id)),
         rechecked.stillFailing
       ),
-      (outcome.notAProblem.map(_.rejected) ++ rechecked.rejected)
+      (outcome.notAProblem
+        .map(_.rejected)
+        .filterNot(r =>
+          rechecked.reported(IdentifiedFinding.defect(r.title, r.location))
+        ) ++ rechecked.rejected)
         .filterNot(r => failing(IdentifiedFinding.defect(r.title, r.location)))
     )
 
@@ -1024,8 +1136,9 @@ private[review] class ReviewFixLoop(
     * turn scoped to what failed and one last run of every source, since a fix
     * for one can break another; what still fails is returned — under a warning
     * Step — as open findings recording which sources still report each
-    * ([[OpenReason.StillFailing]]) and where each points, alongside what that
-    * turn resolved and rejected. Reviewer findings stay single-pass.
+    * ([[OpenReason.StillFailing]]) and where each points — or, for a finding
+    * that turn judged out of scope, as that follow-up — alongside what that
+    * turn judged and rejected. Reviewer findings stay single-pass.
     *
     * `lintChat` is the round's resumable lint conversation, if any. `open` is
     * what the fix turn left open; a finding the fixer declined that still fails
@@ -1040,20 +1153,25 @@ private[review] class ReviewFixLoop(
       ws: WorkspaceWrite,
       host: Host
   ): RecheckOutcome =
-    // Both runs number their findings as round 2: a single pass has one
-    // round. The first run's ids name what the scoped fix turn resolved, which
-    // leaves the open set — a gate's finding without `reopens` takes an open
-    // id only as the same defect; the last run's become the `StillFailing`
-    // entries. One `identify` over every source, as in a round, so findings of
-    // one defect from two sources share an id.
-    def identified(run: Recheck): List[(String, IdentifiedFinding)] =
+    // The first run's ids name what the scoped fix turn judged, which leaves
+    // the open set; the last run's become the `StillFailing` entries.
+    // They number their findings as rounds 2 and 3, so an id the last run
+    // mints never names a finding the scoped turn answered. One `identify`
+    // over every source, as in a round, so findings of one defect from two
+    // sources share an id.
+    def identified(
+        run: Recheck,
+        round: Int,
+        open: List[OpenFinding]
+    ): List[(String, IdentifiedFinding)] =
       val sourceOf =
         run.sources.flatMap(s => s.findings.map(_.key -> s.name)).toMap
       IdentifiedFinding
         .identify(
-          round = 2,
+          round = round,
           open = open,
-          keyed = run.sources.flatMap(_.findings)
+          reviewed = Nil,
+          gated = run.sources.flatMap(_.findings)
         )
         .map(f => sourceOf(f.keyed.key) -> f)
     val first = recheck(lintChat)
@@ -1061,17 +1179,24 @@ private[review] class ReviewFixLoop(
     else
       // The final gate run follows whatever this turn decides: it is what
       // tells the record what still fails.
+      val handed = identified(first, round = 2, open).map(_._2)
+      val reported = handed
+        .map(f => IdentifiedFinding.defect(f.finding.title, f.finding.location))
+        .toSet
       val (scoped, _) = fixTurn(
-        identified(first).map(_._2),
+        handed,
         LoopShape.SinglePass,
         reviewerReported = Set.empty
       )
-      val resolved = scoped.resolved
+      // A declined or out-of-scope finding stays open only if the last run
+      // still reports it.
+      val judged = scoped.resolved ++ scoped.refusedOpen.map(_.id)
       val rejected = scoped.notAProblem.map(_.rejected)
       val last = recheck(first.lintChat)
-      if last.isClean then RecheckOutcome(resolved, rejected, Nil)
+      if last.isClean then RecheckOutcome(reported, judged, rejected, Nil)
       else
-        val stillFailing = identified(last)
+        val stillFailing =
+          identified(last, round = 3, recordOpen(open, scoped.outOfScope))
         ctx.emit(
           OrcaEvent.Step(
             "warning: still failing after the fix turn: " +
@@ -1082,13 +1207,18 @@ private[review] class ReviewFixLoop(
         // Findings of one defect from two sources share an id; the record
         // keeps one entry for it, naming both.
         val sourcesOf = stillFailing.groupMap(_._2.id)(_._1)
+        val failing = stillFailing
+          .map(_._2)
+          .distinctBy(_.id)
+          .map(f => f.open(OpenReason.StillFailing(sourcesOf(f.id).distinct)))
+        val failingIds = failing.map(_.id).toSet
         RecheckOutcome(
-          resolved,
+          reported,
+          judged,
           rejected,
-          stillFailing
-            .map(_._2)
-            .distinctBy(_.id)
-            .map(f => f.open(OpenReason.StillFailing(sourcesOf(f.id).distinct)))
+          // A follow-up the scoped turn recorded keeps its reason
+          // ([[recordOpen]]) while it still fails.
+          recordOpen(scoped.outOfScope, failing).filter(f => failingIds(f.id))
         )
 
   /** Run the checks, then the lint gate, over the tree as it is now — both

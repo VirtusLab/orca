@@ -12,7 +12,8 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     IdentifiedFinding.identify(
       round = 1,
       open = Nil,
-      keyed = KeyedFinding.forAgent(0, titles.toList.map(t => finding(t)))
+      reviewed = KeyedFinding.forAgent(0, titles.toList.map(t => finding(t))),
+      gated = Nil
     )
 
   /** The id [[handed]] gives the `n`-th (1-based) finding. */
@@ -187,12 +188,13 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val twoPlaces = IdentifiedFinding.identify(
       round = 1,
       open = Nil,
-      keyed = KeyedFinding.forAgent(
+      reviewed = KeyedFinding.forAgent(
         0,
         List("A.scala", "B.scala").map(file =>
           finding("unused import").copy(location = Some(Location(file, None)))
         )
-      )
+      ),
+      gated = Nil
     )
     val reconciled = FixOutcome.reconcile(
       twoPlaces,
@@ -313,13 +315,14 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val twoPlaces = IdentifiedFinding.identify(
       round = 1,
       open = Nil,
-      keyed = KeyedFinding.forAgent(
+      reviewed = KeyedFinding.forAgent(
         0,
         List("A.scala", "B.scala").map(file =>
           finding("missing validation")
             .copy(location = Some(Location(file, None)))
         )
-      )
+      ),
+      gated = Nil
     )
     val reconciled = FixOutcome.reconcile(
       twoPlaces,

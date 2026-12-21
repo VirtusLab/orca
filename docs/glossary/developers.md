@@ -22,7 +22,8 @@ map to the code.
   `FixOutcome.outOfScope` and stays open as `OpenReason.OutOfScope`.
 - **not a problem** — A not-a-problem finding is in `FixOutcome.notAProblem`
   and is returned as a `RejectedFinding` in `OpenFindings.notAProblem`, not as
-  an `OpenFinding`.
+  an `OpenFinding` — except a lint or check finding no later gate run cleared,
+  which stays open as `OpenReason.NotAProblemButFailing`.
 - **open finding** — An open finding is an `OpenFinding`, found in
   `OpenFindings` and paired with an `OpenReason`. It is identified by its
   `FindingId`, never by its title. A review that could not run at all is

@@ -212,7 +212,10 @@ object ReviewLoopPrompts:
       s"each:\n\n${openFindingLines(followUps)}" +
       "\n\nReport one of them again only if it belongs to this change or " +
       "falls in the always-report categories below, which are never out of " +
-      "scope. Whenever you report one again, set `reopens` to its id."
+      "scope, and only with a reason the recorded one is wrong that it does " +
+      "not already answer: the fixer has seen the finding, so repeating it " +
+      "changes nothing. Whenever you report one again, set `reopens` to its " +
+      "id and give that reason in the description."
 
   private def notAProblemPart(notAProblem: List[RejectedFinding]): String =
     val lines = notAProblem

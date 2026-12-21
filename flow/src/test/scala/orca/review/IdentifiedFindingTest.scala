@@ -32,7 +32,21 @@ class IdentifiedFindingTest extends munit.FunSuite:
       .identify(
         round = 2,
         open = open,
-        keyed = KeyedFinding.forAgent(0, findings.toList)
+        reviewed = KeyedFinding.forAgent(0, findings.toList),
+        gated = Nil
+      )
+      .map(_.id)
+
+  private def gatedIdsOf(
+      open: List[OpenFinding],
+      findings: ReviewFinding*
+  ): List[FindingId] =
+    IdentifiedFinding
+      .identify(
+        round = 2,
+        open = open,
+        reviewed = Nil,
+        gated = KeyedFinding.forAgent(0, findings.toList)
       )
       .map(_.id)
 
@@ -54,7 +68,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
       List(FindingId("R1.I1.1"))
     )
 
-  test("a same-title finding at another line is a new finding"):
+  test("a reviewer's same-title finding at another line is a new finding"):
     // A rejected finding re-reported beside an unrelated follow-up must not
     // take the follow-up's id.
     assertEquals(
@@ -121,4 +135,37 @@ class IdentifiedFindingTest extends munit.FunSuite:
         reported("missing null check", at("Foo.scala", 50))
       ),
       List(FindingId("R1.I1.1"), FindingId("R2.I1.2"))
+    )
+
+  test("a gate's finding moved to another line in its file keeps its id"):
+    assertEquals(
+      gatedIdsOf(
+        List(open("R1.I1.1", "unused import", at("A.scala", 3))),
+        reported("unused import", at("A.scala", 7))
+      ),
+      List(FindingId("R1.I1.1"))
+    )
+
+  test("two gate findings with an entry's title in its file share no id"):
+    assertEquals(
+      gatedIdsOf(
+        List(open("R1.I1.1", "unused import", at("A.scala", 3))),
+        reported("unused import", at("A.scala", 7)),
+        reported("unused import", at("A.scala", 9))
+      ),
+      List(FindingId("R2.I1.1"), FindingId("R2.I1.2"))
+    )
+
+  test("seeds of one defect keep a follow-up's reason against a non-verdict"):
+    val followUp = OpenFinding(
+      FindingId("R1.I2.1"),
+      Title("lint broke"),
+      OpenReason.OutOfScope("later"),
+      at("A.scala", 3)
+    )
+    assertEquals(
+      IdentifiedFinding.withSeedIds(
+        List(followUp, followUp.copy(reason = OpenReason.Unaccounted))
+      ),
+      List(followUp.copy(id = FindingId("S1")))
     )
