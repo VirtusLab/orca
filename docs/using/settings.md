@@ -65,7 +65,7 @@ the valid ones.
 
 ```properties
 planningAgent = claude:opus@high
-codingAgent = codex:gpt-5-mini
+codingAgent = codex:gpt-6-luna
 reviewAgent = opencode:anthropic/claude-haiku-5-5
 ```
 
@@ -86,7 +86,7 @@ Note that agent keys are read even when `flow(stackSettings = Some(...))` pins
 the stack commands. At setup, Orca announces where each role came from:
 
 ```text
-agents: planning=claude:claude-opus-5-5[1m] (default), coding=codex:gpt-5-mini (project), review=opencode:<harness default> (global)
+agents: planning=claude:claude-opus-5-6[1m] (default), coding=codex:gpt-6-luna (project), review=opencode:<harness default> (global)
 ```
 
 Here `<harness default>` marks a role with no model pin, for which the harness

@@ -58,7 +58,7 @@ are `anthropicOpus`, `anthropicSonnet`, `anthropicHaiku`, `openaiAstra`,
 anything else to anthropicHaiku. To choose another model, use
 `withModel(providerModel)` or `withModel(provider, modelId)`, for example:
 
-- `opencode.withModel("openai/gpt-5-mini")`
+- `opencode.withModel("openai/gpt-6-luna")`
 - `opencode.withModel("ollama", "llama3.1")`
 
 ## `pi`

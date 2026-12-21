@@ -11,7 +11,7 @@ private[claude] object ClaudeModels:
     */
   val Haiku: Model = Model("claude-haiku-5-5")
 
-  val Sonnet: Model = Model("claude-sonnet-5-5")
+  val Sonnet: Model = Model("claude-sonnet-5-6")
 
   /** The default coding model: Opus with the 1M-token context window, via the
     * `[1m]` model-alias suffix. A coder session runs many model requests over
@@ -19,7 +19,7 @@ private[claude] object ClaudeModels:
     * long"). Cheaper one-shot calls go through `claude.sonnet` /
     * `claude.haiku`.
     */
-  val Opus1M: Model = Model("claude-opus-5-5[1m]")
+  val Opus1M: Model = Model("claude-opus-5-6[1m]")
 
   /** Fable: the most capable tier, above Opus. Opt in via `claude.fable` for
     * the hardest one-shots; the coder stays on Opus (the default) for cost. 1M

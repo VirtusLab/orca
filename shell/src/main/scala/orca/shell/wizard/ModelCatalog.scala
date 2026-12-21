@@ -61,7 +61,7 @@ private[shell] object ModelCatalog:
   def freeTextHint(tag: BackendTag): String =
     tag match
       case BackendTag.Opencode =>
-        " (provider/model, e.g. anthropic/claude-sonnet-5-5)"
+        " (provider/model, e.g. anthropic/claude-sonnet-5-6)"
       case BackendTag.Pi => " (name or pattern, `:thinking` suffix allowed)"
       case BackendTag.Antigravity => " (e.g. gemini-4-hydrogen-high)"
       case BackendTag.ClaudeCode | BackendTag.Codex | BackendTag.Gemini => ""

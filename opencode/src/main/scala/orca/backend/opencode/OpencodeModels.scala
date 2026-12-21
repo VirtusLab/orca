@@ -6,8 +6,8 @@ import orca.agents.Model
   * id from `opencode models` is valid.
   */
 private[opencode] object OpencodeModels:
-  val AnthropicOpus: Model = OpencodeModel("anthropic", "claude-opus-5-5")
-  val AnthropicSonnet: Model = OpencodeModel("anthropic", "claude-sonnet-5-5")
+  val AnthropicOpus: Model = OpencodeModel("anthropic", "claude-opus-5-6")
+  val AnthropicSonnet: Model = OpencodeModel("anthropic", "claude-sonnet-5-6")
   val AnthropicHaiku: Model = OpencodeModel("anthropic", "claude-haiku-5-5")
 
   /** Haiku through the logged-in Claude Code, opencode's `claude-agent`

@@ -35,11 +35,11 @@ class OpencodeAgentsTest extends munit.FunSuite:
     val b = new RecordingBackend
     assertEquals(
       modelOf(toolWith(b).anthropicOpus, b),
-      Some("anthropic/claude-opus-5-5")
+      Some("anthropic/claude-opus-5-6")
     )
     assertEquals(
       modelOf(toolWith(b).anthropicSonnet, b),
-      Some("anthropic/claude-sonnet-5-5")
+      Some("anthropic/claude-sonnet-5-6")
     )
     assertEquals(
       modelOf(toolWith(b).anthropicHaiku, b),
@@ -68,5 +68,5 @@ class OpencodeAgentsTest extends munit.FunSuite:
     assertEquals(b.lastConfig.map(_.tools), Some(ToolSet.ReadOnly))
     assertEquals(
       b.lastConfig.flatMap(_.model).map(_.name),
-      Some("anthropic/claude-opus-5-5")
+      Some("anthropic/claude-opus-5-6")
     )

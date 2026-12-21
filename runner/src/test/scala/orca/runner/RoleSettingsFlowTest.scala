@@ -295,7 +295,7 @@ class RoleSettingsFlowTest extends munit.FunSuite:
       stackSettings = Some(StackSettings.empty),
       listeners = List(recordSteps(steps)),
       wiring = wiringWith(
-        claude = StubAgent.claude.withModel(Model("claude-opus-5-5[1m]")),
+        claude = StubAgent.claude.withModel(Model("claude-opus-5-6[1m]")),
         codex = StubAgent.codex
       )
     )(())
@@ -303,9 +303,9 @@ class RoleSettingsFlowTest extends munit.FunSuite:
     assertEquals(
       announcements,
       List(
-        "agents: planning=claude:claude-opus-5-5[1m] (default), " +
+        "agents: planning=claude:claude-opus-5-6[1m] (default), " +
           "coding=codex:<harness default> (project), " +
-          "review=claude:claude-opus-5-5[1m] (default)"
+          "review=claude:claude-opus-5-6[1m] (default)"
       ),
       s"expected the wired default model for the unpinned roles: ${steps.get()}"
     )

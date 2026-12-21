@@ -101,7 +101,7 @@ class RoleAgentsTest extends munit.FunSuite:
   ):
     val wired =
       wiredAgents(claude =
-        stub(BackendTag.ClaudeCode, Some("claude-opus-5-5[1m]"))
+        stub(BackendTag.ClaudeCode, Some("claude-opus-5-6[1m]"))
       )
     val resolution = resolveInScope(
       project = AgentSettings.empty,
@@ -111,7 +111,7 @@ class RoleAgentsTest extends munit.FunSuite:
     )
     assert(
       resolution.announcement.contains(
-        "planning=claude:claude-opus-5-5[1m] (default)"
+        "planning=claude:claude-opus-5-6[1m] (default)"
       ),
       s"expected the wired default model in the segment: ${resolution.announcement}"
     )
@@ -186,7 +186,7 @@ class RoleAgentsTest extends munit.FunSuite:
       global = AgentSettings.empty,
       overrides = RoleOverrides(None, None, None),
       agents = wiredAgents(claude =
-        stub(BackendTag.ClaudeCode, Some("claude-opus-5-5[1m]"))
+        stub(BackendTag.ClaudeCode, Some("claude-opus-5-6[1m]"))
       )
     )
     assert(
