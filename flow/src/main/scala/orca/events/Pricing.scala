@@ -177,8 +177,15 @@ object Pricing:
           .maxByOption(_.name.length)
           .flatMap(table.get)
 
-  /** When every row of [[default]] was last checked. */
-  private val ShippedRatesAsOf: LocalDate = LocalDate.of(2026, 10, 8)
+  /** When the rows of [[default]] were last checked, except those on
+    * [[DelistedRatesAsOf]].
+    */
+  private val ShippedRatesAsOf: LocalDate = LocalDate.of(2026, 12, 21)
+
+  /** For models the provider's pricing page no longer lists: when their rates
+    * could last be checked.
+    */
+  private val DelistedRatesAsOf: LocalDate = LocalDate.of(2026, 10, 8)
 
   private val Gemini4Hydrogen: ModelPricing = ModelPricing(
     inputUsdPerMillion = 1.50,
@@ -208,6 +215,7 @@ object Pricing:
     Model("claude-mythos-5-2") -> anthropic(8, BigDecimal("0.20")),
     Model("claude-mythos-5-1") -> anthropic(10, BigDecimal("0.25")),
     Model("claude-mythos-5") -> anthropic(10),
+    Model("claude-opus-5-6") -> anthropic(4, BigDecimal("0.20")),
     Model("claude-opus-5-5") -> anthropic(4, BigDecimal("0.20")),
     Model("claude-opus-5") -> anthropic(5),
     Model("claude-opus-4-8") -> anthropic(5),
@@ -215,6 +223,7 @@ object Pricing:
     Model("claude-opus-4-6") -> anthropic(5),
     Model("claude-opus-4-5") -> anthropic(5),
     Model("claude-opus-4-1") -> anthropic(15),
+    Model("claude-sonnet-5-6") -> anthropic(2, BigDecimal("0.10")),
     Model("claude-sonnet-5-5") -> anthropic(2, BigDecimal("0.10")),
     Model("claude-sonnet-5") -> anthropic(2),
     Model("claude-sonnet-4-6") -> anthropic(3),
@@ -270,6 +279,13 @@ object Pricing:
       cacheWriteUsdPerMillion = 2.50,
       ratesAsOf = ShippedRatesAsOf
     ),
+    Model("gpt-6.1-terra") -> ModelPricing(
+      inputUsdPerMillion = 1,
+      cacheReadUsdPerMillion = 0.05,
+      outputUsdPerMillion = 5,
+      cacheWriteUsdPerMillion = 1.25,
+      ratesAsOf = ShippedRatesAsOf
+    ),
     Model("gpt-6-luna") -> ModelPricing(
       inputUsdPerMillion = 0.10,
       cacheReadUsdPerMillion = 0.01,
@@ -277,12 +293,11 @@ object Pricing:
       cacheWriteUsdPerMillion = 0.125,
       ratesAsOf = ShippedRatesAsOf
     ),
-    // Promotional rate, announced to last at least through 2026-11-21.
     Model("gpt-5.6-sol") -> ModelPricing(
-      inputUsdPerMillion = 4,
-      cacheReadUsdPerMillion = 0.40,
-      outputUsdPerMillion = 20,
-      cacheWriteUsdPerMillion = 5,
+      inputUsdPerMillion = 5,
+      cacheReadUsdPerMillion = 0.50,
+      outputUsdPerMillion = 30,
+      cacheWriteUsdPerMillion = 6.25,
       ratesAsOf = ShippedRatesAsOf
     ),
     Model("gpt-5.6-terra") -> ModelPricing(
@@ -371,21 +386,21 @@ object Pricing:
       cacheReadUsdPerMillion = 0.15,
       outputUsdPerMillion = 9,
       cacheWriteUsdPerMillion = 1.50,
-      ratesAsOf = ShippedRatesAsOf
+      ratesAsOf = DelistedRatesAsOf
     ),
     Model("gemini-2.5-pro") -> ModelPricing(
       inputUsdPerMillion = 1.25,
       cacheReadUsdPerMillion = 0.125,
       outputUsdPerMillion = 10,
       cacheWriteUsdPerMillion = 1.25,
-      ratesAsOf = ShippedRatesAsOf
+      ratesAsOf = DelistedRatesAsOf
     ),
     Model("gemini-2.5-flash") -> ModelPricing(
       inputUsdPerMillion = 0.30,
       cacheReadUsdPerMillion = 0.03,
       outputUsdPerMillion = 2.50,
       cacheWriteUsdPerMillion = 0.30,
-      ratesAsOf = ShippedRatesAsOf
+      ratesAsOf = DelistedRatesAsOf
     )
   ) ++
     // agy's ids for `gemini-4-hydrogen` at a fixed effort (ADR 0027).
