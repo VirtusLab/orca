@@ -11,7 +11,8 @@ import orca.agents.{
   AntigravityAgent,
   Model,
   OpencodeAgent,
-  PiAgent
+  PiAgent,
+  GrokAgent
 }
 import orca.review.ReviewerPrompts
 import orca.settings.{AgentSettings, AgentSpec}
@@ -61,6 +62,12 @@ class RoleAgentsTest extends munit.FunSuite:
     val roles = resolvedRoles(settings, wired)
     assert(roles.planning.sharesBackendWith(wired.claude))
     assertEquals(roles.planning.config.model, Some(Model("claude-opus-x")))
+
+  test("a grok role resolves to the wired grok backend"):
+    val wired = wiredAgents()
+    val settings =
+      AgentSettings(coding = Some(AgentSpec(BackendTag.Grok, None)))
+    assert(resolvedRoles(settings, wired).coding.sharesBackendWith(wired.grok))
 
   test("opencode's model pin keeps the raw provider/model string"):
     val wired = wiredAgents()
@@ -334,9 +341,10 @@ class RoleAgentsTest extends munit.FunSuite:
       opencode: OpencodeAgent = stub(BackendTag.Opencode),
       pi: PiAgent = stub(BackendTag.Pi),
       gemini: GeminiAgent = stub(BackendTag.Gemini),
+      grok: GrokAgent = stub(BackendTag.Grok),
       antigravity: AntigravityAgent = stub(BackendTag.Antigravity)
   ): AgentSet =
-    WiredSet(claude, codex, opencode, pi, gemini, antigravity)
+    WiredSet(claude, codex, opencode, pi, gemini, grok, antigravity)
 
   private final class WiredSet(
       val claude: ClaudeAgent,
@@ -344,5 +352,6 @@ class RoleAgentsTest extends munit.FunSuite:
       val opencode: OpencodeAgent,
       val pi: PiAgent,
       val gemini: GeminiAgent,
+      val grok: GrokAgent,
       val antigravity: AntigravityAgent
   ) extends AgentSet

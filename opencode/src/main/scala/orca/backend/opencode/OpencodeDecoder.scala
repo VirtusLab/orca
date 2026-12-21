@@ -18,32 +18,30 @@ import orca.backend.{
 import orca.events.{TurnDebit, Usage}
 import orca.agents.{BackendTag, Model, WireSessionId}
 import orca.backend.opencode.OpencodeApi.{
-  AssistantInfo,
-  PermissionReply,
+  FormReplyBody,
+  PermissionDecision,
   PermissionReplyBody,
-  PermissionRequest,
-  QuestionReplyBody,
-  QuestionRequest
+  SessionPermissionsBody
 }
+import orca.backend.opencode.OpencodeEvent.StepUsage
 
 import orca.effect.{Host, Network}
 import ox.Ox
 
 import orca.prelude.NonFatal
 
-/** Decodes one OpenCode turn off its `GET /event` SSE stream (ADR 0014): SSE
-  * frame → [[OpencodeEvent]] → `TurnEvent`, deriving the [[AgentResult]] from
-  * the assistant `message.updated` at `session.idle`. The SSE stream stays open
-  * after a turn; the settle closes it.
+/** Decodes one OpenCode turn off its `GET /api/event` SSE stream (ADR 0014):
+  * SSE frame → [[OpencodeEvent]] → `TurnEvent`. One step (model call) is one
+  * assistant message; the turn ends at `session.execution.*`. The SSE stream
+  * stays open after a turn; the settle closes it.
   *
   * `session` is the server-allocated `ses_…` this turn runs in; the firehose
   * carries other sessions, so every event is filtered to it. Replies to
-  * `ask_user`/permission go back over HTTP via [[http]], not the stream.
+  * questions and permission requests go back over HTTP via [[http]].
   */
 private[opencode] final class OpencodeDecoder(
     http: OpencodeHttp,
-    session: String,
-    outputSchema: Option[String]
+    session: String
 ) extends LineDecoder[BackendTag.Opencode.type, OpencodeDecoder.State]:
 
   import OpencodeDecoder.State
@@ -52,30 +50,45 @@ private[opencode] final class OpencodeDecoder(
 
   def backendName: String = "opencode"
 
-  def terminalMessageNoun: String = "a session.idle event"
+  def terminalMessageNoun: String = "a session.execution event"
 
   def init: State = State(
-    text = Vector.empty,
-    info = None,
-    startedTools = Set.empty,
-    reasoningParts = Set.empty
+    messageText = "",
+    lastText = None,
+    toolNames = Map.empty,
+    steps = Nil,
+    model = None
   )
 
-  /** Best-effort `POST /session/{id}/abort`, so a turn that ended unsettled —
-    * cancelled, or its stream lost — stops running (and writing) on the shared
-    * server. A settled, idle session may be resumed next turn, so it is left
-    * alone.
+  /** Best-effort interrupt, so a turn that ended unsettled — cancelled, or its
+    * stream lost — stops running (and writing) on the shared server. A settled,
+    * idle session may be resumed next turn, so it is left alone.
     */
   override def onUnsettledEnd()(using Host): Unit =
     try
-      val _ = http.postJson(s"/session/$session/abort", "{}")
+      val _ = http.postJson(
+        s"/api/session/$session/interrupt?resume=false",
+        "{}"
+      )
+    catch case NonFatal(_) => ()
+
+  /** Best-effort: clears the permission rules this turn set on the session, so
+    * they don't restrict whoever drives the session next (e.g. `orca continue`
+    * in the opencode TUI). A crash skips this; the resume path clears them too.
+    */
+  override def onEnd()(using Host): Unit =
+    try
+      val _ = http.patchJson(
+        s"/api/session/$session",
+        JsonCodec.writeString(SessionPermissionsBody(Nil))
+      )
     catch case NonFatal(_) => ()
 
   def line(state: State, rawLine: String)(using Host): Out =
     sseData(rawLine)
       .map(OpencodeEvent.parse)
-      // Drop other sessions' frames.
-      .filter(forThisSession)
+      // Drop other sessions' frames, including subagents' child sessions.
+      .filter(_.sessionId.contains(session))
       .fold(Step.continue(state))(translate(state, _))
 
   /** The JSON payload of one SSE line, or `None` for blank / comment / framing
@@ -87,192 +100,144 @@ private[opencode] final class OpencodeDecoder(
       Option.when(payload.nonEmpty)(payload)
     else None
 
-  private def forThisSession(event: OpencodeEvent): Boolean =
-    event.sessionId.forall(_ == session)
-
   private def translate(state: State, event: OpencodeEvent): Out = event match
-    case OpencodeEvent.TextDelta(_, partId, delta) =>
-      // A reasoning part's deltas also arrive with `field:"text"`, so route by
-      // the part opencode announced rather than by the field name — otherwise a
-      // reasoning model's chain of thought renders as the assistant's message.
-      // A delta with no id can't be matched against an announced part, so it
-      // stays assistant text.
-      if partId.exists(state.reasoningParts.contains) then
-        Step.continue(state, TurnEvent.AssistantThinkingDelta(delta))
-      else
-        Step.continue(
-          state.copy(text = state.text :+ delta),
-          TurnEvent.AssistantTextDelta(delta)
-        )
+    case OpencodeEvent.TextDelta(_, delta) =>
+      Step.continue(
+        state.copy(messageText = state.messageText + delta),
+        TurnEvent.AssistantTextDelta(delta)
+      )
     case OpencodeEvent.ReasoningDelta(_, delta) =>
       Step.continue(state, TurnEvent.AssistantThinkingDelta(delta))
-    case OpencodeEvent.ReasoningPart(_, partId) =>
-      // A part with no id records nothing, so its deltas render as assistant
-      // text.
-      Step.continue(
-        partId.fold(state)(id =>
-          state.copy(reasoningParts = state.reasoningParts + id)
-        )
-      )
-    case OpencodeEvent.ToolStarted(_, _, tool, _)
-        if isStructuredOutputEcho(tool) =>
-      Step.continue(state)
-    case OpencodeEvent.ToolStarted(_, partId, tool, input) =>
-      val call = TurnEvent.AssistantToolCall(tool, input)
-      // A tool part repeats `running` frames; surface the call once per part,
-      // keyed by its id. A part with no id (protocol drift) can't be deduped
-      // against — surface every frame rather than risk a coerced "" key
-      // wrongly colliding two distinct id-less parts (BB5).
-      partId match
-        case Some(id) if state.startedTools.contains(id) => Step.continue(state)
-        case Some(id)                                    =>
-          Step.continue(
-            state.copy(startedTools = state.startedTools + id),
-            call
-          )
-        case None => Step.continue(state, call)
-    case OpencodeEvent.ToolFinished(_, _, tool, ok, output) =>
-      if isStructuredOutputEcho(tool) then Step.continue(state)
-      else
-        Step.continue(
-          state,
-          TurnEvent.ToolResult(Some(tool), ok, output)
-        )
-    case OpencodeEvent.MessageUpdated(_, info) =>
-      Step.continue(state.copy(info = Some(info)))
-    case OpencodeEvent.QuestionAsked(req) =>
+    case OpencodeEvent.ToolNamed(_, callId, tool) =>
+      Step.continue(state.copy(toolNames = state.toolNames + (callId -> tool)))
+    case OpencodeEvent.ToolCalled(_, callId, input) =>
       Step.continue(
         state,
-        TurnEvent.Question(
-          ChannelEvent.UserQuestion(
-            questionText(req),
-            answer => replyToQuestion(req)(answer)
-          )
-        )
+        TurnEvent.AssistantToolCall(toolName(state, callId), input)
       )
-    case OpencodeEvent.PermissionAsked(req) =>
+    case OpencodeEvent.ToolFinished(_, callId, ok, output) =>
+      Step.continue(
+        state,
+        TurnEvent.ToolResult(Some(toolName(state, callId)), ok, output)
+      )
+    case OpencodeEvent.StepStarted(_, model) =>
+      Step.continue(state.copy(model = model.orElse(state.model)))
+    case OpencodeEvent.StepEnded(_, usage) =>
+      Step.continue(
+        state.copy(
+          messageText = "",
+          lastText = state.latestText,
+          steps = usage :: state.steps
+        ),
+        TurnEvent.AssistantMessageEnd
+      )
+    case OpencodeEvent.PermissionAsked(_, id, action, resources) =>
       Step.continue(
         state,
         TurnEvent.Approval(
           ChannelEvent.ApproveTool(
-            req.permission,
-            req.patterns.mkString(" "),
-            decision => replyToPermission(req)(decision)
+            action,
+            resources.mkString(" "),
+            decision => replyToPermission(id)(decision)
           )
         )
       )
-    case OpencodeEvent.Idle(_)             => finishTurn(state)
-    case OpencodeEvent.Errored(_, message) => failTurn(state, message)
-    case OpencodeEvent.Ignored             => Step.continue(state)
+    case OpencodeEvent.QuestionAsked(_, formId, fieldKey, question) =>
+      Step.continue(
+        state,
+        TurnEvent.Question(
+          ChannelEvent.UserQuestion(
+            question,
+            answer => replyToQuestion(formId, fieldKey)(answer)
+          )
+        )
+      )
+    case OpencodeEvent.Succeeded(_)       => finishTurn(state)
+    case OpencodeEvent.Failed(_, message) => failTurn(state, message)
+    case OpencodeEvent.Ignored            => Step.continue(state)
 
-  /** The server-injected structured-output call: its payload already reaches
-    * the caller through the result, so rendering the tool exchange would show
-    * the same JSON twice. Gated on the schema, so a user tool of the same name
-    * still renders on a plain run.
-    */
-  private def isStructuredOutputEcho(tool: String): Boolean =
-    outputSchema.isDefined && tool == OpencodeBackend.StructuredOutputToolName
+  /** A call announced without a name (protocol drift) renders as `tool`. */
+  private def toolName(state: State, callId: String): String =
+    state.toolNames.getOrElse(callId, "tool")
 
-  /** Terminal (`session.idle`): a turn whose assistant message carries
-    * `info.error`, or that went idle without producing anything, is a failure;
-    * otherwise settle with the built result.
+  /** A turn that succeeded without any step is a failure; otherwise settle with
+    * the last message's text.
     */
   private def finishTurn(state: State): Out =
-    state.info.flatMap(_.error) match
-      case Some(err) => failTurn(state, OpencodeEvent.errorMessage(err))
-      case None      =>
-        if state.info.isEmpty && state.text.isEmpty then
-          failTurn(state, "session went idle without an assistant message")
-        else settleResult(state)
+    if state.steps.isEmpty && state.messageText.isEmpty then
+      failTurn(state, "session finished without an assistant message")
+    else
+      Step.Settle(
+        state,
+        Nil,
+        Settled.Succeeded(
+          AgentResult[BackendTag.Opencode.type](
+            WireSessionId(session),
+            state.latestText.getOrElse(""),
+            usageOf(state.steps).getOrElse(Usage.empty),
+            state.model
+          )
+        )
+      )
 
   private def failTurn(state: State, message: String): Out =
     Step.Settle(state, Nil, Settled.Failed(message, failedTurnDebit(state)))
 
-  /** Settle the turn with the synthesised result: in structured mode the
-    * validated object, otherwise the accrued assistant text. Usage and model
-    * come from the captured `info`.
-    */
-  private def settleResult(state: State): Out =
-    val info = state.info
-    val structured = info.flatMap(_.structured).map(_.value)
-    Step.Settle(
-      state,
-      Nil,
-      Settled.Succeeded(
-        AgentResult[BackendTag.Opencode.type](
-          WireSessionId(session),
-          structured.getOrElse(state.text.mkString),
-          settledUsage(info),
-          info.flatMap(_.modelID).map(Model.apply)
-        )
-      )
-    )
-
-  /** What a COMPLETED turn reports. Unlike [[failedTurnDebit]] there is no
-    * "nothing measured" case to represent: every completed turn owes a
-    * `UnpricedTurn`, since the run's event log keeps one `Turn` per turn and
-    * its `turn` index counts them. A message that carried no `tokens` settles
-    * at zero — still carrying any cost opencode reported alongside them.
-    */
-  private def settledUsage(info: Option[AssistantInfo]): Usage =
-    info
-      .flatMap(usageOf)
-      .getOrElse(Usage.empty.copy(cost = info.flatMap(_.cost)))
-
-  /** The assistant message is refreshed by every `message.updated` frame, so a
-    * turn that errors part-way still carries whatever it had spent by then.
-    * Keyed on the token counts, not on the message: an assistant message that
-    * arrived without any is nothing measured, and an all-zero `UnpricedTurn`
-    * would read as a measured zero.
+  /** A turn that fails part-way still owes what its finished steps spent; one
+    * that finished no step measured nothing.
     */
   def failedTurnDebit(state: State): TurnDebit =
-    state.info
-      .flatMap(info => usageOf(info).map((_, info.modelID)))
-      .fold(TurnDebit.Unobserved): (usage, modelID) =>
-        TurnDebit.Observed(usage, modelID.map(Model.apply))
+    usageOf(state.steps).fold(TurnDebit.Unobserved): usage =>
+      TurnDebit.Observed(usage, state.model)
 
-  private def usageOf(info: AssistantInfo): Option[Usage] =
-    info.tokens.map: tokens =>
+  private def usageOf(steps: List[StepUsage]): Option[Usage] =
+    Option.when(steps.nonEmpty):
+      val costs = steps.flatMap(_.cost)
       Usage(
-        freshInputTokens = tokens.input,
-        cacheReadInputTokens = tokens.cache.read,
-        cacheWriteInputTokens = tokens.cache.write,
-        outputTokens = tokens.output,
-        reasoningOutputTokens = tokens.reasoning,
-        cost = info.cost,
+        freshInputTokens = steps.map(_.tokens.input).sum,
+        cacheReadInputTokens = steps.map(_.tokens.cache.read).sum,
+        cacheWriteInputTokens = steps.map(_.tokens.cache.write).sum,
+        outputTokens = steps.map(_.tokens.output).sum,
+        reasoningOutputTokens = steps.map(_.tokens.reasoning).sum,
+        cost = Option.when(costs.nonEmpty)(costs.sum),
         apiCalls = None
       )
 
-  private def questionText(req: QuestionRequest): String =
-    req.questions.headOption.map(_.question).getOrElse("")
-
-  private def replyToQuestion(req: QuestionRequest)(answer: String)(using
-      Network
-  ): Unit =
+  private def replyToQuestion(formId: String, fieldKey: String)(
+      answer: String
+  )(using Network): Unit =
     val _ = http.postJson(
-      s"/question/${req.id}/reply",
-      JsonCodec.writeString(QuestionReplyBody(List(List(answer))))
+      s"/api/session/$session/form/$formId/reply",
+      JsonCodec.writeString(FormReplyBody(Map(fieldKey -> answer)))
     )
 
   private def replyToPermission(
-      req: PermissionRequest
+      requestId: String
   )(decision: ApprovalDecision)(using Network): Unit =
     val verdict = decision match
-      case ApprovalDecision.Allow => PermissionReply.Once
-      case ApprovalDecision.Deny  => PermissionReply.Reject
+      case ApprovalDecision.Allow => PermissionDecision.Once
+      case ApprovalDecision.Deny  => PermissionDecision.Reject
     val _ = http.postJson(
-      s"/permission/${req.id}/reply",
+      s"/api/session/$session/permission/$requestId/reply",
       JsonCodec.writeString(PermissionReplyBody(verdict))
     )
 
 private[opencode] object OpencodeDecoder:
 
+  /** `messageText` accrues the current step's text; `lastText` is the text of
+    * the last finished step that had any. `steps` holds each finished step's
+    * usage, newest first.
+    */
   final case class State(
-      text: Vector[String],
-      info: Option[AssistantInfo],
-      startedTools: Set[String],
-      reasoningParts: Set[String]
-  )
+      messageText: String,
+      lastText: Option[String],
+      toolNames: Map[String, String],
+      steps: List[StepUsage],
+      model: Option[Model]
+  ):
+    /** The current step's text if it has any, else the last finished step's. */
+    def latestText: Option[String] =
+      Option.when(messageText.nonEmpty)(messageText).orElse(lastText)
 
 private[opencode] object OpencodeTurn:
 
@@ -292,5 +257,5 @@ private[opencode] object OpencodeTurn:
         outputSchema = outputSchema,
         askUser = askUser
       ),
-      OpencodeDecoder(http, session, outputSchema)
+      OpencodeDecoder(http, session)
     )

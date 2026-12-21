@@ -29,11 +29,13 @@ class ResumeCommandTest extends munit.FunSuite:
       Right(Seq("claude", "--resume", uuid))
     )
 
-  test("codex resumes via `codex resume <thread-id>`"):
+  test(
+    "codex resumes via `codex -c approval_policy=on-request resume <thread-id>`"
+  ):
     val id = "7f9f1234-5678-4abc-9def-000000000002"
     assertEquals(
       build(session(BackendTag.Codex, Some(id))),
-      Right(Seq("codex", "resume", id))
+      Right(Seq("codex", "-c", "approval_policy=\"on-request\"", "resume", id))
     )
 
   test("opencode resumes via `opencode --session <ses_...>`"):
@@ -48,6 +50,42 @@ class ResumeCommandTest extends munit.FunSuite:
     assertEquals(
       build(session(BackendTag.Antigravity, Some(id))),
       Right(Seq("agy", "--conversation", id))
+    )
+
+  test("grok resumes via `grok --resume <uuid>`"):
+    val uuid = "6f0f1234-5678-4abc-9def-000000000004"
+    assertEquals(
+      build(session(BackendTag.Grok, Some(uuid))),
+      Right(Seq("grok", "--resume", uuid))
+    )
+
+  test("an opencode resume first clears the session's permission rules"):
+    assertEquals(
+      ResumeCommand.preparation(session(BackendTag.Opencode, Some("ses_abc"))),
+      Some(
+        Seq(
+          "opencode",
+          "api",
+          "PATCH",
+          "/api/session/ses_abc",
+          "--data",
+          """{"permissions":[]}"""
+        )
+      )
+    )
+
+  test("an opencode session with an invalid wireId gets no preparation"):
+    assertEquals(
+      ResumeCommand.preparation(session(BackendTag.Opencode, Some("-rf"))),
+      None
+    )
+
+  test("other harnesses resume without preparation"):
+    assertEquals(
+      ResumeCommand.preparation(
+        session(BackendTag.ClaudeCode, Some("6f0f1234-5678-4abc"))
+      ),
+      None
     )
 
   test("gemini resumes via `gemini --resume <index>` once the index is known"):

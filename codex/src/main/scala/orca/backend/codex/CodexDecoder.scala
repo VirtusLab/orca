@@ -91,8 +91,8 @@ private[codex] final class CodexDecoder(
 
   /** Known-benign noise codex prints on every exec invocation:
     *
-    *   - `Reading additional input from stdin…` whenever stdin is piped (we
-    *     always pipe, even though we immediately close it).
+    *   - `Reading additional input from stdin…` whenever stdin is piped, which
+    *     carries the prompt.
     *   - `ERROR codex_core::session: failed to record rollout items: thread
     *     <id> not found` during shutdown, after the rollout writer is torn
     *     down. The rollout file is still written correctly; the message is

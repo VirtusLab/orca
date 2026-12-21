@@ -8,10 +8,10 @@ import orca.events.{Usage}
   * for the interactive path.
   */
 final case class AgentResult[B <: BackendTag] private[orca] (
-    /** The WIRE session id the backend reported for this turn (server thread id
-      * for codex/gemini/antigravity/opencode; the claimed client id for
-      * claude/pi). Exists so the registry can learn the wire↔client mapping —
-      * callers already hold the stable client handle they passed in.
+    /** The WIRE session id the backend reported for this turn (the server's id
+      * on a `ServerMinted` backend; the claimed client id on a `ClientClaimed`
+      * one). Exists so the registry can learn the wire↔client mapping — callers
+      * already hold the stable client handle they passed in.
       */
     private[orca] val wireId: WireSessionId[B],
     output: String,

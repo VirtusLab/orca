@@ -142,8 +142,7 @@ private[orca] object RoleAgents:
     * backend's harness; the built-in default resolves to claude).
     *
     * The model comes from the spec's pin first, and only then from the agent's
-    * own configured model (claude/codex/gemini/antigravity pin a default; pi
-    * and opencode don't).
+    * own configured model, which some backends leave unset.
     */
   private def harnessAndModel(
       agent: Agent[?],
@@ -211,7 +210,7 @@ private[orca] object RoleAgents:
     if named.role.isEmpty then named.withRole(costRole) else named
 
   /** Stands in for a role where nothing orca can see pins a model — neither the
-    * settings nor the wired agent (pi and opencode pin no default). The harness
+    * settings nor the wired agent (some backends pin no default). The harness
     * picks one at spawn time, which the header can't know before the first
     * turn.
     */

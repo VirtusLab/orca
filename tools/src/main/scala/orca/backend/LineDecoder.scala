@@ -43,6 +43,12 @@ private[backend] trait LineDecoder[B <: BackendTag, S]:
     */
   def onUnsettledEnd()(using Host): Unit = ()
 
+  /** Runs once when the stream ended, settled or not (after
+    * [[onUnsettledEnd]]), before the turn's outcome reaches the caller, so a
+    * backend can undo per-turn state it set on a shared server. Must not throw.
+    */
+  def onEnd()(using Host): Unit = ()
+
   /** Known-benign stderr lines, dropped instead of surfacing as an `Error`.
     * Sees the line stripped of terminal control sequences and trimmed.
     */

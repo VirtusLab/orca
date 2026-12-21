@@ -171,15 +171,15 @@ class CodexBackendTest extends munit.FunSuite:
       )
 
   test("systemPrompt is folded into the user prompt as a preamble"):
-    val runner = new SpawnStubCliRunner(List(successfulProcess()))
+    val process = successfulProcess()
+    val runner = new SpawnStubCliRunner(List(process))
     withBackend(runner): backend =>
       val _ = backend.runAutonomous(
         "list files",
         clientSid,
         AgentConfig().copy(systemPrompt = Some("be terse"))
       )
-      val args = runner.calls.head
-      val finalPrompt = args.last
+      val finalPrompt = process.writes.mkString("\n")
       assert(finalPrompt.contains("be terse"))
       assert(finalPrompt.contains("list files"))
 
@@ -205,17 +205,86 @@ class CodexBackendTest extends munit.FunSuite:
       assert(secondArgs.contains("resume"), secondArgs)
       assert(secondArgs.contains("thr-server-1"), secondArgs)
 
+  // Linux caps one argv string at 128 KiB (MAX_ARG_STRLEN), so a large prompt
+  // (a review diff) must go over stdin, not argv.
+  private val oversizedPrompt = "large prompt " + ("x" * 140000)
+
+  private def assertPromptSentOverStdin(
+      args: Seq[String],
+      process: FakePipedCliProcess
+  ): Unit =
+    assert(
+      !args.exists(_.contains(oversizedPrompt)),
+      "the prompt must not be passed as an argv element"
+    )
+    assert(
+      process.writes.mkString("\n").contains(oversizedPrompt),
+      "the prompt must be written to stdin"
+    )
+    assert(process.isStdinClosed, "stdin must be closed after the prompt")
+
+  test("a fresh turn sends an oversized prompt over stdin"):
+    val process = successfulProcess()
+    val runner = new SpawnStubCliRunner(List(process))
+    withBackend(runner): backend =>
+      val _ = backend.runAutonomous(oversizedPrompt, clientSid, AgentConfig())
+      assertPromptSentOverStdin(runner.calls.head, process)
+
+  test("a resumed turn sends an oversized prompt over stdin"):
+    val resumed = successfulProcess("thr-server-1")
+    val runner = new SpawnStubCliRunner(
+      List(successfulProcess("thr-server-1"), resumed)
+    )
+    withBackend(runner): backend =>
+      val _ = backend.runAutonomous("first", clientSid, AgentConfig())
+      val _ = backend.runAutonomous(oversizedPrompt, clientSid, AgentConfig())
+      val args = runner.calls(1)
+      assert(args.contains("resume"), args.take(10))
+      assertPromptSentOverStdin(args, resumed)
+
+  test("a prompt write codex exited before reading still reports the exit"):
+    val p = new FakePipedCliProcess(initiallyAlive = false):
+      override def tryExitCode(using Processes): Option[Int] = Some(1)
+      override def writeLine(line: String)(using Processes): Unit =
+        throw new java.io.IOException("Broken pipe")
+    p.enqueueStderr("error: unexpected argument '--no-such-flag' found")
+    p.closeStdout()
+    p.closeStderr()
+    withBackend(new SpawnStubCliRunner(List(p))): backend =>
+      val ex = intercept[OrcaFlowException]:
+        backend.runAutonomous("q", clientSid, AgentConfig())
+      assert(
+        ex.getMessage.contains("unexpected argument '--no-such-flag'") &&
+          !ex.getMessage.contains("Broken pipe"),
+        s"expected codex's stderr, not the pipe error; got: ${ex.getMessage}"
+      )
+
+  test("a stdin close codex exited before still reports codex's stderr"):
+    val p = new FakePipedCliProcess(initiallyAlive = false):
+      override def tryExitCode(using Processes): Option[Int] = Some(1)
+      override def closeStdin()(using Processes): Unit =
+        throw new java.io.IOException("Stream closed")
+    p.enqueueStderr("error: unexpected argument '--no-such-flag' found")
+    p.closeStdout()
+    p.closeStderr()
+    withBackend(new SpawnStubCliRunner(List(p))): backend =>
+      val ex = intercept[OrcaFlowException]:
+        backend.runAutonomous("q", clientSid, AgentConfig())
+      assert(
+        ex.getMessage.contains("unexpected argument '--no-such-flag'") &&
+          !ex.getMessage.contains("Stream closed"),
+        s"expected codex's stderr, not the stdin error; got: ${ex.getMessage}"
+      )
+
   // Both halves of a resumed read-only turn's restriction, on the wire: the
   // re-applied sandbox (without which the turn would inherit whatever its
   // session was created with) and the prompt rule that backs it up.
   test(
     "a resumed read-only turn re-applies the sandbox and the read-only rule"
   ):
+    val resumed = successfulProcess("thr-server-1")
     val runner = new SpawnStubCliRunner(
-      List(
-        successfulProcess("thr-server-1"),
-        successfulProcess("thr-server-1")
-      )
+      List(successfulProcess("thr-server-1"), resumed)
     )
     withBackend(runner): backend =>
       val readOnly = AgentConfig(tools = ToolSet.ReadOnly)
@@ -229,9 +298,10 @@ class CodexBackendTest extends munit.FunSuite:
         resumedArgs.containsSlice(Seq("-c", "sandbox_mode=\"read-only\"")),
         resumedArgs
       )
+      val resumedPrompt = resumed.writes.mkString("\n")
       assert(
-        resumedArgs.last.contains(SystemPromptComposer.ReadOnlyTurn),
-        resumedArgs.last
+        resumedPrompt.contains(SystemPromptComposer.ReadOnlyTurn),
+        resumedPrompt
       )
 
   test(
@@ -401,14 +471,15 @@ class CodexBackendTest extends munit.FunSuite:
   test("a read-only turn's user prompt is wrapped in the guidance envelope"):
     // codex has no --append-system-prompt, so the standing rules ride in the
     // user prompt — including on read-only turns, which compose no git rule.
-    val runner = new SpawnStubCliRunner(List(successfulProcess()))
+    val process = successfulProcess()
+    val runner = new SpawnStubCliRunner(List(process))
     withBackend(runner): backend =>
       val _ = backend.runAutonomous(
         "q",
         clientSid,
         AgentConfig(tools = ToolSet.ReadOnly)
       )
-      val finalPrompt = runner.calls.head.last
+      val finalPrompt = process.writes.mkString("\n")
       assert(
         finalPrompt.contains(
           SystemPromptComposer.BackgroundWorkAbandonedAtTurnEnd
@@ -423,7 +494,8 @@ class CodexBackendTest extends munit.FunSuite:
     // Interactive mode stands up the ask_user bridge: codex sees the MCP server
     // via `-c mcp_servers.orca.url=…`, and the tool hint is folded into the
     // user prompt (codex has no --append-system-prompt).
-    val runner = new SpawnStubCliRunner(List(successfulProcess()))
+    val process = successfulProcess()
+    val runner = new SpawnStubCliRunner(List(process))
     withBackend(runner): backend =>
       val _ = OpenTurn.interactive(backend)(
         "q",
@@ -440,7 +512,7 @@ class CodexBackendTest extends munit.FunSuite:
         mcpFlag.isDefined,
         s"interactive must register the orca MCP server; got: $args"
       )
-      val finalPrompt = args.last
+      val finalPrompt = process.writes.mkString("\n")
       assert(
         finalPrompt.contains("ask_user"),
         s"final prompt should fold in the ask_user hint; got: $finalPrompt"
@@ -451,7 +523,8 @@ class CodexBackendTest extends munit.FunSuite:
   ):
     // The (systemPrompt, askUserHint) combination is concat-prone; pin the
     // both-present case (the other three are covered by adjacent tests).
-    val runner = new SpawnStubCliRunner(List(successfulProcess()))
+    val process = successfulProcess()
+    val runner = new SpawnStubCliRunner(List(process))
     withBackend(runner): backend =>
       val _ = OpenTurn.interactive(backend)(
         "list files",
@@ -460,7 +533,7 @@ class CodexBackendTest extends munit.FunSuite:
         AgentConfig().copy(systemPrompt = Some("be terse")),
         outputSchema = None
       )
-      val finalPrompt = runner.calls.head.last
+      val finalPrompt = process.writes.mkString("\n")
       assert(finalPrompt.contains("be terse"))
       assert(finalPrompt.contains("ask_user"))
       // The two pieces must be separated, not concatenated.

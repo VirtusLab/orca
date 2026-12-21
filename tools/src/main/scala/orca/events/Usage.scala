@@ -22,7 +22,7 @@ import orca.logging.Logger
   * that cannot count leave it unset.
   *
   * A wire whose input counter EXCLUDES the cache categories (claude, pi,
-  * opencode) maps straight onto this constructor; one that INCLUDES them
+  * opencode, grok) maps straight onto this constructor; one that INCLUDES them
   * (codex, gemini) goes through [[Usage.inclusiveInput]], which splits it.
   *
   * Construct and destructure by name (`Usage(outputTokens = 3L, …)`): the axis

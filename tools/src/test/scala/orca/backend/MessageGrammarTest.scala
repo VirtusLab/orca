@@ -24,9 +24,10 @@ class MessageGrammarTest extends munit.FunSuite:
   /** Interprets each scripted stdout line as a direct `TurnEvent`-level
     * command.
     */
-  private class GrammarDecoder(unsettledEnd: () => Unit)
+  private class GrammarDecoder(unsettledEnd: () => Unit, ended: () => Unit)
       extends LineDecoder[Tag, Unit]:
     override def onUnsettledEnd()(using Host): Unit = unsettledEnd()
+    override def onEnd()(using Host): Unit = ended()
     def backendName: String = "fake"
     def terminalMessageNoun: String = "a settle"
     def init: Unit = ()
@@ -66,7 +67,8 @@ class MessageGrammarTest extends munit.FunSuite:
 
   private def start(
       process: FakePipedCliProcess,
-      onUnsettledEnd: () => Unit = () => ()
+      onUnsettledEnd: () => Unit = () => (),
+      onEnd: () => Unit = () => ()
   )(using Ox): LiveTurn[Tag] =
     DecodedTurn.start(
       StreamSource.fromProcess(process),
@@ -75,7 +77,7 @@ class MessageGrammarTest extends munit.FunSuite:
         outputSchema = None,
         askUser = AskUserChannel.Unavailable
       ),
-      GrammarDecoder(onUnsettledEnd)
+      GrammarDecoder(onUnsettledEnd, onEnd)
     )
 
   /** Run a scripted sequence and return the emitted events. */
@@ -204,6 +206,26 @@ class MessageGrammarTest extends munit.FunSuite:
       live.cancel()
     assertEquals(unsettledEnds.get(), 0)
 
+  test("onEnd runs once for a settled turn, before its result is returned"):
+    val ends = new AtomicInteger(0)
+    supervised:
+      val process = new FakePipedCliProcess()
+      val live = start(process, onEnd = () => ends.incrementAndGet(): Unit)
+      process.enqueueStdout("succeed")
+      process.closeStdout()
+      process.closeStderr()
+      val _ = live.awaitResult()
+      assertEquals(ends.get(), 1)
+
+  test("onEnd runs once when a cancel ends the stream mid-turn"):
+    val ends = new AtomicInteger(0)
+    supervised:
+      val process = new FakePipedCliProcess()
+      val live = start(process, onEnd = () => ends.incrementAndGet(): Unit)
+      live.cancel()
+      live.cancel()
+      assertEquals(ends.get(), 1)
+
   test("cancel frees a reader blocked on a full channel"):
     // The channel holds 1024 events, so once line 1025 is handed out the reader
     // is about to block sending it.
@@ -228,7 +250,7 @@ class MessageGrammarTest extends munit.FunSuite:
           outputSchema = None,
           askUser = AskUserChannel.Unavailable
         ),
-        GrammarDecoder(() => ())
+        GrammarDecoder(() => (), () => ())
       )
       channelFull.await()
       timeout(10.seconds)(live.cancel())

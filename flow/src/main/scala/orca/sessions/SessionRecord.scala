@@ -11,11 +11,10 @@ import orca.agents.{BackendTag, SessionKey}
   * `id` is the stable client id the framework hands across calls;
   * `resumeWireId` is the id to put on the wire when resuming (same `wireId`
   * notion as [[orca.backend.Dispatch]]). Its value depends on the backend:
-  *   - codex/gemini/antigravity/opencode: a backend-minted server-thread id (≠
-  *     `id`);
-  *   - claude/pi: equal to `id` itself — both claim the id client-side and keep
-  *     a durable transcript, so recording it re-claims the session (`--resume`
-  *     / `--continue`) on a resumed run.
+  *   - a `ServerMinted` backend: the id the backend minted (≠ `id`);
+  *   - a `ClientClaimed` backend: equal to `id` itself — it claims the id
+  *     client-side and keeps a durable transcript, so recording it re-claims
+  *     the session on a resumed run.
   *
   * `backend` records the minting agent's [[orca.agents.BackendTag]]:
   * `agent.session(name, seed)` reuses the record only for an agent with the

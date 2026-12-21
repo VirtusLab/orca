@@ -53,8 +53,9 @@ object EffortSupport:
       case BackendTag.Codex       => Some(codex)
       case BackendTag.Opencode    => Some(opencode)
       case BackendTag.Pi          => Some(pi)
-      case BackendTag.Antigravity => Some(antigravity)
       case BackendTag.Gemini      => None
+      case BackendTag.Grok        => Some(grok)
+      case BackendTag.Antigravity => Some(antigravity)
 
   private val lowToMax: Map[Effort, String] = Map(
     Effort.Low -> "low",
@@ -80,12 +81,22 @@ object EffortSupport:
         (Effort.Minimal -> "minimal")
     )
 
-  /** Sent as the message's `variant`. Which variants exist depends on the
-    * model, and orca does not look them up, so every level is accepted.
+  /** Sent as the `variant` of the session's model. Which variants exist depends
+    * on the model, and orca does not look them up, so every level is accepted.
     */
   given opencode: EffortSupport[BackendTag.Opencode.type] =
     EffortSupport(
       BackendTag.Opencode,
+      lowToMax + (Effort.Off -> "none") + (Effort.Minimal -> "minimal")
+    )
+
+  /** Sent as `--effort`. Which levels a model accepts depends on the model
+    * (grok-4.7: low to xhigh), and orca does not look them up, so every level
+    * is accepted.
+    */
+  given grok: EffortSupport[BackendTag.Grok.type] =
+    EffortSupport(
+      BackendTag.Grok,
       lowToMax + (Effort.Off -> "none") + (Effort.Minimal -> "minimal")
     )
 

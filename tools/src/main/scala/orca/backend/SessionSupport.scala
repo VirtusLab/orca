@@ -273,9 +273,8 @@ private[orca] object SessionSupport:
 
     def wire: WireSessionId[B]
 
-  /** Sessions outlive the process (claude's on-disk transcripts,
-    * codex/gemini/antigravity/opencode's server-side threads). `probe` is a
-    * best-effort, non-destructive existence check (see
+  /** Sessions outlive the process (on-disk transcripts or server-side threads).
+    * `probe` is a best-effort, non-destructive existence check (see
     * [[SessionSupport.dispatchFor]]).
     */
   def durable[B <: BackendTag](

@@ -9,7 +9,8 @@ import orca.agents.{
   GeminiAgent,
   AntigravityAgent,
   OpencodeAgent,
-  PiAgent
+  PiAgent,
+  GrokAgent
 }
 import orca.review.ReviewerCatalog
 import orca.tools.FsTool
@@ -42,6 +43,7 @@ class TestFlowContext(
   lazy val opencode: OpencodeAgent = stub("opencode")
   lazy val pi: PiAgent = stub("pi")
   lazy val gemini: GeminiAgent = stub("gemini")
+  lazy val grok: GrokAgent = stub("grok")
   lazy val antigravity: AntigravityAgent = stub("antigravity")
   private[orca] lazy val runtimeGit: RuntimeGit =
     wiredGit.getOrElse(stub("git"))

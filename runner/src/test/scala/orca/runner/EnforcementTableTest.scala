@@ -8,6 +8,7 @@ import orca.subprocess.StubCliRunner
 import orca.tools.OsGitTool
 import orca.backend.claude.ClaudeBackend
 import orca.backend.codex.CodexBackend
+import orca.backend.grok.GrokBackend
 import orca.backend.antigravity.AntigravityBackend
 import orca.backend.gemini.GeminiBackend
 import orca.backend.opencode.OpencodeBackend
@@ -45,7 +46,7 @@ class EnforcementTableTest extends munit.FunSuite:
   import Enforcement.*
 
   /** One expected row, by backend. Named arguments at the call sites, and a
-    * signature a seventh backend has to widen, keep the columns from drifting.
+    * signature a new backend has to widen, keep the columns from drifting.
     */
   private def row(
       claude: Enforcement,
@@ -53,6 +54,7 @@ class EnforcementTableTest extends munit.FunSuite:
       gemini: Enforcement,
       opencode: Enforcement,
       pi: Enforcement,
+      grok: Enforcement,
       antigravity: Enforcement
   ): Map[BackendTag, Enforcement] =
     Map(
@@ -61,6 +63,7 @@ class EnforcementTableTest extends munit.FunSuite:
       BackendTag.Gemini -> gemini,
       BackendTag.Opencode -> opencode,
       BackendTag.Pi -> pi,
+      BackendTag.Grok -> grok,
       BackendTag.Antigravity -> antigravity
     )
 
@@ -70,6 +73,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = PromptOnly,
     opencode = Hard,
     pi = Hard,
+    grok = Hard,
     antigravity = PromptOnly
   )
 
@@ -79,6 +83,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = PromptOnly,
     opencode = Hard,
     pi = PromptOnly,
+    grok = Hard,
     antigravity = PromptOnly
   )
 
@@ -88,6 +93,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = PromptOnly,
     opencode = Hard,
     pi = Hard,
+    grok = PromptOnly,
     antigravity = PromptOnly
   )
 
@@ -97,6 +103,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = Hard,
     opencode = Ignored,
     pi = Ignored,
+    grok = Hard,
     antigravity = Hard
   )
 
@@ -106,6 +113,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = Ignored,
     opencode = Ignored,
     pi = Ignored,
+    grok = Ignored,
     antigravity = Ignored
   )
 
@@ -115,6 +123,7 @@ class EnforcementTableTest extends munit.FunSuite:
     gemini = Ignored,
     opencode = Ignored,
     pi = Ignored,
+    grok = Ignored,
     antigravity = Ignored
   )
 
@@ -211,6 +220,7 @@ class EnforcementTableTest extends munit.FunSuite:
           OrcaListener.noop
         ),
         PiBackend.forInspection(cli, os.pwd),
+        new GrokBackend(cli, _ => false, os.pwd),
         new AntigravityBackend(cli, os.pwd)
       )
       use(

@@ -64,23 +64,21 @@ class GeminiBackendTest extends munit.FunSuite:
     p.sendSigInt() // mark exited so waitForExit returns
     p
 
-  /** The `-p` prompt a `ToolSet.ReadOnly` autonomous turn spawns with, failing
-    * on a missing flag rather than reading whatever argument sits at index 0.
-    */
+  /** The stdin prompt a `ToolSet.ReadOnly` autonomous turn spawns with. */
   private def readOnlyPrompt(): String =
-    val runner = new SpawnStubCliRunner(List(successfulProcess()))
-    withBackend(runner): backend =>
+    val process = successfulProcess()
+    withBackend(new SpawnStubCliRunner(List(process))): backend =>
       val _ = backend.runAutonomous(
         "q",
         clientSid,
         AgentConfig(tools = ToolSet.ReadOnly)
       )
-    val args = runner.calls.head
-    val idx = args.indexOf("-p")
-    require(idx >= 0, s"no -p in $args")
-    args(idx + 1)
+    stdinPrompt(process)
 
-  test("a read-only turn's -p prompt is wrapped in the guidance envelope"):
+  private def stdinPrompt(process: FakePipedCliProcess): String =
+    process.writes.mkString("\n")
+
+  test("a read-only turn's prompt is wrapped in the guidance envelope"):
     // gemini has no --append-system-prompt, so the standing rules ride in the
     // user prompt — including on read-only turns, which compose no git rule.
     val finalPrompt = readOnlyPrompt()
@@ -92,7 +90,7 @@ class GeminiBackendTest extends munit.FunSuite:
     )
     assert(finalPrompt.endsWith("q"), finalPrompt)
 
-  test("a read-only turn's -p prompt carries the read-only rule"):
+  test("a read-only turn's prompt carries the read-only rule"):
     // gemini's read-only cells are `PromptOnly`: this text is the whole
     // restriction, so it has to reach the wire.
     val finalPrompt = readOnlyPrompt()
@@ -187,14 +185,14 @@ class GeminiBackendTest extends munit.FunSuite:
       )
 
   test("systemPrompt is folded into the user prompt as a preamble"):
-    val runner = new SpawnStubCliRunner(List(successfulProcess()))
-    withBackend(runner): backend =>
+    val process = successfulProcess()
+    withBackend(new SpawnStubCliRunner(List(process))): backend =>
       val _ = backend.runAutonomous(
         "list files",
         clientSid,
         AgentConfig().copy(systemPrompt = Some("be terse"))
       )
-      val finalPrompt = runner.calls.head.last
+      val finalPrompt = stdinPrompt(process)
       assert(finalPrompt.contains("be terse"))
       assert(finalPrompt.contains("list files"))
 
@@ -215,6 +213,70 @@ class GeminiBackendTest extends munit.FunSuite:
       assert(!firstArgs.contains("--resume"), firstArgs.toString)
       assert(secondArgs.contains("--resume"), secondArgs.toString)
       assert(secondArgs.contains("sess-server-1"), secondArgs.toString)
+
+  private val oversizedPrompt = "large prompt " + ("x" * 140000)
+
+  private def assertPromptSentOverStdin(
+      args: Seq[String],
+      process: FakePipedCliProcess
+  ): Unit =
+    assert(
+      !args.exists(_.contains(oversizedPrompt)),
+      "the prompt must not be passed as an argv element"
+    )
+    assert(
+      stdinPrompt(process).contains(oversizedPrompt),
+      "the prompt must be written to stdin"
+    )
+    assert(process.isStdinClosed, "stdin must be closed after the prompt")
+
+  test("a fresh turn sends an oversized prompt over stdin"):
+    val process = successfulProcess()
+    val runner = new SpawnStubCliRunner(List(process))
+    withBackend(runner): backend =>
+      val _ = backend.runAutonomous(oversizedPrompt, clientSid, AgentConfig())
+      assertPromptSentOverStdin(runner.calls.head, process)
+
+  test("a resumed turn sends an oversized prompt over stdin"):
+    val resumed = successfulProcess("sess-server-1")
+    val runner = new SpawnStubCliRunner(
+      List(successfulProcess("sess-server-1"), resumed)
+    )
+    withBackend(runner): backend =>
+      val _ = backend.runAutonomous("first", clientSid, AgentConfig())
+      val _ = backend.runAutonomous(oversizedPrompt, clientSid, AgentConfig())
+      val args = runner.calls(1)
+      assert(args.contains("--resume"), args.toString.take(300))
+      assertPromptSentOverStdin(args, resumed)
+
+  test(
+    "a prompt the folded guidance pushes over gemini's stdin limit fails before spawning"
+  ):
+    val runner = new SpawnStubCliRunner(List(successfulProcess()))
+    withBackend(runner): backend =>
+      val _ = intercept[GeminiPrompt.TooLarge]:
+        backend.runAutonomous(
+          "x" * (GeminiPrompt.MaxStdinBytes - 1),
+          clientSid,
+          AgentConfig()
+        )
+    assert(runner.calls.isEmpty, runner.calls.size)
+
+  test("a prompt write gemini exited before reading still reports the exit"):
+    val p = new FakePipedCliProcess(initiallyAlive = false):
+      override def tryExitCode(using Processes): Option[Int] = Some(1)
+      override def writeLine(line: String)(using Processes): Unit =
+        throw new java.io.IOException("Broken pipe")
+    p.enqueueStderr("Unknown arguments: no-such-flag")
+    p.closeStdout()
+    p.closeStderr()
+    withBackend(new SpawnStubCliRunner(List(p))): backend =>
+      val ex = intercept[OrcaFlowException]:
+        backend.runAutonomous("q", clientSid, AgentConfig())
+      assert(
+        ex.getMessage.contains("Unknown arguments: no-such-flag"),
+        s"expected stderr in the exception; got: ${ex.getMessage}"
+      )
 
   test("registerSession lets a follow-up autonomous call resume"):
     val runner = new SpawnStubCliRunner(List(successfulProcess("sess-via-int")))
@@ -263,7 +325,8 @@ class GeminiBackendTest extends munit.FunSuite:
   test(
     "an interactive turn registers the orca MCP server and folds the ask_user hint"
   ):
-    val runner = new SpawnStubCliRunner(List(successfulProcess()))
+    val process = successfulProcess()
+    val runner = new SpawnStubCliRunner(List(process))
     val workDir = TempDirs.dir()
     withBackend(runner, workDir = workDir): backend =>
       val _ = OpenTurn.interactive(backend)(
@@ -279,7 +342,7 @@ class GeminiBackendTest extends munit.FunSuite:
         os.read(settings).contains("orca"),
         s"expected the orca server in settings.json; got: ${os.read(settings)}"
       )
-      val finalPrompt = runner.calls.head.last
+      val finalPrompt = stdinPrompt(process)
       assert(
         finalPrompt.contains("ask_user"),
         s"final prompt should fold in the ask_user hint; got: $finalPrompt"
@@ -301,7 +364,8 @@ class GeminiBackendTest extends munit.FunSuite:
   test(
     "an interactive turn with a systemPrompt folds BOTH it and the ask_user hint"
   ):
-    val runner = new SpawnStubCliRunner(List(successfulProcess()))
+    val process = successfulProcess()
+    val runner = new SpawnStubCliRunner(List(process))
     withBackend(runner): backend =>
       val _ = OpenTurn.interactive(backend)(
         "list files",
@@ -310,7 +374,7 @@ class GeminiBackendTest extends munit.FunSuite:
         AgentConfig().copy(systemPrompt = Some("be terse")),
         outputSchema = None
       )
-      val finalPrompt = runner.calls.head.last
+      val finalPrompt = stdinPrompt(process)
       assert(finalPrompt.contains("be terse"))
       assert(finalPrompt.contains("ask_user"))
       assert(finalPrompt.contains("list files"))

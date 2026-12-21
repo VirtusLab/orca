@@ -2,8 +2,8 @@
 
 Orca drives the coding-agent CLIs you already have, which it calls
 [harnesses](../glossary/users.md#agents-and-conversations): `claude`, `codex`,
-`opencode`, `pi`, `gemini` and `agy` (Antigravity, named `antigravity` in
-flows and settings). Each harness manages its own authentication,
+`opencode`, `pi`, `gemini`, `grok` and `agy` (Antigravity, named `antigravity`
+in flows and settings). Each harness manages its own authentication,
 and Orca stores no secrets. Before you run a flow, log in to the harness you
 use, following its own instructions, and to `gh` if the flow opens PRs or reads
 issues.
@@ -92,3 +92,18 @@ baseURL `http://localhost:11434/v1`, your models, and `num_ctx` raised for tool
 use), then select a model with `opencode.withModel("ollama", "qwen3-coder")`
 (see [Backends](../api/backends.md)). This way you can declare several models
 and switch between them per turn.
+
+## Grok Build
+
+Orca drives `grok` (Grok Build) in headless mode. Its limits:
+
+- Structured output is prompt-enforced: `--json-schema` is refused under a
+  Cursor login.
+- Read-only turns can run grok's read-only shell commands, and the edit tools
+  are removed. Any other tool call is refused, and a refused call ends the
+  turn, which then fails.
+- `AutoApprove.Only(...)` is ignored: `Full` turns approve every tool call.
+- There is no `ask_user` bridge, and cost is unknown (grok reports tokens,
+  not prices).
+- Orca finds earlier sessions under `$GROK_HOME`, or `~/.grok` when it is
+  unset.

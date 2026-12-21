@@ -1,8 +1,8 @@
 # Backends
 
-A **backend** is a harness as a flow sees it. There are six of them,
+A **backend** is a harness as a flow sees it. The backends are
 available in a flow body as the agents `claude`, `codex`, `opencode`, `pi`,
-`gemini` and `antigravity`. They all expose the same calls, described in
+`gemini`, `grok` and `antigravity`. They all expose the same calls, described in
 [Talking to agents](../authoring/talking-to-agents.md):
 
 - durable: `session(name, seed): FlowSession`, then `.run(prompt)` or
@@ -14,7 +14,7 @@ available in a flow body as the agents `claude`, `codex`, `opencode`, `pi`,
 Note that `interactive` exists only on `resultAs[O]`. [`FlowSession` and
 `Chat`](data-structures.md#conversations) are the handles you get back.
 
-All six backends also share the builders `withModel`, `withCheapModel`,
+All backends also share the builders `withModel`, `withCheapModel`,
 `withAutoApprove`, `withSystemPrompt`, `withName`, `withReadOnly`,
 `withNetworkOnly` and `withSelfManagedGit`; see
 [Choosing agents](../authoring/choosing-agents.md) for what each one does. All
@@ -46,8 +46,9 @@ picks mini, and `withModel(Model)` sets any model id.
 
 ## `opencode`
 
-[OpenCode](https://opencode.ai), driven over HTTP and SSE against a headless
-`opencode serve`. The server is started lazily and shared for the
+[OpenCode](https://opencode.ai) 2.x, driven over HTTP and SSE against a
+headless `opencode serve`. Earlier versions are not supported. The server is
+started lazily and shared for the
 [attempt](../glossary/users.md#flows-and-runs); sessions survive the server.
 OpenCode inherits your configured providers and auth.
 
@@ -79,6 +80,14 @@ id.
 
 Structured output is prompt-enforced, since Gemini has no schema flag.
 `withReadOnly` maps to `--approval-mode plan`.
+
+## `grok`
+
+Grok Build, driven through `grok -p --output-format stream-json`. Bare `grok`
+runs grok's configured default model; `withModel(Model(...))` passes another
+id verbatim, and `cheap` is the agent itself. `withEffort` levels a model
+doesn't offer are refused by the CLI. See
+[Grok Build](../using/agent-clis.md#grok-build) for its limitations.
 
 ## `antigravity`
 

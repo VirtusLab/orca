@@ -138,9 +138,10 @@ final class AgentCall[B <: BackendTag, O] private[orca] (
         case Some(f) =>
           val corrective =
             prompts.retry(
-              f.response,
-              f.parserError,
-              backend.structuredOutputMode
+              failedResponse = f.response,
+              parseError = f.parserError,
+              outputSchema = outputSchema,
+              mode = backend.structuredOutputMode
             )
           promptEvent.fire(events, corrective)
           corrective

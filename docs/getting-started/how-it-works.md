@@ -54,7 +54,7 @@ guarantees that every side effect is checkpointed by the stage's commit. See
 
 Orca drives the coding-agent CLIs you already use, called
 [harnesses](../glossary/users.md#agents-and-conversations): `claude`, `codex`,
-`opencode`, `pi`, `gemini` and `antigravity`. Which one handles each of the planning, coding
+`opencode`, `pi`, `gemini`, `grok` and `antigravity`. Which one handles each of the planning, coding
 and review roles comes from [settings](../using/settings.md), so a flow never
 needs to name a harness. The agents run in your repository with your
 instruction files, MCP servers and hooks; see

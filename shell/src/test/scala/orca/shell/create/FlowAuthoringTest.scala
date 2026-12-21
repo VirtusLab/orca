@@ -189,6 +189,12 @@ class FlowAuthoringTest extends munit.FunSuite:
       Seq("gemini", "-p", "suggest a name")
     )
 
+  test("slugArgv: grok passes the prompt as -p's value"):
+    assertEquals(
+      FlowAuthoring.slugArgv(unpinned(BackendTag.Grok), "suggest a name"),
+      Seq("grok", "-p", "suggest a name")
+    )
+
   test("slugArgv: claude ignores the model pin for the cheap haiku model"):
     assertEquals(
       FlowAuthoring.slugArgv(

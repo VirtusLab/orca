@@ -46,7 +46,7 @@ is added in orca itself), `orca.subprocess` (subprocess shim), `orca.events`
 
 Modules are moving, bottom-up, onto Scala's safe mode, where code may only
 reference safe-mode or `@assumeSafe` definitions. The main sources of `tools`,
-`flow`, `lifecycle` and the backends compile with
+`flow`, `lifecycle` and every backend module compile with
 `-language:experimental.safe` (their tests do not); `runner` and `shell` are
 plain (wiring, terminal, logging, file locks). `trusted` is the only module
 where `@assumeSafe` appears (`AssumeSafeScopeTest`):
@@ -87,9 +87,9 @@ Safe mode does not turn on separation checking; files that need it import
 
 `lifecycle` takes the PATH probe and the worktree file lock (`WorktreeLock`) as
 values from `flowEntry`. A backend's `*Agents` object, and its `*AgentsTest`,
-lives in the backend's module; `ClaudeAgents` and `CodexAgents` live in
-`runner` (same package), because their session probes look under `os.home`,
-which safe code can't read. A `*Agents.default` takes the capabilities it needs
+lives in the backend's module; `ClaudeAgents`, `CodexAgents` and
+`GrokAgents` live in `runner` (same package), because their session probes look
+under `os.home`, which safe code can't read. A `*Agents.default` takes the capabilities it needs
 as `using`; the `flow(...)` factory slot's `Host` supplies them. `*Agents` builds the disk-reading session
 probe (`CodexBackend.rolloutProbe`) and the factory for the `GitTool` the
 backend reads through, and passes them to the backend: a backend starts
@@ -210,7 +210,7 @@ most easily broken:
   backends do, live-verified 2026-07-08; antigravity's probe looks the id up
   in `agy conversations list`, agy's store for every directory) — and the
   `IdScheme`: `ClientClaimed`
-  (claude/pi — the client id IS the wire id, put on the wire at spawn) or
+  (claude/pi/grok — the client id IS the wire id, put on the wire at spawn) or
   `ServerMinted` (codex/gemini/antigravity/opencode — the server mints the wire id, learned
   from the protocol and registered after the turn). `Agent` is a final class
   over one `AgentBackend` instance; its `dispatchFor` / `resumeWireId` /
@@ -231,10 +231,11 @@ most easily broken:
   its new id; an id this attempt committed is `ThisAttempt` and not probed. A
   `ClientClaimed` backend holding the conversation under the client's own id
   with nothing recorded (an attempt interrupted during a session's first turn)
-  resumes as `EarlierAttempt` rather than re-claiming — claude and pi refuse an
-  id they already hold. An `EarlierAttempt` conversation is told once, on its first
-  turn here, that the tree holds only what earlier stages committed — the
-  re-seeded case needs no telling, its preamble already says so.
+  resumes as `EarlierAttempt` rather than re-claiming the id — claude and grok
+  refuse an id they already hold. An `EarlierAttempt` conversation is told once,
+  on its first turn here, that the tree holds only what earlier stages
+  committed — the re-seeded case needs no telling, its preamble already says
+  so.
 
   The user surface is three rungs (docs, "Talking to agents"): `agent.run` (one-shot)
   / `agent.chat()` (ephemeral `Chat`, fork-safe, `InStage`-only) /
@@ -321,13 +322,13 @@ most easily broken:
   which walks the full (backend × ToolSet × AutoApprove × dispatch) product.
   Don't hand-edit it: when the test fails, paste the block it prints.
 
-  | tools, approve         | ClaudeCode | Codex         | Opencode | Pi         | Gemini     | Antigravity |
-  |------------------------|------------|---------------|----------|------------|------------|-------------|
-  | ReadOnly, *            | Hard       | Hard          | Hard     | Hard       | PromptOnly | PromptOnly  |
-  | NetworkOnly, *         | Hard       | PromptOnly    | Hard     | PromptOnly | PromptOnly | PromptOnly  |
-  | Full, All              | Hard       | Hard          | Ignored  | Ignored    | Hard       | Hard        |
-  | Full, Only(_) / Only() | Hard       | SandboxApprox | Ignored  | Ignored    | Ignored    | Ignored     |
-  | NoTools, *             | Hard       | PromptOnly    | Hard     | Hard       | PromptOnly | PromptOnly  |
+  | tools, approve         | ClaudeCode | Codex         | Opencode | Pi         | Gemini     | Grok       | Antigravity |
+  |------------------------|------------|---------------|----------|------------|------------|------------|-------------|
+  | ReadOnly, *            | Hard       | Hard          | Hard     | Hard       | PromptOnly | Hard       | PromptOnly  |
+  | NetworkOnly, *         | Hard       | PromptOnly    | Hard     | PromptOnly | PromptOnly | Hard       | PromptOnly  |
+  | Full, All              | Hard       | Hard          | Ignored  | Ignored    | Hard       | Hard       | Hard        |
+  | Full, Only(_) / Only() | Hard       | SandboxApprox | Ignored  | Ignored    | Ignored    | Ignored    | Ignored     |
+  | NoTools, *             | Hard       | PromptOnly    | Hard     | Hard       | PromptOnly | PromptOnly | PromptOnly  |
 
   A resumed turn is classified the same, except:
   - Codex, Full, Only(_) / Only(): Ignored, not SandboxApprox
@@ -349,9 +350,10 @@ most easily broken:
   - codex: `network_access=true` inside the `workspace-write` sandbox — codex
     has no read-only-with-network sandbox.
   - gemini: `web_fetch` pre-approved through `--allowed-tools`.
-  - opencode: `webfetch` left unset, so the server's own default decides
-    (`ReadOnly` disables it by name).
+  - opencode: `webfetch` and `websearch`, allowed by the session's permission
+    rules after denying every tool.
   - pi: `bash` — pi has no web tool, and `bash` also writes.
+  - grok: web search, and `WebFetch` approved through `--allow`.
   - antigravity: `search_web` — no deny rule blocks it, so `ReadOnly` grants
     it too.
 

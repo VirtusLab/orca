@@ -11,7 +11,8 @@ import orca.agents.{
   CodexAgent,
   GeminiAgent,
   OpencodeAgent,
-  PiAgent
+  PiAgent,
+  GrokAgent
 }
 
 // Top-level accessors that resolve against the ambient FlowContext.
@@ -23,6 +24,7 @@ def codex(using ctx: FlowContext): CodexAgent = ctx.codex
 def opencode(using ctx: FlowContext): OpencodeAgent = ctx.opencode
 def pi(using ctx: FlowContext): PiAgent = ctx.pi
 def gemini(using ctx: FlowContext): GeminiAgent = ctx.gemini
+def grok(using ctx: FlowContext): GrokAgent = ctx.grok
 def antigravity(using ctx: FlowContext): AntigravityAgent = ctx.antigravity
 def git(using ctx: FlowContext): GitTool = ctx.git
 def gh(using ctx: FlowContext): GitHubTool = ctx.gh

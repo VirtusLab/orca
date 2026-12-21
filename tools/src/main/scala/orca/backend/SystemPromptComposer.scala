@@ -11,8 +11,8 @@ import orca.util.PromptResource
   * blank line.
   *
   * Each backend delivers the result its own way — claude writes it to a temp
-  * file for `--append-system-prompt-file`; codex and gemini have no such flag
-  * and use [[foldIntoPrompt]].
+  * file for `--append-system-prompt-file`; backends without a system-prompt
+  * flag use [[foldIntoPrompt]].
   *
   * The rule texts live as `.md` resources under
   * `src/main/resources/orca/backend/prompts/`. Each is a single unwrapped
@@ -40,10 +40,9 @@ private[backend] object SystemPromptComposer:
     * wait for a result that can never arrive.
     *
     * The rule states the turn boundary rather than a process model, because the
-    * two differ per backend: claude, codex, gemini, antigravity and pi are
-    * spawned per turn, while opencode's agent runs inside a `serve` process
-    * shared by the whole run, where a background command genuinely does
-    * survive.
+    * two differ per backend: most are spawned per turn, while opencode's agent
+    * runs inside a `serve` process shared by the whole run, where a background
+    * command genuinely does survive.
     */
   val BackgroundWorkAbandonedAtTurnEnd: String =
     PromptResource.load(
@@ -83,11 +82,10 @@ private[backend] object SystemPromptComposer:
       .mkString("\n\n")
 
   /** Fold the composed system prompt into `userPrompt` as a `"System
-    * guidance:"` preamble, for backends whose CLI has no
-    * `--append-system-prompt` flag (codex, gemini).
+    * guidance:"` preamble, for backends whose CLI has no system-prompt flag.
     *
-    * Called for every turn of a thread, including resumed ones, so a long
-    * codex/gemini chat carries one copy per turn. That is deliberate: the
+    * Called for every turn of a thread, including resumed ones, so a long chat
+    * on such a backend carries one copy per turn. That is deliberate: the
     * guidance is about the turn being executed — [[RuntimeOwnsGit]],
     * [[ReadOnlyTurn]] and [[BackgroundWorkAbandonedAtTurnEnd]] all describe
     * THIS turn — and restating it keeps it recent rather than buried at the top

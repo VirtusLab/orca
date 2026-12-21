@@ -25,7 +25,7 @@ myst_enable_extensions = ['attrs_block', 'colon_fence']
 myst_heading_anchors = 3
 
 llms_txt_title = "Orca"
-llms_txt_summary = "Deterministic, AI-driven development flows: Scala scripts that orchestrate coding agents (Claude, Codex, OpenCode, Pi, Gemini, Antigravity) through resumable plan-implement-review workflows"
+llms_txt_summary = "Deterministic, AI-driven development flows: Scala scripts that orchestrate coding agents (Claude, Codex, OpenCode, Pi, Gemini, Grok Build, Antigravity) through resumable plan-implement-review workflows"
 llms_txt_full_file = True
 
 # The suffix(es) of source filenames.

@@ -4,11 +4,12 @@ import orca.OrcaFlowException
 import orca.effect.{Clock, Processes}
 import orca.events.OrcaListener
 import orca.concurrency.releaseAfterScope
+import orca.prelude.{catching, discard, utf8Bytes}
 import orca.subprocess.PipedCliProcess
 import ox.ResourceScope
 
 /** Spawns one turn's agent process and wraps it in a [[LiveTurn]], for the
-  * subprocess backends (claude/codex/gemini/antigravity/pi).
+  * backends that run one process per turn.
   *
   *   - `spawn` builds the argv and launches the process.
   *   - `build` wraps the live process. If it throws, the process tree is killed
@@ -37,3 +38,19 @@ private[backend] object SubprocessSpawn:
         throw OrcaFlowException(
           s"Failed to open $sessionLabel session: ${e.getMessage}"
         )
+
+  /** Writes the prompt to the process's stdin and closes it, for CLIs that read
+    * the prompt up to EOF — stdin rather than argv because Linux caps one argv
+    * string at 128 KiB. A child that exits without reading stdin fails the
+    * write; that is swallowed, so the turn reports the exit code and stderr.
+    */
+  def sendPrompt(process: PipedCliProcess, prompt: String)(using
+      Processes
+  ): Unit =
+    def send(): Unit =
+      process.writeLine(prompt)
+      process.closeStdin()
+    send().catching[java.io.IOException].discard
+
+  /** The UTF-8 size of `prompt` as [[sendPrompt]] writes it. */
+  def promptBytes(prompt: String): Int = utf8Bytes(prompt).length + 1

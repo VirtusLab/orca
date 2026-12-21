@@ -31,37 +31,76 @@ private[shell] object ResumeCommand:
     * harness's branch, with the already-validated wire id — a non-applicable
     * lookup is never called, so it can't be mistaken for a failed one.
     *
-    * Binary names come from [[orca.agents.BackendTag.binary]]. Also rejects a
-    * blank wireId or one starting with `-` — passed straight into an argv slot,
-    * such a value could otherwise be parsed as a flag by the harness CLI.
+    * Binary names come from [[orca.agents.BackendTag.binary]]. Also rejects
+    * what [[validWireId]] does.
     */
   def build(
       s: RecordedSession,
       geminiIndex: String => Option[Int],
       piSessionDir: String => Either[String, os.Path]
   ): Either[String, Seq[String]] =
+    validWireId(s).flatMap: wireId =>
+      val binary = s.backend.binary
+      s.backend match
+        case BackendTag.ClaudeCode =>
+          Right(Seq(binary, "--resume", wireId))
+        // A codex thread keeps the `never` approval policy orca's turns set;
+        // without the override the TUI fails sandbox-blocked commands instead
+        // of asking the user.
+        case BackendTag.Codex =>
+          Right(
+            Seq(
+              binary,
+              "-c",
+              "approval_policy=\"on-request\"",
+              "resume",
+              wireId
+            )
+          )
+        case BackendTag.Opencode    => Right(Seq(binary, "--session", wireId))
+        case BackendTag.Grok        => Right(Seq(binary, "--resume", wireId))
+        case BackendTag.Antigravity =>
+          Right(Seq(binary, "--conversation", wireId))
+        case BackendTag.Gemini =>
+          geminiIndex(wireId) match
+            case Some(index) =>
+              Right(Seq(binary, "--resume", index.toString))
+            case None =>
+              Left(
+                s"no matching session found via `$binary --list-sessions`"
+              )
+        case BackendTag.Pi =>
+          // An absolute --session-dir, so the argv doesn't depend on the
+          // child's cwd matching the attempt's workDir.
+          piSessionDir(wireId).map: dir =>
+            Seq(binary, "--session-dir", dir.toString, "--continue")
+
+  /** A best-effort command to run before [[build]]'s argv, or `None`. An
+    * opencode session keeps the permission rules orca's last turn set on it
+    * (normally cleared at turn end, but a killed run skips that), and they
+    * would restrict the user's own prompts, so this clears them.
+    */
+  def preparation(s: RecordedSession): Option[Seq[String]] =
+    s.backend match
+      case BackendTag.Opencode =>
+        validWireId(s).toOption.map: wireId =>
+          Seq(
+            s.backend.harnessName,
+            "api",
+            "PATCH",
+            s"/api/session/$wireId",
+            "--data",
+            """{"permissions":[]}"""
+          )
+      case BackendTag.ClaudeCode | BackendTag.Codex | BackendTag.Gemini |
+          BackendTag.Grok | BackendTag.Pi | BackendTag.Antigravity =>
+        None
+
+  /** Rejects a blank wireId or one starting with `-`: passed straight into an
+    * argv slot, such a value could be parsed as a flag by the harness CLI.
+    */
+  private def validWireId(s: RecordedSession): Either[String, String] =
     staticGate(s).flatMap: wireId =>
       if wireId.isBlank || wireId.startsWith("-") then
         Left(s"recorded wireId `$wireId` is not a valid session id")
-      else
-        val binary = s.backend.binary
-        s.backend match
-          case BackendTag.ClaudeCode =>
-            Right(Seq(binary, "--resume", wireId))
-          case BackendTag.Codex       => Right(Seq(binary, "resume", wireId))
-          case BackendTag.Opencode    => Right(Seq(binary, "--session", wireId))
-          case BackendTag.Antigravity =>
-            Right(Seq(binary, "--conversation", wireId))
-          case BackendTag.Gemini =>
-            geminiIndex(wireId) match
-              case Some(index) =>
-                Right(Seq(binary, "--resume", index.toString))
-              case None =>
-                Left(
-                  s"no matching session found via `$binary --list-sessions`"
-                )
-          case BackendTag.Pi =>
-            // An absolute --session-dir, so the argv doesn't depend on the
-            // child's cwd matching the attempt's workDir.
-            piSessionDir(wireId).map: dir =>
-              Seq(binary, "--session-dir", dir.toString, "--continue")
+      else Right(wireId)

@@ -236,6 +236,7 @@ class WizardTest extends munit.FunSuite:
           BackendTag.Opencode,
           BackendTag.Pi,
           BackendTag.Gemini,
+          BackendTag.Grok,
           BackendTag.Antigravity
         )
       assertEquals(harnessMenus, List.fill(3)(expectedOrder))

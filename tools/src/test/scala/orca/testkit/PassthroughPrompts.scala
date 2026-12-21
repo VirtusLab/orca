@@ -20,5 +20,6 @@ object PassthroughPrompts extends Prompts:
   def retry(
       failedResponse: String,
       parseError: String,
+      outputSchema: String,
       mode: StructuredOutputMode
   ): String = failedResponse

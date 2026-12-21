@@ -36,6 +36,6 @@ private[orca] class DefaultFlowContext(
     private[orca] val gateShell: GateShell
 ) extends FlowContext:
 
-  export wired.{claude, codex, opencode, pi, gemini, antigravity}
+  export wired.{claude, codex, opencode, pi, gemini, grok, antigravity}
 
   private[orca] def emit(event: OrcaEvent): Unit = dispatcher.onEvent(event)
