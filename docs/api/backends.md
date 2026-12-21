@@ -2,7 +2,7 @@
 
 A **backend** is a harness as a flow sees it. The backends are
 available in a flow body as the agents `claude`, `codex`, `opencode`, `pi`,
-`gemini` and `grok`. They all expose the same calls, described in
+`gemini`, `grok` and `antigravity`. They all expose the same calls, described in
 [Talking to agents](../authoring/talking-to-agents.md):
 
 - durable: `session(name, seed): FlowSession`, then `.run(prompt)` or
@@ -88,6 +88,25 @@ runs grok's configured default model; `withModel(Model(...))` passes another
 id verbatim, and `cheap` is the agent itself. `withEffort` levels a model
 doesn't offer are refused by the CLI. See
 [Grok Build](../using/agent-clis.md#grok-build) for its limitations.
+
+## `antigravity`
+
+Google's Antigravity CLI, run as `agy`, driven via `agy --output-format
+stream-json`. Bare `antigravity` pins Gemini 4 Hydrogen. The model accessor is
+`low`, which is `gemini-4-hydrogen-low`; `cheap` picks low, and
+`withModel(Model)` sets any model id. `withEffort` accepts `Low` to `XHigh`,
+and is ignored for a model id that names its own effort
+(`gemini-4-hydrogen-high`).
+
+Structured output uses agy's `--json-schema`. Interactive calls with the full
+tool set can ask clarifying questions through Orca's `ask_user` bridge, which
+Orca registers in `.agents/mcp_config.json` for the turn. With a restricted
+tool set they cannot, since the rule that denies MCP tools also denies
+`ask_user`. The restricted tool sets deny writes, shell and MCP calls by rule,
+but agy cannot remove tools and some were never checked against the rules, so
+Orca treats every restricted tool set as enforced only by the prompt.
+`search_web` cannot be denied, so `withReadOnly` still allows web search. A tool call agy denies in headless
+mode ends the turn as a failure.
 
 ## Tool set enforcement and settings
 

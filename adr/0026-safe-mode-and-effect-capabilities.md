@@ -20,8 +20,8 @@ or marked `@assumeSafe`.
 
 ### Safe and trusted modules
 
-The main sources of `tools`, `flow`, `lifecycle` and the five backends compile
-in safe mode. `runner`, `shell`, all tests and flow scripts are plain Scala.
+The main sources of `tools`, `flow`, `lifecycle` and the backends compile in
+safe mode. `runner`, `shell`, all tests and flow scripts are plain Scala.
 
 `trusted` is the only module with `@assumeSafe` (`AssumeSafeScopeTest` pins the
 files). It holds the capabilities, the facades over libraries safe code can't

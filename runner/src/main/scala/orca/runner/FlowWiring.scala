@@ -1,6 +1,7 @@
 package orca.runner
 
 import orca.agents.{
+  AntigravityAgent,
   ClaudeAgent,
   CodexAgent,
   DefaultPrompts,
@@ -35,6 +36,7 @@ private[orca] case class FlowWiring(
     pi: Option[AgentWiring => (Ox, Host) ?=> PiAgent] = None,
     gemini: Option[AgentWiring => (Ox, Host) ?=> GeminiAgent] = None,
     grok: Option[AgentWiring => (Ox, Host) ?=> GrokAgent] = None,
+    antigravity: Option[AgentWiring => (Ox, Host) ?=> AntigravityAgent] = None,
     // Set only by tests: `flow(...)` has no `git` argument.
     git: Option[RuntimeGit] = None,
     gh: Option[GitHubTool] = None,

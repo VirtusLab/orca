@@ -6,6 +6,7 @@ import orca.{AgentSet, OrcaArgs, StackSettings, flow, runFlow}
 import orca.agents.{
   Agent,
   AgentConfig,
+  AntigravityAgent,
   BackendTag,
   ClaudeAgent,
   CodexAgent,
@@ -163,7 +164,8 @@ class LeadAgentIdentityTest extends munit.FunSuite:
               opencode = Some(_ => agents.opencode),
               pi = Some(_ => agents.pi),
               gemini = Some(_ => agents.gemini),
-              grok = Some(_ => agents.grok)
+              grok = Some(_ => agents.grok),
+              antigravity = Some(_ => agents.antigravity)
             )
           )
         ):
@@ -216,7 +218,8 @@ class LeadAgentIdentityTest extends munit.FunSuite:
               opencode = Some(_ => agents.opencode),
               pi = Some(_ => agents.pi),
               gemini = Some(_ => agents.gemini),
-              grok = Some(_ => agents.grok)
+              grok = Some(_ => agents.grok),
+              antigravity = Some(_ => agents.antigravity)
             )
           )
         ):
@@ -250,6 +253,8 @@ class LeadAgentIdentityTest extends munit.FunSuite:
     private val piBackend = ScriptedBackend.unused(BackendTag.Pi)
     private val geminiBackend = ScriptedBackend.unused(BackendTag.Gemini)
     private val grokBackend = ScriptedBackend.unused(BackendTag.Grok)
+    private val antigravityBackend =
+      ScriptedBackend.unused(BackendTag.Antigravity)
 
     val claude: ClaudeAgent = TestAgent(claudeBackend)
     val codex: CodexAgent = TestAgent(codexBackend)
@@ -257,14 +262,16 @@ class LeadAgentIdentityTest extends munit.FunSuite:
     val pi: PiAgent = TestAgent(piBackend)
     val gemini: GeminiAgent = TestAgent(geminiBackend)
     val grok: GrokAgent = TestAgent(grokBackend)
+    val antigravity: AntigravityAgent = TestAgent(antigravityBackend)
 
     def closed(tag: BackendTag): Boolean = tag match
-      case BackendTag.ClaudeCode => claudeBackend.isClosed
-      case BackendTag.Codex      => codexBackend.isClosed
-      case BackendTag.Opencode   => opencodeBackend.isClosed
-      case BackendTag.Pi         => piBackend.isClosed
-      case BackendTag.Gemini     => geminiBackend.isClosed
-      case BackendTag.Grok       => grokBackend.isClosed
+      case BackendTag.ClaudeCode  => claudeBackend.isClosed
+      case BackendTag.Codex       => codexBackend.isClosed
+      case BackendTag.Opencode    => opencodeBackend.isClosed
+      case BackendTag.Pi          => piBackend.isClosed
+      case BackendTag.Gemini      => geminiBackend.isClosed
+      case BackendTag.Grok        => grokBackend.isClosed
+      case BackendTag.Antigravity => antigravityBackend.isClosed
 
   private class RecordingListener extends OrcaListener:
     private val seen = new AtomicReference[List[OrcaEvent]](Nil)

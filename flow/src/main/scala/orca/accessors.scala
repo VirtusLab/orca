@@ -6,6 +6,7 @@ import orca.tools.GitTool
 import orca.tools.GitHubTool
 import orca.agents.{
   Agent,
+  AntigravityAgent,
   ClaudeAgent,
   CodexAgent,
   GeminiAgent,
@@ -24,6 +25,7 @@ def opencode(using ctx: FlowContext): OpencodeAgent = ctx.opencode
 def pi(using ctx: FlowContext): PiAgent = ctx.pi
 def gemini(using ctx: FlowContext): GeminiAgent = ctx.gemini
 def grok(using ctx: FlowContext): GrokAgent = ctx.grok
+def antigravity(using ctx: FlowContext): AntigravityAgent = ctx.antigravity
 def git(using ctx: FlowContext): GitTool = ctx.git
 def gh(using ctx: FlowContext): GitHubTool = ctx.gh
 def fs(using ctx: FlowContext): FsTool = ctx.fs

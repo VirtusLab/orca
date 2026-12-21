@@ -391,6 +391,15 @@ class SessionPickerTest extends munit.FunSuite:
       List(Some("pi session has no resumable id"))
     )
 
+  test("sessionRows names an antigravity session's harness in its row"):
+    val run = EventLogFixtures.recorded(
+      attemptRecord(sessions = List(durable(backend = BackendTag.Antigravity)))
+    )
+    val labels = SessionPicker
+      .sessionRows(SessionIndex.of(List(run)), expanded = false)
+      .map(_.label)
+    assert(labels.exists(_.contains("[antigravity]")), labels)
+
   test("sessionRows enables a claude session with a wireId"):
     val run =
       EventLogFixtures.recorded(

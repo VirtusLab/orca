@@ -207,9 +207,11 @@ most easily broken:
   opencode persists sessions in its own global on-disk store independent of
   orca's per-run `opencode serve` process, so a fresh server spawned after a
   kill/restart resumes a committed `resumeWireId` the same way the file-probed
-  backends do, live-verified 2026-07-08) — and the `IdScheme`: `ClientClaimed`
+  backends do, live-verified 2026-07-08; antigravity's probe looks the id up
+  in `agy conversations list`, agy's store for every directory) — and the
+  `IdScheme`: `ClientClaimed`
   (claude/pi/grok — the client id IS the wire id, put on the wire at spawn) or
-  `ServerMinted` (codex/gemini/opencode — the server mints the wire id, learned
+  `ServerMinted` (codex/gemini/antigravity/opencode — the server mints the wire id, learned
   from the protocol and registered after the turn). `Agent` is a final class
   over one `AgentBackend` instance; its `dispatchFor` / `resumeWireId` /
   `rehydrateResumeWireId` read that backend's `sessions`, and every builder
@@ -320,13 +322,13 @@ most easily broken:
   which walks the full (backend × ToolSet × AutoApprove × dispatch) product.
   Don't hand-edit it: when the test fails, paste the block it prints.
 
-  | tools, approve         | ClaudeCode | Codex         | Opencode | Pi         | Gemini     | Grok       |
-  |------------------------|------------|---------------|----------|------------|------------|------------|
-  | ReadOnly, *            | Hard       | Hard          | Hard     | Hard       | PromptOnly | Hard       |
-  | NetworkOnly, *         | Hard       | PromptOnly    | Hard     | PromptOnly | PromptOnly | Hard       |
-  | Full, All              | Hard       | Hard          | Ignored  | Ignored    | Hard       | Hard       |
-  | Full, Only(_) / Only() | Hard       | SandboxApprox | Ignored  | Ignored    | Ignored    | Ignored    |
-  | NoTools, *             | Hard       | PromptOnly    | Hard     | Hard       | PromptOnly | PromptOnly |
+  | tools, approve         | ClaudeCode | Codex         | Opencode | Pi         | Gemini     | Grok       | Antigravity |
+  |------------------------|------------|---------------|----------|------------|------------|------------|-------------|
+  | ReadOnly, *            | Hard       | Hard          | Hard     | Hard       | PromptOnly | Hard       | PromptOnly  |
+  | NetworkOnly, *         | Hard       | PromptOnly    | Hard     | PromptOnly | PromptOnly | Hard       | PromptOnly  |
+  | Full, All              | Hard       | Hard          | Ignored  | Ignored    | Hard       | Hard       | Hard        |
+  | Full, Only(_) / Only() | Hard       | SandboxApprox | Ignored  | Ignored    | Ignored    | Ignored    | Ignored     |
+  | NoTools, *             | Hard       | PromptOnly    | Hard     | Hard       | PromptOnly | PromptOnly | PromptOnly  |
 
   A resumed turn is classified the same, except:
   - Codex, Full, Only(_) / Only(): Ignored, not SandboxApprox
@@ -352,6 +354,8 @@ most easily broken:
     rules after denying every tool.
   - pi: `bash` — pi has no web tool, and `bash` also writes.
   - grok: web search, and `WebFetch` approved through `--allow`.
+  - antigravity: `search_web` — no deny rule blocks it, so `ReadOnly` grants
+    it too.
 
 - **Turn events.** The event grammar (message boundaries, `Option` tool
   names) is specified on `TurnEvent`'s scaladoc and pinned per backend
@@ -399,6 +403,7 @@ Three location classes decide what survives:
 | `.orca/cache/.<file>.<uuid>.tmp` | cache | in-flight temp of an `OrcaFile` replace of a committed file (progress log, settings), staged in the cache so it is never committed | `OrcaDir.OrcaFile` | — | the rename that completes the write |
 | `.orca/worktrees/<key>/` (+ branch `orca-worktree-<key>`) | worktrees | a `--worktree` run's checkout, with its own `.orca/` inside | `WorktreeRun` | `WorktreeScan` (shell) | never — see the docs, "Branches, resume and worktrees" |
 | `<workDir>/.gemini/settings.json` | user tree | an `mcpServers.orca` entry for one interactive gemini turn | `GeminiSettings` | gemini | restored at turn end, and a stale entry from a crash dropped at the next interactive turn; a `.gemini/` orca created is removed when left empty |
+| `<workDir>/.agents/mcp_config.json` | user tree | an `mcpServers.orca` entry for one interactive antigravity turn on `ToolSet.Full` | `AntigravityMcpConfig` | agy | as `.gemini/settings.json` above; a `.agents/` orca created is removed when left empty |
 | `$TMPDIR/orca-*` (system prompts, claude MCP config, codex schema, pi extension) | temp | per-turn IPC files handed to a CLI on argv | each backend | the CLI | turn end |
 | `$TMPDIR/orca-authoring-<n>/` | temp | the authoring flow's sandbox repo; `.orca/cache/orca-api-<version>/` inside holds the bundled docs + example flows (+ `fork-source/`) | `AuthoringSandbox`, `FlowAuthoring` | the coding agent | success or cancel; kept on failure, and nothing else prunes it |
 | `$XDG_CACHE_HOME/orca/shell/<version>/flows/` | XDG cache | built-in flows extracted from the jar | `BuiltInFlows` | `FlowCatalog`, scala-cli | never; nothing prunes older versions |

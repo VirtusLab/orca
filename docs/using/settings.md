@@ -60,7 +60,7 @@ plays each role. They are valid in both files and are single-valued, so a
 repeated agent key is an error. The value has the form
 `harness[:model][@effort]`. The model is split off at the first `:`, so a model
 id containing `:` survives intact. The `harness` part is one of `claude`,
-`codex`, `opencode`, `pi`, `gemini` or `grok`; any other name is an error that lists
+`codex`, `opencode`, `pi`, `gemini`, `grok` or `antigravity`; any other name is an error that lists
 the valid ones.
 
 ```properties

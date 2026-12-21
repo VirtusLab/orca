@@ -129,7 +129,7 @@ lazy val trusted = (project in file("trusted"))
 
 lazy val tools = (project in file("tools"))
   .dependsOn(trusted, trusted % "test->test")
-  .settings(safeMode*)
+  .settings(safeMode *)
   .settings(
     name := "orca-tools",
     libraryDependencies += jsonSchemaValidator
@@ -137,7 +137,7 @@ lazy val tools = (project in file("tools"))
 
 lazy val claude = (project in file("claude"))
   .dependsOn(tools, tools % "test->test")
-  .settings(safeMode*)
+  .settings(safeMode *)
   .settings(
     name := "orca-claude",
     // Binds chimp/tapir/netty's SLF4J calls in the MCP-server tests.
@@ -146,14 +146,14 @@ lazy val claude = (project in file("claude"))
 
 lazy val codex = (project in file("codex"))
   .dependsOn(tools, tools % "test->test")
-  .settings(safeMode*)
+  .settings(safeMode *)
   .settings(
     name := "orca-codex"
   )
 
 lazy val pi = (project in file("pi"))
   .dependsOn(tools, tools % "test->test")
-  .settings(safeMode*)
+  .settings(safeMode *)
   .settings(
     name := "orca-pi"
   )
@@ -162,28 +162,37 @@ lazy val pi = (project in file("pi"))
 // 0014), through `Network.httpClient`.
 lazy val opencode = (project in file("opencode"))
   .dependsOn(tools, tools % "test->test")
-  .settings(safeMode*)
+  .settings(safeMode *)
   .settings(
     name := "orca-opencode"
   )
 
 lazy val gemini = (project in file("gemini"))
   .dependsOn(tools, tools % "test->test")
-  .settings(safeMode*)
+  .settings(safeMode *)
   .settings(
     name := "orca-gemini"
   )
 
 lazy val grok = (project in file("grok"))
   .dependsOn(tools, tools % "test->test")
-  .settings(safeMode*)
+  .settings(safeMode *)
   .settings(
     name := "orca-grok"
   )
 
+// The Antigravity CLI backend (`agy`) drives stream-json over a subprocess
+// (ADR 0027).
+lazy val antigravity = (project in file("antigravity"))
+  .dependsOn(tools, tools % "test->test")
+  .settings(safeMode *)
+  .settings(
+    name := "orca-antigravity"
+  )
+
 lazy val flow = (project in file("flow"))
   .dependsOn(tools, tools % "test->test")
-  .settings(safeMode*)
+  .settings(safeMode *)
   .settings(
     name := "orca-flow",
     Test / javaOptions += testClasspathProperty.value,
@@ -200,7 +209,7 @@ lazy val flow = (project in file("flow"))
 // A run's setup, recovery and teardown; `runner` wires it.
 lazy val lifecycle = (project in file("lifecycle"))
   .dependsOn(tools, tools % "test->test", flow)
-  .settings(safeMode*)
+  .settings(safeMode *)
   .settings(
     name := "orca-lifecycle"
   )
@@ -217,7 +226,8 @@ lazy val runner = (project in file("runner"))
     opencode,
     pi,
     gemini,
-    grok
+    grok,
+    antigravity
   )
   .settings(
     // Published as just "orca" so flow-script coordinates stay short.
@@ -397,6 +407,7 @@ lazy val orcaRoot = rootProject
     pi,
     gemini,
     grok,
+    antigravity,
     runner,
     shell
   )

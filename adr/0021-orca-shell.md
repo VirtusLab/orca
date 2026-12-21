@@ -277,6 +277,11 @@ rather than the brief's optional step: it is instant and side-effect-free,
 so a skip option would only produce worse defaults. No `--version` probing
 in v1 (consistent with discovery's "resolves ≠ is-right" stance).
 
+> **Amendment (2026-12-16).** Binary and settings names can differ: detection
+> probes each tag's `BackendTag.binary`, not its settings name. Antigravity is
+> `antigravity` in settings and `agy` on `PATH`; the other harnesses' binary
+> equals their settings name. Antigravity follows Gemini in the order.
+
 Step 2 — preferred harness for planning / coding / review, then a model step
 for that harness. claude and codex get a curated select (values are
 CLI-resolved ALIASES — `fable`/`opus`/`sonnet` for claude,
@@ -566,6 +571,10 @@ resume is global, but the resumed context still references that directory):
 | opencode | `opencode --session <ses_…>` | high — TUI shares `opencode serve`'s store |
 | gemini | `gemini --list-sessions` → match uuid → `gemini --resume <index>` | medium — `--resume` takes latest/index, not uuid |
 | pi | `pi --session-dir <workDir>/.orca/cache/pi-sessions/<id> --continue` | medium-high — orca writes the dir itself; inferred from pi's `--continue` semantics, not yet live-verified interactively |
+
+> **Amendment (2026-12-16).** antigravity resumes with `agy --conversation
+> <id>`. agy keeps conversations in one store for every directory, so the id
+> resumes from any cwd (measured in ADR 0027 §4-5).
 
 > **Amendment (2026-08-27).** The listing spans the checkout the shell was
 > started in plus the worktrees orca made for it (`WorktreeScan.dirs`, the same

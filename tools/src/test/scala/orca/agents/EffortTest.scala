@@ -24,3 +24,10 @@ class EffortTest extends munit.FunSuite:
       "TestAgent(ScriptedBackend.unused(BackendTag.Gemini)).withEffort(Effort.Low)"
     )
     assert(errors.contains("This harness has no effort setting."), errors)
+
+  test("antigravity refuses Max"):
+    val agent = TestAgent(ScriptedBackend.unused(BackendTag.Antigravity))
+    intercept[IllegalArgumentException](agent.withEffort(Effort.Max))
+
+  test("antigravity sends XHigh as xhigh"):
+    assertEquals(EffortSupport.antigravity.wire(Effort.XHigh), "xhigh")

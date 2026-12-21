@@ -12,18 +12,22 @@ import orca.effect.Random
   * Persisted in the run's event log, and emitted, as its case name.
   */
 enum BackendTag:
-  case ClaudeCode, Codex, Opencode, Pi, Gemini, Grok
+  case ClaudeCode, Codex, Opencode, Pi, Gemini, Grok, Antigravity
 
-  /** The harness's name in settings and messages, which is also its CLI binary:
-    * `claude`, `codex`, ….
-    */
+  /** The harness's name in settings and messages: `claude`, `codex`, …. */
   private[orca] def harnessName: String = this match
-    case ClaudeCode => "claude"
-    case Codex      => "codex"
-    case Opencode   => "opencode"
-    case Pi         => "pi"
-    case Gemini     => "gemini"
-    case Grok       => "grok"
+    case ClaudeCode  => "claude"
+    case Codex       => "codex"
+    case Opencode    => "opencode"
+    case Pi          => "pi"
+    case Gemini      => "gemini"
+    case Grok        => "grok"
+    case Antigravity => "antigravity"
+
+  /** The harness's CLI executable, as run and looked up on `PATH`. */
+  private[orca] def binary: String = this match
+    case Antigravity                                        => "agy"
+    case ClaudeCode | Codex | Opencode | Pi | Gemini | Grok => harnessName
 
 object BackendTag:
   given codec: JsonCodec[BackendTag] =
@@ -47,9 +51,9 @@ private[orca] object SessionId:
 
   /** Returns `true` iff `id` is safe to embed in a file path, regex, or URL
     * without further escaping: 1–200 characters from `[A-Za-z0-9_-]`, covering
-    * all legitimate ids (UUIDs for claude/codex/gemini; `ses_…` for opencode).
-    * Rejects `.`, `/`, `*`, `[`, `?`, `#`, `..` and anything else that could
-    * enable path traversal, regex injection, or URL injection.
+    * all legitimate ids (UUIDs for claude/codex/gemini/antigravity; `ses_…` for
+    * opencode). Rejects `.`, `/`, `*`, `[`, `?`, `#`, `..` and anything else
+    * that could enable path traversal, regex injection, or URL injection.
     *
     * The predicate behind [[parse]] and the write-policy guards
     * ([[orca.backend.SessionSupport.register]] /

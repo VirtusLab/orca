@@ -236,7 +236,8 @@ class WizardTest extends munit.FunSuite:
           BackendTag.Opencode,
           BackendTag.Pi,
           BackendTag.Gemini,
-          BackendTag.Grok
+          BackendTag.Grok,
+          BackendTag.Antigravity
         )
       assertEquals(harnessMenus, List.fill(3)(expectedOrder))
 
@@ -285,6 +286,26 @@ class WizardTest extends munit.FunSuite:
         byTag(BackendTag.Gemini).contains("✓ found"),
         byTag(BackendTag.Gemini)
       )
+
+  test("antigravity is detected by its `agy` binary"):
+    withTempPath: path =>
+      val ui = ScriptedUi(selectScript =
+        List(
+          UiOutcome.Selected(BackendTag.ClaudeCode),
+          UiOutcome.Selected(ModelCatalog.ModelPick.Default),
+          UiOutcome.Selected(BackendTag.ClaudeCode),
+          UiOutcome.Selected(ModelCatalog.ModelPick.Default),
+          UiOutcome.Selected(BackendTag.ClaudeCode),
+          UiOutcome.Selected(ModelCatalog.ModelPick.Default)
+        )
+      )
+      val probe: String => Boolean = Set("claude", "agy").contains
+      assert(Wizard(ui, probe, path).run(reconfigure = false))
+
+      val label = ui.recordedChoices.head
+        .collectFirst { case c if c.value == BackendTag.Antigravity => c.label }
+        .getOrElse("")
+      assert(label.contains("✓ found"), label)
 
   // --- re-configure: data ---
 
@@ -660,6 +681,7 @@ class WizardTest extends munit.FunSuite:
     assertEquals(ModelCatalog.curated(BackendTag.Opencode), Nil)
     assertEquals(ModelCatalog.curated(BackendTag.Pi), Nil)
     assertEquals(ModelCatalog.curated(BackendTag.Gemini), Nil)
+    assertEquals(ModelCatalog.curated(BackendTag.Antigravity), Nil)
     assertEquals(
       ModelCatalog.curated(BackendTag.Codex).map(_._1),
       List("gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna")
@@ -708,12 +730,17 @@ class WizardTest extends munit.FunSuite:
     )
 
   test(
-    "freeTextHint hints at the opencode and pi model formats, nothing elsewhere"
+    "freeTextHint hints at the opencode, pi and antigravity model formats, nothing elsewhere"
   ):
     assert(
       ModelCatalog.freeTextHint(BackendTag.Opencode).contains("provider/model")
     )
     assert(ModelCatalog.freeTextHint(BackendTag.Pi).contains(":thinking"))
+    assert(
+      ModelCatalog
+        .freeTextHint(BackendTag.Antigravity)
+        .contains("gemini-4-hydrogen-high")
+    )
     assertEquals(ModelCatalog.freeTextHint(BackendTag.Gemini), "")
 
   test(

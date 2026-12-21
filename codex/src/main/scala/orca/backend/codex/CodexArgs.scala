@@ -94,8 +94,8 @@ private[codex] object CodexArgs:
     * [[AskUserMcpServer.ToolTimeout]]; without it codex gives up on `ask_user`
     * after 60s and fires a duplicate follow-up.
     *
-    * One of three renderings of `AskUserMcpServer.ToolTimeout` (claude JSON ms
-    * / codex TOML sec / gemini settings.json ms); keep in sync.
+    * One of the renderings of `AskUserMcpServer.ToolTimeout` listed on it; keep
+    * in sync.
     */
   private def mcpServerArgs(url: Option[String]): Seq[String] =
     url.toSeq.flatMap: u =>

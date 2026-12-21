@@ -2,6 +2,7 @@ package orca
 
 import orca.agents.{
   Agent,
+  AntigravityAgent,
   BackendTag,
   ClaudeAgent,
   CodexAgent,
@@ -28,18 +29,21 @@ trait AgentSet:
   def gemini: GeminiAgent
   def grok: GrokAgent
 
+  def antigravity: AntigravityAgent
+
   /** Resolve the per-backend agent named by `tag` — the single place a
     * [[BackendTag]] maps to a wired agent, so a renamed or added case is one
     * match to update. `WiredAgents.byTag` and `RoleAgents` both resolve through
     * it.
     */
   private[orca] def agentFor(tag: BackendTag): Agent[?] = tag match
-    case BackendTag.ClaudeCode => claude
-    case BackendTag.Codex      => codex
-    case BackendTag.Opencode   => opencode
-    case BackendTag.Pi         => pi
-    case BackendTag.Gemini     => gemini
-    case BackendTag.Grok       => grok
+    case BackendTag.ClaudeCode  => claude
+    case BackendTag.Codex       => codex
+    case BackendTag.Opencode    => opencode
+    case BackendTag.Pi          => pi
+    case BackendTag.Gemini      => gemini
+    case BackendTag.Grok        => grok
+    case BackendTag.Antigravity => antigravity
 
   /** [[agentFor]] with a settings value's model pin and effort applied. */
   private[orca] def agentFor(spec: AgentSpec): Agent[?] =

@@ -25,8 +25,8 @@ for any reason, it can be continued from the last commit.
 You can use Orca to orchestrate development in any language and ecosystem.
 
 Orca assumes that it has configured, logged-in access to Claude, Codex,
-OpenCode, Pi, Gemini or Grok Build (depending which backend you use), as well
-as `gh` and `git`. Grok's limitations are listed in
+OpenCode, Pi, Gemini, Grok Build or Antigravity (depending which backend you
+use), as well as `gh` and `git`. Grok's limitations are listed in
 [Agent CLIs](docs/using/agent-clis.md#grok-build).
 
 > [!NOTE] 

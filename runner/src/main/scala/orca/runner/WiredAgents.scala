@@ -3,6 +3,7 @@ package orca.runner
 import orca.AgentSet
 import orca.agents.{
   Agent,
+  AntigravityAgent,
   BackendTag,
   ClaudeAgent,
   CodexAgent,
@@ -12,6 +13,7 @@ import orca.agents.{
   GrokAgent
 }
 import orca.backend.AgentWiring
+import orca.backend.antigravity.AntigravityAgents
 import orca.backend.claude.ClaudeAgents
 import orca.backend.codex.CodexAgents
 import orca.backend.grok.GrokAgents
@@ -32,7 +34,8 @@ private[orca] final class WiredAgents(
     val opencode: OpencodeAgent,
     val pi: PiAgent,
     val gemini: GeminiAgent,
-    val grok: GrokAgent
+    val grok: GrokAgent,
+    val antigravity: AntigravityAgent
 ) extends AgentSet:
 
   /** Wired agents keyed by backend tag, derived from [[AgentSet.agentFor]] —
@@ -76,7 +79,10 @@ private[orca] object WiredAgents:
         .getOrElse(GeminiAgents.default(agentWiring)),
       grok = wiring.grok
         .map(_(agentWiring))
-        .getOrElse(GrokAgents.default(agentWiring))
+        .getOrElse(GrokAgents.default(agentWiring)),
+      antigravity = wiring.antigravity
+        .map(_(agentWiring))
+        .getOrElse(AntigravityAgents.default(agentWiring))
     )
 
   /** Closes `agents` when the enclosing scope ends. */

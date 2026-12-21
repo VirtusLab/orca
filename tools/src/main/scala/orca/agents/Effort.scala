@@ -38,6 +38,10 @@ final class EffortSupport[B <: BackendTag] private (
   /** The harness's value for a level [[check]] accepted. */
   private[orca] def wire(effort: Effort): String = levels(effort)
 
+  /** The harness's value for every level it accepts, lowest first. */
+  private[orca] def wireValues: Seq[String] =
+    Effort.values.toSeq.flatMap(levels.get)
+
 object EffortSupport:
 
   /** The instance for `tag`, for code that only knows the harness at run time;
@@ -45,12 +49,13 @@ object EffortSupport:
     */
   private[orca] def forTag(tag: BackendTag): Option[EffortSupport[?]] =
     tag match
-      case BackendTag.ClaudeCode => Some(claude)
-      case BackendTag.Codex      => Some(codex)
-      case BackendTag.Opencode   => Some(opencode)
-      case BackendTag.Pi         => Some(pi)
-      case BackendTag.Gemini     => None
-      case BackendTag.Grok       => Some(grok)
+      case BackendTag.ClaudeCode  => Some(claude)
+      case BackendTag.Codex       => Some(codex)
+      case BackendTag.Opencode    => Some(opencode)
+      case BackendTag.Pi          => Some(pi)
+      case BackendTag.Gemini      => None
+      case BackendTag.Grok        => Some(grok)
+      case BackendTag.Antigravity => Some(antigravity)
 
   private val lowToMax: Map[Effort, String] = Map(
     Effort.Low -> "low",
@@ -94,3 +99,9 @@ object EffortSupport:
       BackendTag.Grok,
       lowToMax + (Effort.Off -> "none") + (Effort.Minimal -> "minimal")
     )
+
+  /** `none` and `max` are listed by `agy --help` but rejected by every model
+    * (agy 1.5.32, ADR 0027).
+    */
+  given antigravity: EffortSupport[BackendTag.Antigravity.type] =
+    EffortSupport(BackendTag.Antigravity, lowToMax - Effort.Max)

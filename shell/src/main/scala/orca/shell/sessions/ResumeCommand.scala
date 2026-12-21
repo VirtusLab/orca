@@ -31,8 +31,8 @@ private[shell] object ResumeCommand:
     * harness's branch, with the already-validated wire id — a non-applicable
     * lookup is never called, so it can't be mistaken for a failed one.
     *
-    * Binary names come from [[orca.agents.BackendTag.harnessName]]. Also
-    * rejects what [[validWireId]] does.
+    * Binary names come from [[orca.agents.BackendTag.binary]]. Also rejects
+    * what [[validWireId]] does.
     */
   def build(
       s: RecordedSession,
@@ -40,7 +40,7 @@ private[shell] object ResumeCommand:
       piSessionDir: String => Either[String, os.Path]
   ): Either[String, Seq[String]] =
     validWireId(s).flatMap: wireId =>
-      val binary = s.backend.harnessName
+      val binary = s.backend.binary
       s.backend match
         case BackendTag.ClaudeCode =>
           Right(Seq(binary, "--resume", wireId))
@@ -57,9 +57,11 @@ private[shell] object ResumeCommand:
               wireId
             )
           )
-        case BackendTag.Opencode => Right(Seq(binary, "--session", wireId))
-        case BackendTag.Grok     => Right(Seq(binary, "--resume", wireId))
-        case BackendTag.Gemini   =>
+        case BackendTag.Opencode    => Right(Seq(binary, "--session", wireId))
+        case BackendTag.Grok        => Right(Seq(binary, "--resume", wireId))
+        case BackendTag.Antigravity =>
+          Right(Seq(binary, "--conversation", wireId))
+        case BackendTag.Gemini =>
           geminiIndex(wireId) match
             case Some(index) =>
               Right(Seq(binary, "--resume", index.toString))
@@ -91,7 +93,7 @@ private[shell] object ResumeCommand:
             """{"permissions":[]}"""
           )
       case BackendTag.ClaudeCode | BackendTag.Codex | BackendTag.Gemini |
-          BackendTag.Grok | BackendTag.Pi =>
+          BackendTag.Grok | BackendTag.Pi | BackendTag.Antigravity =>
         None
 
   /** Rejects a blank wireId or one starting with `-`: passed straight into an

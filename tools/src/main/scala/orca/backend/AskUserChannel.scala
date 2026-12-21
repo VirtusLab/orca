@@ -6,7 +6,8 @@ import orca.backend.mcp.AskUserSession
 private[backend] enum AskUserChannel:
   case Unavailable
 
-  /** Through orca's `ask_user` MCP server (claude, codex, gemini). */
+  /** Through orca's `ask_user` MCP server (claude, codex, gemini, antigravity).
+    */
   case Mcp(session: AskUserSession)
 
   /** Through the backend's own protocol (opencode's `question` event, pi's

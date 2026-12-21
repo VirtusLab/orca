@@ -2,7 +2,8 @@
 
 Orca drives the coding-agent CLIs you already have, which it calls
 [harnesses](../glossary/users.md#agents-and-conversations): `claude`, `codex`,
-`opencode`, `pi`, `gemini` and `grok`. Each harness manages its own authentication,
+`opencode`, `pi`, `gemini`, `grok` and `agy` (Antigravity, named `antigravity`
+in flows and settings). Each harness manages its own authentication,
 and Orca stores no secrets. Before you run a flow, log in to the harness you
 use, following its own instructions, and to `gh` if the flow opens PRs or reads
 issues.

@@ -35,7 +35,7 @@ private[terminal] object ReadOnlyTools:
     "find",
     "ls",
     // gemini
-    "read_file",
+    "read_file", // also antigravity
     "read_many_files",
     "search_file_content",
     "list_directory"

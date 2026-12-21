@@ -21,6 +21,7 @@ class NoStoredCapabilityTest extends munit.FunSuite:
     "tools",
     "flow",
     "lifecycle",
+    "antigravity",
     "claude",
     "codex",
     "gemini",

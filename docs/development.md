@@ -24,7 +24,7 @@ orca/
 ├── trusted/    # effect capabilities and their implementations, facades for safe-mode code, JsonData
 ├── tools/      # tool traits + os-lib-backed impls (git/gh/fs), LLM SPI, session durability, InStage, events, subprocess runner
 ├── flow/       # stage/display/fail, FlowContext/FlowControl; orca.{plan,review,pr,progress}
-├── claude/ codex/ gemini/ opencode/ pi/ grok/   # one module per coding-agent backend
+├── claude/ codex/ gemini/ opencode/ pi/ grok/ antigravity/   # one module per coding-agent backend
 ├── lifecycle/  # a run's setup, recovery and teardown; --worktree resolution
 ├── runner/     # flow() entry, DefaultFlowContext/DefaultFlowControl, wiring, terminal UI
 ├── shell/      # the `orca` CLI's interactive front-end (ADR 0021)
@@ -41,7 +41,8 @@ tools                               → trusted
   ├── flow                          → tools
   │     └── lifecycle               → tools + flow
   ├── claude / codex / gemini /
-  │     opencode / pi / grok        → tools
+  │     opencode / pi / grok /
+  │     antigravity                 → tools
   ├── runner                        → tools + flow + lifecycle + every backend
   └── shell                         → runner + lifecycle
 ```
