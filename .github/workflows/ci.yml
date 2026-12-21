@@ -19,7 +19,15 @@ permissions:
   contents: write
 
 jobs:
+  # downloads new dependencies once for all jobs, see
+  # https://github.com/softwaremill/github-actions-workflows#dependencies-cache
+  prefetch-deps:
+    uses: softwaremill/github-actions-workflows/.github/workflows/prefetch-deps.yml@main
+    with:
+      java-version: '21'
+
   test:
+    needs: [prefetch-deps]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,8 +38,15 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: sbt/setup-sbt@v1
-      - uses: coursier/cache-action@v6
+      - name: Restore dependencies cache
+        uses: softwaremill/github-actions-workflows/.github/actions/deps-cache@main
       - run: sbt "+testFull ; checkClassNameCase"
+      - name: Upload dependencies cache delta
+        if: ${{ !cancelled() }}
+        uses: softwaremill/github-actions-workflows/.github/actions/deps-cache@main
+        with:
+          mode: upload-delta
+          name: test
 
   # Compiles every built-in flow against a locally published build, so an API
   # change that breaks the flows fails here instead of shipping. Independent of
@@ -41,6 +56,7 @@ jobs:
   # scaladoc `[[link]]`: scaladoc only warns about one, and publishLocal
   # already generates the docs here.
   flow-scripts:
+    needs: [prefetch-deps]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,7 +74,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: sbt/setup-sbt@v1
-      - uses: coursier/cache-action@v6
+      - name: Restore dependencies cache
+        uses: softwaremill/github-actions-workflows/.github/actions/deps-cache@main
       - run: |
           sbt "publishLocal ; shell/testOnly *BuiltInFlowsCompileTest *CompileProbeTest" | tee sbt.log
           if grep "Couldn't resolve a member" sbt.log; then
@@ -70,6 +87,12 @@ jobs:
         shell: bash
         env:
           ORCA_INTEGRATION: '1'
+      - name: Upload dependencies cache delta
+        if: ${{ !cancelled() }}
+        uses: softwaremill/github-actions-workflows/.github/actions/deps-cache@main
+        with:
+          mode: upload-delta
+          name: flow-scripts
 
   # Builds the documentation site the way Read the Docs does, with warnings
   # fatal, so a broken cross-reference or toctree entry fails here.
@@ -85,6 +108,11 @@ jobs:
       - run: pip install -r docs/requirements.txt
       - run: sphinx-build -W --keep-going -b html docs docs/_build/html
 
+  save-deps-cache:
+    needs: [test, flow-scripts]
+    if: ${{ !cancelled() }}
+    uses: softwaremill/github-actions-workflows/.github/workflows/save-deps-cache.yml@main
+
   publish:
     needs: [test]
     if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v')
@@ -97,9 +125,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: sbt
       - uses: sbt/setup-sbt@v1
-      - uses: coursier/cache-action@v6
+      - name: Restore dependencies cache
+        uses: softwaremill/github-actions-workflows/.github/actions/deps-cache@main
       - name: Publish artifacts
         run: sbt ci-release
         env:
