@@ -17,12 +17,15 @@ import orca.agents.{
 }
 import ox.{ResourceScope, supervised}
 
+import java.util.concurrent.CountDownLatch
+
 class OpencodeBackendTest extends munit.FunSuite:
 
   /** Serves a canned turn over SSE and records every call, in order. `events`
-    * hands back the same canned stream each call. `statusFor` controls what
-    * `getStatus` returns for each path prefix: defaults to 404 for unknown
-    * paths. `defaultModel` is the `GET /api/model/default` reply.
+    * hands back the same canned stream each call, which starts once the prompt
+    * is posted, as on a real server. `statusFor` controls what `getStatus`
+    * returns for each path prefix: defaults to 404 for unknown paths.
+    * `defaultModel` is the `GET /api/model/default` reply.
     */
   private class FakeHttp(
       sse: List[String],
@@ -31,21 +34,31 @@ class OpencodeBackendTest extends munit.FunSuite:
   ) extends OpencodeHttp:
     /** (method, path, body) */
     var calls: List[(String, String, String)] = Nil
+
+    /** Released when the latest stream's prompt is posted. */
+    private var prompted = new CountDownLatch(1)
+
     def posts: List[(String, String)] =
       calls.collect { case ("POST", path, body) => path -> body }
     def postJson(path: String, body: String)(using Network): String =
       calls = calls :+ ("POST", path, body)
+      if path.endsWith("/prompt") then prompted.countDown()
       if path == "/api/session" then """{"data":{"id":"ses_server1"}}"""
       else ""
     def patchJson(path: String, body: String)(using Network): String =
       calls = calls :+ ("PATCH", path, body); ""
     def get(path: String)(using Network): String =
       calls = calls :+ ("GET", path, ""); defaultModel
-    def events()(using Network, ResourceScope): StreamSource = new StreamSource:
-      def lines(using Host): Iterator[String] = sse.iterator
-      def errorLines(using Host): Iterator[String] = Iterator.empty
-      def interrupt()(using Host): Unit = ()
-      def tryExitCode(using Host): Option[Int] = Some(0)
+    def events()(using Network, ResourceScope): StreamSource =
+      val started = new CountDownLatch(1)
+      prompted = started
+      new StreamSource:
+        def lines(using Host): Iterator[String] =
+          started.await()
+          sse.iterator
+        def errorLines(using Host): Iterator[String] = Iterator.empty
+        def interrupt()(using Host): Unit = started.countDown()
+        def tryExitCode(using Host): Option[Int] = Some(0)
     override def getStatus(path: String)(using Network): Int = statusFor(path)
 
   /** Fake [[OpencodeServerHandle]] standing in for the server. `http` forces

@@ -35,18 +35,19 @@ class AntigravityTurnTest extends munit.FunSuite:
       outputSchema: Option[String] = None
   )(using Ox): LiveTurn[BackendTag.Antigravity.type] =
     val process = new FakePipedCliProcess()
-    val live = AntigravityTurn(
+    // Filled before the turn starts: settling closes the process's streams, so
+    // stderr queued after that would be lost.
+    lines.foreach(process.enqueueStdout)
+    stderr.foreach(process.enqueueStderr)
+    process.closeStdout()
+    process.closeStderr()
+    AntigravityTurn(
       process,
       configuredModel = configuredModel,
       openingPrompt = openingPrompt,
       outputSchema = outputSchema,
       askUser = AskUserChannel.Unavailable
     )
-    lines.foreach(process.enqueueStdout)
-    stderr.foreach(process.enqueueStderr)
-    process.closeStdout()
-    process.closeStderr()
-    live
 
   private def succeeded(
       live: LiveTurn[BackendTag.Antigravity.type]
