@@ -8,33 +8,36 @@ import orca.agents.{
   CodexAgent,
   GeminiAgent,
   OpencodeAgent,
-  PiAgent
+  PiAgent,
+  GrokAgent
 }
 import orca.backend.AgentWiring
 import orca.backend.claude.ClaudeAgents
 import orca.backend.codex.CodexAgents
+import orca.backend.grok.GrokAgents
 import orca.backend.gemini.GeminiAgents
 import orca.backend.opencode.OpencodeAgents
 import orca.backend.pi.PiAgents
 import orca.effect.Host
 import ox.{ResourceScope, releaseAfterScope}
 
-/** The five agents wired for one attempt — the [[orca.AgentSet]] the
-  * `flow(...)` lead selector resolves against. Built (via
-  * [[WiredAgents.build]]) before the `FlowContext` exists; the attempt's
-  * resource scope closes them (see [[WiredAgents.closeAfterScope]]).
+/** The wired agents for one attempt — the [[orca.AgentSet]] the `flow(...)`
+  * lead selector resolves against. Built (via [[WiredAgents.build]]) before the
+  * `FlowContext` exists; the attempt's resource scope closes them (see
+  * [[WiredAgents.closeAfterScope]]).
   */
 private[orca] final class WiredAgents(
     val claude: ClaudeAgent,
     val codex: CodexAgent,
     val opencode: OpencodeAgent,
     val pi: PiAgent,
-    val gemini: GeminiAgent
+    val gemini: GeminiAgent,
+    val grok: GrokAgent
 ) extends AgentSet:
 
-  /** The five wired agents keyed by backend tag, derived from
-    * [[AgentSet.agentFor]] — the single place the tag-to-agent mapping is
-    * written out — rather than restating it here.
+  /** Wired agents keyed by backend tag, derived from [[AgentSet.agentFor]] —
+    * the single place the tag-to-agent mapping is written out — rather than
+    * restating it here.
     */
   private val byTag: Map[BackendTag, Agent[?]] =
     BackendTag.values.map(t => t -> agentFor(t)).toMap
@@ -70,7 +73,10 @@ private[orca] object WiredAgents:
         wiring.pi.map(_(agentWiring)).getOrElse(PiAgents.default(agentWiring)),
       gemini = wiring.gemini
         .map(_(agentWiring))
-        .getOrElse(GeminiAgents.default(agentWiring))
+        .getOrElse(GeminiAgents.default(agentWiring)),
+      grok = wiring.grok
+        .map(_(agentWiring))
+        .getOrElse(GrokAgents.default(agentWiring))
     )
 
   /** Closes `agents` when the enclosing scope ends. */

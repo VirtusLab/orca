@@ -174,6 +174,13 @@ lazy val gemini = (project in file("gemini"))
     name := "orca-gemini"
   )
 
+lazy val grok = (project in file("grok"))
+  .dependsOn(tools, tools % "test->test")
+  .settings(safeMode*)
+  .settings(
+    name := "orca-grok"
+  )
+
 lazy val flow = (project in file("flow"))
   .dependsOn(tools, tools % "test->test")
   .settings(safeMode*)
@@ -209,7 +216,8 @@ lazy val runner = (project in file("runner"))
     codex,
     opencode,
     pi,
-    gemini
+    gemini,
+    grok
   )
   .settings(
     // Published as just "orca" so flow-script coordinates stay short.
@@ -378,4 +386,17 @@ lazy val orcaRoot = rootProject
         )
     }
   )
-  .aggregate(trusted, tools, flow, lifecycle, claude, codex, opencode, pi, gemini, runner, shell)
+  .aggregate(
+    trusted,
+    tools,
+    flow,
+    lifecycle,
+    claude,
+    codex,
+    opencode,
+    pi,
+    gemini,
+    grok,
+    runner,
+    shell
+  )

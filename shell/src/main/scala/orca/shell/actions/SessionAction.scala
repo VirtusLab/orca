@@ -109,8 +109,8 @@ private[shell] object SessionAction:
     * wire id) and pi's [[piSessionDir]] — each invoked only by its own
     * harness's branch, then execs the resume command as a tty-inherited child
     * under [[ChildTerminal.withChild]] (ADR 0021 §2) from that same `workDir` —
-    * which may differ from the shell's own cwd (claude/gemini/opencode scope
-    * session lookup by cwd; pi's transcripts live under it). A failed or
+    * which may differ from the shell's own cwd (claude/gemini/grok/opencode
+    * scope session lookup by cwd; pi's transcripts live under it). A failed or
     * missing `gemini` binary is treated the same as "index not found":
     * [[ResumeCommand.build]] reports it as not resumable. [[validatedWorkDir]]
     * guards the attempt's `workDir` up front, and both lookups run under it;

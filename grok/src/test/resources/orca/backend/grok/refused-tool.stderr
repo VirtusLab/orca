@@ -1,0 +1,2 @@
+Hooks loaded with 1 error. See /hooks or grok inspect.
+permission required: Execute `echo y > c.txt` was not run, as a headless run cannot ask for approval

@@ -1,0 +1,2 @@
+Hooks loaded with 1 error. See /hooks or grok inspect.
+Error: outputSchema (--json-schema) does not apply to Cursor-managed inference, which cannot hold a reply to a JSON Schema; to use it, configure a custom model endpoint, or unset CURSOR_API_KEY, run `grok logout`, set XAI_API_KEY and relaunch

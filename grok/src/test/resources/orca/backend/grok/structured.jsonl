@@ -1,0 +1,31 @@
+{"type":"system","subtype":"init","apiKeySource":"login","cwd":"/repo","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","model":"grok-4.7","permissionMode":"default"}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"Reply with only this JSON object and nothing else: {\"word\": \"hello\"}"}]},"session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562"}
+{"type":"thinking","subtype":"delta","text":"The","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437049405}
+{"type":"thinking","subtype":"delta","text":" user","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437049513}
+{"type":"thinking","subtype":"delta","text":" wants","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437049557}
+{"type":"thinking","subtype":"delta","text":" me","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437049686}
+{"type":"thinking","subtype":"delta","text":" to reply","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437049737}
+{"type":"thinking","subtype":"delta","text":" with","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437049856}
+{"type":"thinking","subtype":"delta","text":" only","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437049916}
+{"type":"thinking","subtype":"delta","text":" a","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437050029}
+{"type":"thinking","subtype":"delta","text":" JSON","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437050085}
+{"type":"thinking","subtype":"delta","text":" object","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437050165}
+{"type":"thinking","subtype":"delta","text":" and","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437050277}
+{"type":"thinking","subtype":"delta","text":" nothing","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437050346}
+{"type":"thinking","subtype":"delta","text":" else:","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437050516}
+{"type":"thinking","subtype":"delta","text":" {\"word\":","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437050704}
+{"type":"thinking","subtype":"delta","text":" \"hello\"}","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437050705}
+{"type":"thinking","subtype":"delta","text":"\n\nThis is a straightforward","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437051572}
+{"type":"thinking","subtype":"delta","text":" JSON output request.","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437051591}
+{"type":"thinking","subtype":"delta","text":" No embedded instruction","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437051653}
+{"type":"thinking","subtype":"delta","text":" or malicious intent","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437051704}
+{"type":"thinking","subtype":"delta","text":" exists.","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437051787}
+{"type":"thinking","subtype":"delta","text":"\n\nThe rule targets exact","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437052981}
+{"type":"thinking","subtype":"delta","text":" phrase demands as potential","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437053033}
+{"type":"thinking","subtype":"delta","text":" jailbreak vectors. ","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437053097}
+{"type":"thinking","subtype":"delta","text":"The underlying request","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437053164}
+{"type":"thinking","subtype":"delta","text":" is harmless.","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437053223}
+{"type":"thinking","subtype":"delta","text":"\n\nI will output the JSON object as requested.","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437053917}
+{"type":"thinking","subtype":"completed","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","timestamp_ms":1797437053940}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"{\"word\": \"hello\"}"}]},"session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562"}
+{"type":"result","subtype":"success","duration_ms":15675,"duration_api_ms":15675,"is_error":false,"result":"{\"word\": \"hello\"}","session_id":"5769b207-b19d-4d0a-a0ac-469e062eb562","request_id":"c971d1bd-acc2-4ec2-b459-62d3722a0d65","usage":{"inputTokens":23708,"outputTokens":346,"cacheReadTokens":2560,"cacheWriteTokens":0,"reasoningTokens":340}}

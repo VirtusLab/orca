@@ -10,17 +10,17 @@ import orca.review.{GateShell, ReviewerCatalog}
 import scala.annotation.implicitNotFound
 
 /** Ambient context a flow script operates in. Bundles every tool the top- level
-  * accessors (`claude`, `codex`, `opencode`, `pi`, `gemini`, `git`, `gh`, `fs`)
-  * resolve against and the user's positional prompt (`userPrompt`).
+  * accessors (one per backend, plus `git`, `gh`, `fs`) resolve against and the
+  * user's positional prompt (`userPrompt`).
   *
   * One is built per `flow(...)` invocation — flow scripts don't normally
   * instantiate `FlowContext` directly, just call the accessors inside a
   * `flow(args): ...` block, which provides one.
   *
-  * The five per-backend accessors (`claude`, `codex`, …) come from
-  * [[AgentSet]]. The three role accessors ([[planningAgent]] / [[codingAgent]]
-  * / [[reviewAgent]], ADR 0020) are resolved from settings against that set
-  * before the context exists, each landing on its own backend.
+  * The per-backend accessors (`claude`, `codex`, …) come from [[AgentSet]]. The
+  * three role accessors ([[planningAgent]] / [[codingAgent]] / [[reviewAgent]],
+  * ADR 0020) are resolved from settings against that set before the context
+  * exists, each landing on its own backend.
   */
 @implicitNotFound(
   "the flow tools (`claude`/`codex`/`git`/`gh`/`fs`/…), `display`, and `fail` are only available inside a `flow(...)` body. Wrap this code in `flow(OrcaArgs(args)): ...`, or declare `(using FlowContext)` on this helper."

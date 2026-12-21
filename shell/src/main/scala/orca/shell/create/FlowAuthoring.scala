@@ -72,12 +72,12 @@ private[shell] object FlowAuthoring:
   /** Non-interactive, one-shot-and-exit invocation of `agent` for the cheap
     * slug-suggestion call ([[suggestFilename]]), verified against each
     * installed CLI's `--help`: claude's `-p`/`--print`, codex's `exec`
-    * subcommand, gemini's `-p`/`--prompt`, opencode's `run` subcommand, and
-    * pi's `-p`/`--print`. Claude always gets `--model haiku`, whatever its pin
-    * — a slug needs the cheapest tier, and the user's default (often opus)
-    * would double the latency. The other CLIs get the configured pin, if any,
-    * since their cheap-model names are provider- or install-specific; a slow
-    * pinned model only costs the local fallback.
+    * subcommand, gemini's `-p`/`--prompt`, opencode's `run` subcommand, pi's
+    * `-p`/`--print`, and grok's `-p`. Claude always gets `--model haiku`,
+    * whatever its pin — a slug needs the cheapest tier, and the user's default
+    * (often opus) would double the latency. The other CLIs get the configured
+    * pin, if any, since their cheap-model names are provider- or
+    * install-specific; a slow pinned model only costs the local fallback.
     */
   def slugArgv(agent: AgentSpec, prompt: String): Seq[String] =
     val binary = agent.backend.harnessName
@@ -87,8 +87,9 @@ private[shell] object FlowAuthoring:
         Seq(binary, "-p", "--model", "haiku", prompt)
       case BackendTag.Codex => Seq(binary, "exec") ++ pin :+ prompt
       case BackendTag.Pi    => Seq(binary, "-p") ++ pin :+ prompt
-      // gemini's `-p` takes the prompt as its value.
-      case BackendTag.Gemini   => Seq(binary) ++ pin ++ Seq("-p", prompt)
+      // `-p` takes the prompt as its value, so no word of it is read as a command.
+      case BackendTag.Gemini | BackendTag.Grok =>
+        Seq(binary) ++ pin ++ Seq("-p", prompt)
       case BackendTag.Opencode => Seq(binary, "run") ++ pin :+ prompt
 
   /** The cheap slug-suggestion prompt: asks for nothing but a bare filename, so

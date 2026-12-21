@@ -15,7 +15,7 @@ flow(
   workDir?, interaction?, extraListeners?,
   branchNaming?, stackSettings?,
   planningAgent?, codingAgent?, reviewAgent?,
-  claude?, codex?, opencode?, pi?, gemini?,
+  claude?, codex?, opencode?, pi?, gemini?, grok?,
   gh?, fs?, prompts?, pricing?
 )(body)
 ```
@@ -42,7 +42,7 @@ The parameters are:
 - `planningAgent`, `codingAgent`, `reviewAgent`: per-role agent overrides, for
   example `Some(_.claude.opus)`. They take precedence over the project and
   global [settings](../using/settings.md).
-- `claude`, `codex`, `opencode`, `pi`, `gemini`: agent factories, see
+- `claude`, `codex`, `opencode`, `pi`, `gemini`, `grok`: agent factories, see
   [Replacing an agent](#replacing-an-agent) below.
 - `gh`, `fs`: your own tool implementations, for example `gh = Some(myGh)`.
 - `prompts`: the per-call prompt wrappers (autonomous, interactive, retry), as
@@ -60,8 +60,9 @@ example:
 flow(OrcaArgs(args), claude = Some(w => ClaudeAgents.default(w).opus))
 ```
 
-Factories exist for all five harnesses: `ClaudeAgents.default(w)`,
-`CodexAgents.default(w)`, `GeminiAgents.default(w)`, `PiAgents.default(w)` and
+Factories exist for every harness: `ClaudeAgents.default(w)`,
+`CodexAgents.default(w)`, `GeminiAgents.default(w)`, `PiAgents.default(w)`,
+`GrokAgents.default(w)` and
 `OpencodeAgents.default(w, launcher)`. The accessors they offer are listed in
 [Backends](../api/backends.md). Each slot has the type
 `AgentWiring => (Ox, Host) ?=> <Harness>Agent`. The factory runs inside the
