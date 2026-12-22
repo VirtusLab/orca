@@ -406,7 +406,7 @@ Three location classes decide what survives:
 | `<workDir>/.agents/mcp_config.json` | user tree | an `mcpServers.orca` entry for one interactive antigravity turn on `ToolSet.Full` | `AntigravityMcpConfig` | agy | as `.gemini/settings.json` above; a `.agents/` orca created is removed when left empty |
 | `$TMPDIR/orca-*` (system prompts, claude MCP config, codex schema, pi extension) | temp | per-turn IPC files handed to a CLI on argv | each backend | the CLI | turn end |
 | `$TMPDIR/orca-authoring-<n>/` | temp | the authoring flow's sandbox repo; `.orca/cache/orca-api-<version>/` inside holds the bundled docs + example flows (+ `fork-source/`) | `AuthoringSandbox`, `FlowAuthoring` | the coding agent | success or cancel; kept on failure, and nothing else prunes it |
-| `$XDG_CACHE_HOME/orca/shell/<version>/flows/` | XDG cache | built-in flows extracted from the jar | `BuiltInFlows` | `FlowCatalog`, scala-cli | never; nothing prunes older versions |
+| `$XDG_CACHE_HOME/orca/shell/<version>/flows/<content hash>/` | XDG cache | built-in flows extracted from the jar | `BuiltInFlows` | `FlowCatalog`, scala-cli | never; nothing prunes older versions or hashes |
 | `$XDG_CACHE_HOME/orca/shell/workspace/` | XDG cache | scala-cli `--workspace` build state | scala-cli | scala-cli | never; nothing prunes it |
 
 Why the resume state is two files: the log must be committed (resume from the
