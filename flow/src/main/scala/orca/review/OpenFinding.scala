@@ -13,8 +13,7 @@ import orca.plan.Title
   */
 enum OpenReason derives JsonData:
   /** The fixer judged the finding real and in scope but could not fix it here,
-    * in `text`, its own words. A finding in the always-report categories counts
-    * as in scope ([[ReviewLoopPrompts.Fix]]).
+    * in `text`, its own words.
     */
   case Declined(text: String)
 

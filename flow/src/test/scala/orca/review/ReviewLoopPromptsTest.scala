@@ -392,29 +392,39 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
       assert(schema.contains(s"\"$field\""), s"$field missing from $schema")
       assert(text.contains(s"`$field`"), s"$field missing from: $text")
 
-  test("the default fix brief keeps always-report findings from refusals"):
+  test(
+    "the default fix brief keeps the plan from excusing always-report findings"
+  ):
     val brief = TextUtil.collapseWhitespace(ReviewLoopPrompts.Fix)
     assert(
       brief.contains(
-        s"A finding whose consequence is ${ReviewLoopPrompts.MandatoryCategories} " +
-          "always counts as within the request, and \"the plan chose this\" is not " +
-          "a reason to refuse one."
-      ) && brief.contains(NeverOutOfScope),
+        "\"The plan chose this\" is not a reason to refuse a finding whose " +
+          s"consequence is ${ReviewLoopPrompts.MandatoryCategories}."
+      ),
       brief
     )
 
+  test("the default fix brief keeps the findings that are never out of scope"):
+    val brief = TextUtil.collapseWhitespace(ReviewLoopPrompts.Fix)
+    assert(brief.contains(NeverOutOfScope), brief)
+
   private val NeverOutOfScope: String =
-    "A defect in code this run added or changed is never out of scope"
+    "A defect this run introduced is never out of scope, however much work " +
+      "it needs: a failure the user could not hit before this run, including " +
+      "one that was in the code but unreachable, or a flaw in what the run " +
+      "wrote that isn't a failure, such as a missing test or a wrong " +
+      "comment. A failure the user could " +
+      "already hit, with the same result, is not introduced, even where new " +
+      "code repeats it: judge it against the user's request. What this run " +
+      "decided, including docs or ADRs it wrote, is not what the user asked " +
+      "for: it can't put a finding out of scope."
 
   test(
     "the default scope brief keeps the findings that are never out of scope"
   ):
     val brief = TextUtil.collapseWhitespace(ReviewLoopPrompts.Scope)
     assert(
-      brief.contains(
-        s"A finding whose consequence is ${ReviewLoopPrompts.MandatoryCategories} " +
-          "is always in scope."
-      ) && brief.contains(NeverOutOfScope) && !brief.contains("{{"),
+      brief.contains(NeverOutOfScope) && !brief.contains("{{"),
       brief
     )
 

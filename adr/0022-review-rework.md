@@ -194,6 +194,15 @@ Reviewer prompts gain:
 > recorded scope call is wrong; the fixer then revisits that call. The fixer's
 > instruction is `flow/src/main/resources/orca/review/prompts/fix.md`.
 
+> **Amendment (2026-12-22).** A mandatory-category finding is no longer within
+> the request by category alone: it is judged against the request like any other
+> finding. Only a defect the run introduced (a failure the user could not hit
+> before it, or a flaw in what it wrote that isn't a failure) is never out of
+> scope, not every defect in code it added or changed. In a live run, a race the
+> old code already had was reported as data loss in the new code, so the fixer
+> had to fix it, and every finding against that fix was in scope too. The
+> plan-choice rule stands.
+
 ### 4. Reviewer-picker inclusion checklists
 
 Each built-in reviewer's description gains 2–4 concrete **"include when"**

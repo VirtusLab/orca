@@ -986,8 +986,8 @@ private[review] class ReviewFixLoop(
       ws: WorkspaceWrite,
       host: Host
   ): ReconciledFixOutcome =
-    // The whole run's changes, not the loop's own diff: whether the run added
-    // or changed the code is what decides scope, and a stage-scoped diff
+    // The whole run's changes, not the loop's own diff: whether the run
+    // introduced the defect is what decides scope, and a stage-scoped diff
     // misses what earlier stages wrote.
     val changes = ReviewDiff.wholeRunOr(diffSource)
     val verdicts = ScopeArbiter.rule(

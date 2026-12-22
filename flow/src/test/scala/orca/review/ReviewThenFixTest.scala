@@ -605,8 +605,8 @@ class ReviewThenFixTest extends munit.FunSuite:
     assert(sent.contains("fixed.txt"), sent)
 
   test("the scope arbiter sees what earlier stages of the run changed"):
-    // The reviewers see only this stage, but whether the run wrote the code is
-    // what decides scope.
+    // The reviewers see only this stage, but whether the run introduced the
+    // defect is what decides scope.
     val run = runPicking(picking("x"))
     val runStart =
       run.control.startingCommit.getOrElse(fail("the fixture has no run start"))

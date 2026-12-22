@@ -9,7 +9,6 @@ that call holds against the user's request.
 - **in scope** — the finding is within the user's request. It goes back to the
   fixer. Give the reason in terms of the request.
 
-A finding whose consequence is {{mandatoryCategories}} is always in scope.
 {{neverOutOfScope}}
 
 You may read the code and the change set to decide. Don't change anything.

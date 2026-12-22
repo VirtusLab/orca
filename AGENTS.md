@@ -542,14 +542,12 @@ screen output and the PR body:
   `IssueHandle`).
 - **declined** (`FixOutcome.declined`, `OpenReason.Declined`) — the fixer
   refused a finding that is real and in scope but that it can't fix here,
-  giving a reason. A real finding in the always-report categories counts as in
-  scope, so it is never out of scope; one the fixer can't fix is declined with
-  the actual blocker. It names one way a finding stays open, not the set of
+  giving a reason. It names one way a finding stays open, not the set of
   everything that does.
 - **out of scope** / **follow-up** (`FixOutcome.outOfScope`,
   `OpenReason.OutOfScope`) — the fixer proposed, and the scope arbiter
   (`ScopeArbiter`) confirmed, that a finding is real but outside the user's
-  request. A defect in code the run added or changed is never out of scope. An
+  request. A defect the run introduced is never out of scope. An
   open finding, final: never handed to the fixer again, and listed in its own
   "Follow-ups" PR section.
 - **not a problem** (`FixOutcome.notAProblem`, `RejectedFinding`,

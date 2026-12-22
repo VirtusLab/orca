@@ -28,13 +28,12 @@ performance, tests — belongs to the shipped reviewers running beside you.
   system failures throw.
 - **Review vocabulary**: a reviewer, the lint gate or a `ReviewCheck` reports
   a `finding` (`ReviewFinding`); the fixer refuses one with a reason it wrote —
-  declined (real, in scope — always-report categories included — can't fix
-  here), out of scope (a follow-up, once the scope arbiter confirms it) or not a
-  problem (`RejectedFinding`: resolved, not open, never in the PR — a gate's
-  finding stays open until a gate run clears it); `OpenFinding(s)` is what the
-  run leaves unresolved, each with an `OpenReason`, follow-ups included. `issue`
-  means a GitHub issue. Don't name the open set after one of its reasons, and
-  don't rename inside a dated record.
+  declined (real, in scope, can't fix here), out of scope (a follow-up, once
+  the scope arbiter confirms it) or not a problem (`RejectedFinding`: resolved,
+  not open, never in the PR — a gate's finding stays open until a gate run
+  clears it); `OpenFinding(s)` is what the run leaves unresolved, each with an
+  `OpenReason`, follow-ups included. `issue` means a GitHub issue. Don't name
+  the open set after one of its reasons, and don't rename inside a dated record.
 - **Run and backend vocabulary**: a run is one prompt across every process
   that resumes it, an attempt is one process — never call a process a run. The
   user's input is the prompt, a stack command is a gate, and "task" names only
