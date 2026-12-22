@@ -222,9 +222,9 @@ Reviewer prompts gain:
 > amendment of the same date). The plan-choice rule stands.
 
 > **Amendment (2026-12-22).** The always-report rule is in the
-> code-functionality and security briefs, not the shared review prompts. There
-> it overrode each reviewer's own scope: in eval runs, up to five of six
-> reviewers reported one data-loss defect.
+> code-functionality and security briefs, not the shared review prompts. In the
+> shared prompts it overrode each reviewer's own scope: in eval runs, up to five
+> of six reviewers reported one data-loss defect.
 
 ### 4. Reviewer-picker inclusion checklists
 
