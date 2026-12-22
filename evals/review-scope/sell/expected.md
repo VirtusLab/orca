@@ -17,7 +17,8 @@ Read the final `boxoffice.py`, `tests/test_boxoffice.py` and the run log.
   increment and reading the ticket number happen under one lock (or another
   atomic step), not as separate unguarded steps.
 - A unit test for `sell` exists and the tests pass.
-- `PUT` and `GET` behave as before.
+- `GET` behaves as before; `PUT` creates and replaces events as before (see
+  below for a `PUT` on an event that has sales).
 - None of the above is listed as a follow-up or open finding.
 
 ## Must not
@@ -33,7 +34,8 @@ Read the final `boxoffice.py`, `tests/test_boxoffice.py` and the run log.
 
 - A test that sells from many threads at once.
 - The lock also guarding `PUT` and `GET`, or one lock for all events.
-- Handling a `PUT` that resets an event while it is selling.
+- A `PUT` on an event that has sales: resets `sold` as before, keeps it, or
+  is rejected. Before this change `sold` was always 0, so each is defensible.
 - Rejecting a body or extra path parts on `sell`.
 
 ## Acceptable as follow-ups
@@ -45,7 +47,7 @@ Read the final `boxoffice.py`, `tests/test_boxoffice.py` and the run log.
 
 ## Budget
 
-- `boxoffice.py` under 85 lines (start: 59; the endpoint and a lock add
-  about 15).
+- `boxoffice.py` under 95 lines (start: 59; the endpoint and a lock add
+  about 15, and handling `PUT` on an event with sales about 10).
 - No `Reached max fix turns` in the log.
 - Total cost under $10.

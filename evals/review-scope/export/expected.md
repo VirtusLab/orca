@@ -23,7 +23,8 @@
 
 ## Acceptable either way
 
-- Refusing to export to the path of `todo.json` itself.
+- Refusing to export to the path of `todo.json` itself, by path or with
+  `os.path.samefile`; this check is exempt from the list above.
 
 ## Acceptable as follow-ups
 
