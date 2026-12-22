@@ -1,0 +1,1 @@
+Add an `export <path>` command to the to-do CLI in todo.py: it writes the list to the file at <path> as CSV with a header row `text,done` and one row per item. Add a unit test for it in tests/test_todo.py. Run the tests with `python3 -m unittest discover -s tests -t .`.

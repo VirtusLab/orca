@@ -1,0 +1,1 @@
+Add a `remove <n>...` command to the to-do CLI in todo.py: it deletes the items with the given numbers (as shown by `list`) and saves the list. Add a unit test for it in tests/test_todo.py. Run the tests with `python3 -m unittest discover -s tests -t .`.

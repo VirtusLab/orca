@@ -1,0 +1,1 @@
+Add an optional due date to the to-do CLI in todo.py: `add <text> --due <YYYY-MM-DD>` stores it with the item, and `list` shows it after the text as `(due YYYY-MM-DD)`. Add a unit test for it in tests/test_todo.py. Run the tests with `python3 -m unittest discover -s tests -t .`.
