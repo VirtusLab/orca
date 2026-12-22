@@ -553,7 +553,7 @@ screen output and the PR body:
 - **not a problem** (`FixOutcome.notAProblem`, `ScopeRulings.drop`,
   `RejectedFinding`, `OpenFindings.notAProblem`) — the fixer judged a finding
   wrong, or the scope arbiter closed it before the fixer saw it: a duplicate,
-  wrong, or not worth a ticket. Resolved, so not an open finding and never in
+  wrong, or not worth a follow-up. Resolved, so not an open finding and never in
   the PR; later rounds' reviewers are shown it and may report it again. It has
   no id of its own: a re-report is a new finding, or reuses the id of a
   separate open entry for the same defect. A lint or check finding rejected on

@@ -196,8 +196,7 @@ object ReviewLoopPrompts:
     *
     * Open entries lead with their [[FindingId]]: a reviewer names it in
     * `reopens` so a re-report is matched to the entry however it is worded.
-    * Not-a-problem entries have no id — nothing tracks them, so a re-report is
-    * a new finding.
+    * Not-a-problem entries have no id.
     */
   private def openFindingsBlock(
       open: List[OpenFinding],
@@ -224,11 +223,10 @@ object ReviewLoopPrompts:
       "\n\nThat decision is final: don't report them again."
 
   private def notAProblemPart(notAProblem: List[RejectedFinding]): String =
-    "These findings were judged not a problem, with the reason given for " +
-      "each:\n\n" +
+    "These findings were closed, each with its reason:\n\n" +
       notAProblem.map(r => s"- ${entry(r.entryLine)}").mkString("\n") +
-      "\n\nIf you think one of these is real, " +
-      "report it again and say why the reason is wrong: under the id of an " +
+      "\n\nIf a reason is wrong, " +
+      "report the finding again and say why: under the id of an " +
       "open entry above if it is the same defect, otherwise as a new finding."
 
   /** One bullet per entry: id, title, where it points, reason — each on one

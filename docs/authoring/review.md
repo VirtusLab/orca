@@ -79,9 +79,9 @@ with a reason. Before each fix turn, a scope arbiter (`scopeArbiter`, run
 read-only) acting as the project's maintainer triages the round's new reviewer
 findings: fix before merge, a [follow-up](../glossary/users.md#review) for
 the backlog, or not a problem — a duplicate of another finding, wrong, or not
-worth a ticket. The fixer gets only the first, and answers each with one of
-three verdicts: fixed, declined (real, but it can't fix it here) or not a problem (a false
-positive, already handled, or in conflict with another fix). A
+worth a follow-up. The fixer gets only the first, and answers each with one of
+three verdicts: fixed, declined (real, but it can't fix it here) or not a problem
+(wrong). A
 finding stays open when the fixer declined it, when it is a follow-up, when
 the fixer did not mention it on the fix turn that ended the review, when it was
 reported in the final review-only round after `maxFixTurns` fix turns, or when

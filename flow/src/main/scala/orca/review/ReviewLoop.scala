@@ -405,8 +405,8 @@ private case class RoundOutcome(
   * Before each fix turn, `scopeArbiter` triages the round's new reviewer
   * findings against `userRequest`: fix now; follow-up — still open, with the
   * arbiter's reason; or not a problem — a duplicate, wrong, or not worth a
-  * ticket, rejected like the fixer's own. Neither of the last two is handed to
-  * the fixer. A finding a gate reported, or one re-reporting an open entry,
+  * follow-up, rejected like the fixer's own. Neither of the last two is handed
+  * to the fixer. A finding a gate reported, or one re-reporting an open entry,
   * skips triage. The fixer reports which findings it fixed and which it
   * refused, with a reason: declined or not a problem (resolved, returned in
   * [[OpenFindings.notAProblem]]). The loop re-evaluates when something was
@@ -955,13 +955,16 @@ private[review] class ReviewFixLoop(
   // Routed through the durable [[FlowSession]] door: a coder whose backend
   // conversation is fresh or lost gets the seed + progress preamble re-applied
   // and its learned wire id persisted.
-  private def fix(instructions: String, findings: List[IdentifiedFinding])(using
+  private def fix(findings: List[IdentifiedFinding])(using
       fc: FlowControl,
       ws: WorkspaceWrite,
       host: Host
   ): FixOutcome =
     val request =
-      FixRequest(instructions = instructions, findings = findings.map(_.keyed))
+      FixRequest(
+        instructions = fixInstructions,
+        findings = findings.map(_.keyed)
+      )
     ReviewLogging.fix(request)
     coderSession.resultAs[FixOutcome].run(request, PromptEvent.Suppress)
 
@@ -990,7 +993,7 @@ private[review] class ReviewFixLoop(
        else
          FixOutcome.reconcile(
            triage.fixNow,
-           fix(fixInstructions, triage.fixNow)
+           fix(triage.fixNow)
          )
       ).copy(followUps = triage.followUps, dropped = triage.dropped)
     val next = shape.afterFix(outcome, reviewerReported(triage.fixNow))
@@ -1018,10 +1021,10 @@ private[review] class ReviewFixLoop(
     val candidates = findings.filterNot(f => settled(f.id) || gated(f.id))
     if candidates.isEmpty then Triaged(findings, Nil, Nil)
     else
-      // The whole run's changes, not the loop's own diff: a stage-scoped diff
-      // misses what earlier stages wrote, which tells a regression, or a flaw
-      // the run wrote, from a problem the code already had.
-      val changes = ReviewDiff.wholeRunOr(diffSource)
+      // A stage-scoped diff misses what earlier stages wrote, which tells a
+      // regression, or a flaw the run wrote, from a problem the code already
+      // had.
+      val changes = ReviewDiff.widenedToRun(diffSource)
       val verdicts = ScopeArbiter.rule(
         agent = scopeArbiter.getOrElse(ctx.planningAgent),
         request = ScopeRequest(
@@ -1067,9 +1070,8 @@ private[review] class ReviewFixLoop(
     * the checks and recording what the fixer did not report on as
     * [[OpenReason.Unaccounted]]; one that reports no fix halts. What a fix turn
     * rejects as not a problem leaves the open set and is returned in
-    * [[OpenFindings.notAProblem]], except on a halt ([[exitHalted]]). A
-    * rejection a later round reports again, as the same defect ([[Defect]]),
-    * leaves that list: the verdict on the re-report replaces it.
+    * [[OpenFindings.notAProblem]], except a gate finding's rejection on a halt
+    * ([[exitHalted]]).
     *
     * `priorOpen` starts the open set, each entry already given its id, and
     * `priorNotAProblem` the not-a-problem list — see [[reviewAndFixLoop]]'s

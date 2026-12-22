@@ -124,7 +124,7 @@ runs show the token waste.
 > **Amendment (2026-12-22).** The scope arbiter triages before the fix turn,
 > not after it, and only a round's new reviewer findings: a gate's findings and
 > re-reports of open entries skip it. It rules each one fix now, follow-up, or
-> not a problem (closed: a duplicate, wrong, or not worth a ticket); a finding
+> not a problem (closed: a duplicate, wrong, or not worth a follow-up); a finding
 > it gives no ruling on goes to the fixer. The fixer has no out-of-scope verdict
 > and nothing is sent back to it: it answers fixed, declined or not a problem.
 > The arbiter first describes the project and its users, then judges as the

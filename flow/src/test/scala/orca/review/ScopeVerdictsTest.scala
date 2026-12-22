@@ -111,7 +111,7 @@ class ScopeVerdictsTest extends munit.FunSuite:
         project = "a project",
         followUp = List(ruling("I1.1 cache", "not asked for")),
         fixNow = Nil,
-        drop = List(ruling("I1.1 cache", "not worth a ticket"))
+        drop = List(ruling("I1.1 cache", "not worth a follow-up"))
       )
     )
     assertEquals(

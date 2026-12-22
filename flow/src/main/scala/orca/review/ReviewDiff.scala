@@ -3,7 +3,7 @@ package orca.review
 import orca.{FlowContext, FlowControl}
 import orca.effect.Processes
 import orca.events.OrcaEvent
-import orca.review.diff.ReviewDiffSource
+import orca.review.diff.{DiffCoverage, ReviewDiffSource}
 
 /** Where a review gets the change set under review. */
 enum ReviewDiff:
@@ -61,15 +61,19 @@ object ReviewDiff:
       case ReviewDiff.InFile(path, changedFiles) =>
         Right(ReviewDiffSource.inFile(path, changedFiles))
 
-  /** The whole run's change set, as [[WholeRun]] resolves it, or `fallback`
-    * when the run has no usable starting commit.
+  /** `source` widened to the whole run's change set, as [[WholeRun]] resolves
+    * it, when `source` covers only the current stage and the run has a usable
+    * starting commit; otherwise `source` itself.
     */
-  private[review] def wholeRunOr(fallback: ReviewDiffSource)(using
+  private[review] def widenedToRun(source: ReviewDiffSource)(using
       ctx: FlowContext,
       fc: FlowControl,
       procs: Processes
   ): ReviewDiffSource =
-    usableStart.fold(fallback)(ReviewDiffSource.wholeRun(ctx.git, _))
+    source.coverage match
+      case _: DiffCoverage.Stage =>
+        usableStart.fold(source)(ReviewDiffSource.wholeRun(ctx.git, _))
+      case _ => source
 
   private def usableStart(using
       ctx: FlowContext,

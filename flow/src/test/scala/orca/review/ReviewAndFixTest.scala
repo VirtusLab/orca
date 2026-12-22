@@ -1859,8 +1859,8 @@ class ReviewAndFixTest extends munit.FunSuite:
       TextUtil.collapseWhitespace(reviewer.seenPrompts.lift(1).getOrElse(""))
     assert(
       sent.contains(
-        "These findings were judged not a problem, with the reason given " +
-          "for each: - nit: wrong"
+        "These findings were closed, each with its reason: " +
+          "- nit: wrong"
       ),
       sent
     )
@@ -2525,6 +2525,20 @@ class ReviewAndFixTest extends munit.FunSuite:
     assert(
       sent.contains("The complete diff is in `change.diff`") &&
         sent.contains("This run may have changed code this diff does not show"),
+      sent
+    )
+
+  test("the scope arbiter gets a caller-supplied diff, not the run's"):
+    val scopeArbiter = arbiter(triagedAsFollowUps("nit" -> "later"))
+    val _ = triagedLoop(
+      reported = List(finding("nit")),
+      fixReplies = Nil,
+      scopeArbiter = scopeArbiter
+    )
+    val sent = scopeArbiter.seenPrompts.headOption.getOrElse("")
+    assert(
+      sent.contains("The complete diff is in `change.diff`") &&
+        !sent.contains("since commit"),
       sent
     )
 

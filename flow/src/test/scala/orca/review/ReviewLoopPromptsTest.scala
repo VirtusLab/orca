@@ -433,8 +433,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     )
     assert(
       prompt.contains(
-        "These findings were judged not a problem, with the reason given " +
-          "for each: - null check missing (at Foo.scala:7): the " +
+        "These findings were closed, each with its reason: " +
+          "- null check missing (at Foo.scala:7): the " +
           "caller never passes null"
       ),
       prompt

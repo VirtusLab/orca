@@ -116,9 +116,7 @@ Two handles represent a conversation with an agent.
   `reason.describe` is the sentence shown to a reader. Entries merge across
   rounds by `id`, never by title. `skipped` is `Some(SkippedReview)` when the
   review never ran. `notAProblem` lists the findings rejected as not a
-  problem; they are resolved, not open, and `isEmpty` ignores them. In
-  `reviewThenFix` a gate failure still present after its re-run replaces a
-  matching rejection (see [Review](../authoring/review.md)). Pass a review's
+  problem; they are resolved, not open, and `isEmpty` ignores them. Pass a review's
   `OpenFindings` to a later `reviewAndFixLoop` in `priorReviews`.
 - **`orca.review.RejectedFinding(title, location, reason)`** is a finding
   rejected as not a problem, by the fixer or at triage, with its reason.
