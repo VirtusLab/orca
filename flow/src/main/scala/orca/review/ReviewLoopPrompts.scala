@@ -213,7 +213,7 @@ object ReviewLoopPrompts:
 
   private def notAProblemPart(notAProblem: List[RejectedFinding]): String =
     "These findings were closed, each with its reason:\n\n" +
-      notAProblem.map(r => s"- ${entry(r.entryLine)}").mkString("\n") +
+      rejectedFindingLines(notAProblem) +
       "\n\nIf a reason is wrong, " +
       "report the finding again and say why: under the id of an " +
       "open entry above if it is the same defect, otherwise as a new finding."
@@ -226,6 +226,12 @@ object ReviewLoopPrompts:
       .map: f =>
         s"- [${f.id.value}] ${entry(f.entryLine)}"
       .mkString("\n")
+
+  /** One bullet per rejected finding: title, where it points, reason. */
+  private[review] def rejectedFindingLines(
+      notAProblem: List[RejectedFinding]
+  ): String =
+    notAProblem.map(r => s"- ${entry(r.entryLine)}").mkString("\n")
 
   private def entry(line: EntryLine): String =
     val where = line.location.fold("")(l => s" (at ${l.text})")

@@ -972,22 +972,24 @@ private[review] class ReviewFixLoop(
     * ([[triaged]]), hand the rest to the coder, reconcile its reply against
     * what it was handed ([[FixOutcome.reconcile]]), decide what follows as
     * `shape` says ([[LoopShape.afterFix]]), and announce both. `recorded` is
-    * what is already open: its ids skip triage, and the arbiter is shown it. A
-    * single pass's fixer edits are formatted here, since no round will, and the
-    * enclosing stage is about to commit them.
+    * what is already open: its ids skip triage. The arbiter is shown it and
+    * `notAProblem`, what was rejected so far. A single pass's fixer edits are
+    * formatted here, since no round will, and the enclosing stage is about to
+    * commit them.
     *
     * `fc`/`ws` are method parameters, not fields — see the file header.
     */
   private def fixTurn(
       findings: List[IdentifiedFinding],
       shape: LoopShape,
-      recorded: List[OpenFinding]
+      recorded: List[OpenFinding],
+      notAProblem: List[RejectedFinding]
   )(using
       fc: FlowControl,
       ws: WorkspaceWrite,
       host: Host
   ): (ReconciledFixOutcome, AfterFixTurn) =
-    val triage = triaged(findings, recorded)
+    val triage = triaged(findings, recorded, notAProblem)
     val outcome =
       (if triage.fixNow.isEmpty then ReconciledFixOutcome.empty
        else
@@ -1004,14 +1006,15 @@ private[review] class ReviewFixLoop(
     (outcome, next)
 
   /** `findings` split by the scope arbiter ([[ScopeArbiter.rule]]), shown
-    * `recorded`, into those the fixer is handed, the follow-ups and those it
-    * closed as not a problem, with the arbiter's reasons. Only a finding no
-    * gate reported and whose id is not in `recorded` is triaged; the rest go to
-    * the fixer.
+    * `recorded` and `notAProblem`, into those the fixer is handed, the
+    * follow-ups and those it closed as not a problem, with the arbiter's
+    * reasons. Only a finding no gate reported and whose id is not in `recorded`
+    * is triaged; the rest go to the fixer.
     */
   private def triaged(
       findings: List[IdentifiedFinding],
-      recorded: List[OpenFinding]
+      recorded: List[OpenFinding],
+      notAProblem: List[RejectedFinding]
   )(using
       fc: FlowControl,
       host: Host
@@ -1034,6 +1037,7 @@ private[review] class ReviewFixLoop(
           changeSet = changes.sample().text,
           coverage = changes.coverage,
           recorded = recorded,
+          notAProblem = notAProblem,
           findings = candidates
         )
       )
@@ -1138,7 +1142,12 @@ private[review] class ReviewFixLoop(
             )
           case _ =>
             val (outcome, next) =
-              fixTurn(findings, shape, recorded = current)
+              fixTurn(
+                findings,
+                shape,
+                recorded = current,
+                notAProblem = rejected
+              )
             next match
               case AfterFixTurn.Halt =>
                 exitHalted(
@@ -1285,7 +1294,12 @@ private[review] class ReviewFixLoop(
       // tells the record what still fails.
       val reported = handed.map(_.finding.defect).toSet
       val (scoped, _) =
-        fixTurn(handed, LoopShape.SinglePass, recorded = Nil)
+        fixTurn(
+          handed,
+          LoopShape.SinglePass,
+          recorded = Nil,
+          notAProblem = Nil
+        )
       // A declined finding stays open only if the last run still reports it.
       val judged = scoped.resolved ++ scoped.refusedOpen.map(_.id)
       val rejected = scoped.notAProblem.map(_.rejected)

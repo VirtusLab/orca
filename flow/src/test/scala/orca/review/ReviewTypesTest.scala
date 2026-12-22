@@ -121,6 +121,7 @@ class ReviewTypesTest extends munit.FunSuite:
           orca.gitref.CommitHash.from("abc1234").get
         ),
         recorded = Nil,
+        notAProblem = Nil,
         findings = keyed.map(k => IdentifiedFinding(FindingId("R1.I1.1"), k))
       )
     )
@@ -146,6 +147,7 @@ class ReviewTypesTest extends munit.FunSuite:
         changeSet = orca.review.diff.DiffText.Inline(""),
         coverage = orca.review.diff.DiffCoverage.Fixed,
         recorded = Nil,
+        notAProblem = Nil,
         findings = Nil
       )
     )

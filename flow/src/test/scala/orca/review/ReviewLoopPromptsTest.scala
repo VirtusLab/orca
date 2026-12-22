@@ -335,6 +335,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         changeSet = DiffText.Inline(""),
         coverage = DiffCoverage.Fixed,
         recorded = Nil,
+        notAProblem = Nil,
         findings = Nil
       )
     )

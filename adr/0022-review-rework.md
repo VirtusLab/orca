@@ -137,6 +137,11 @@ runs show the token waste.
 > plan-choice rule (part 3) lives only in the reviewer prompts.
 > `ScopeArbiter.rule` and `ReviewFixLoop.fixTurn` own it.
 
+> **Amendment (2026-12-22).** The arbiter is also shown the findings rejected so
+> far, with their reasons. A reviewer may dispute a rejection, but the arbiter
+> starts a fresh session each round: in an eval run it judged each re-report as
+> new, and once ruled differently without saying why.
+
 No existing ADR specified the gate, so part 1 amends nothing.
 
 ### 2. Review shape: one pass per task, one verification pass per run

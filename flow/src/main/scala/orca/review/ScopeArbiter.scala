@@ -11,7 +11,8 @@ import orca.util.PromptResource
 /** What the scope arbiter is handed: its instructions, the user's request, the
   * task under review, the change set as of now and how far back it reaches —
   * what tells a regression from a problem the code already had — the findings
-  * already recorded as open or follow-ups, which a new one may repeat, and the
+  * already recorded as open or follow-ups, which a new one may repeat, those
+  * rejected as not a problem, whose reasons a new one may dispute, and the
   * reviewers' new findings to triage.
   */
 private[review] case class ScopeRequest(
@@ -21,6 +22,7 @@ private[review] case class ScopeRequest(
     changeSet: DiffText,
     coverage: DiffCoverage,
     recorded: List[OpenFinding],
+    notAProblem: List[RejectedFinding],
     findings: List[IdentifiedFinding]
 )
 
@@ -47,6 +49,7 @@ private[review] object ScopeRequest:
         s"${changeSetHeading(r.coverage)}\n\n" +
         s"${ReviewLoopPrompts.diffBlock(r.changeSet)}\n\n" +
         recordedBlock(r.recorded) +
+        notAProblemBlock(r.notAProblem) +
         s"Findings to triage:\n$findings"
 
   /** The recorded findings by id, follow-ups apart, each part followed by a
@@ -63,6 +66,15 @@ private[review] object ScopeRequest:
       case (heading, entries) if entries.nonEmpty =>
         s"$heading\n${ReviewLoopPrompts.openFindingLines(entries)}\n\n"
     .mkString
+
+  /** The rejected findings, followed by a blank line; empty when there are
+    * none.
+    */
+  private def notAProblemBlock(notAProblem: List[RejectedFinding]): String =
+    if notAProblem.isEmpty then ""
+    else
+      "Findings closed earlier, each with its reason:\n" +
+        s"${ReviewLoopPrompts.rejectedFindingLines(notAProblem)}\n\n"
 
   private def changeSetHeading(coverage: DiffCoverage): String =
     val latest = "committed or not, including the fixer's latest edits"
