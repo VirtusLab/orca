@@ -65,12 +65,6 @@ object ReviewLoopPrompts:
   val Scope: String =
     PromptResource.load("/orca/review/prompts/scope.md")
 
-  /** Used by [[consolidateFollowUps]] to file a run's follow-ups as backlog
-    * tickets.
-    */
-  val FollowUpTickets: String =
-    PromptResource.load("/orca/review/prompts/follow-up-tickets.md")
-
   private val InitialReviewTemplate: String =
     PromptResource
       .load("/orca/review/prompts/initial-review.md")
@@ -241,14 +235,9 @@ object ReviewLoopPrompts:
     * line.
     */
   private[review] def openFindingLines(open: List[OpenFinding]): String =
-    labelledFindingLines(open.map(f => f.id.value -> f))
-
-  /** [[openFindingLines]] with each entry led by the given label. */
-  private[review] def labelledFindingLines(
-      entries: List[(String, OpenFinding)]
-  ): String =
-    entries
-      .map((label, f) => s"- [$label] ${entry(f.entryLine)}")
+    open
+      .map: f =>
+        s"- [${f.id.value}] ${entry(f.entryLine)}"
       .mkString("\n")
 
   private def entry(line: EntryLine): String =

@@ -160,9 +160,8 @@ summariser both resolve to `ctx.reviewAgent.cheap` — and scripts build
 `allReviewers(reviewAgent)`. `planningAgent` drives
 `Plan.autonomous.from(userPrompt, planningAgent)` /
 `Plan.interactive.from(userPrompt, planningAgent)` in scripts, and is the
-default scope arbiter of `reviewAndFixLoop`/`reviewThenFix` and files the
-follow-up tickets in `openPrFromBranch`/`openPrIfGitHub` (full tier; ADR 0022,
-part 1's amendment 2026-12-22): triage is a scope decision. Every role
+default scope arbiter of `reviewAndFixLoop`/`reviewThenFix` (full tier; ADR
+0022, part 1's amendment 2026-12-22): triage is a scope decision. Every role
 exposes a `.cheap` tier for its own cheap/simple work, mirroring the old lead's
 `agent.cheap`.
 

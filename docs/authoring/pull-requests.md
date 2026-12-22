@@ -12,8 +12,7 @@ There are two calls that open a PR, and one that only writes its description.
 `openPrIfGitHub(summarisingAgent, openFindings, title?, body?, context?, instructions?, readiness?): Option[PrHandle]`
 pushes the branch, summarises the change and opens the PR, provided that
 `gh.availability` says the checkout is on a reachable GitHub. Otherwise it
-emits one step saying why and returns `None`; the run then finishes. The
-follow-ups are filed as tickets and printed either way. This is
+emits one step saying why and returns `None`; the run then finishes. This is
 how every code-producing built-in flow ends.
 
 The `None` cases are: no remote, a remote that is not GitHub, a GitHub host
@@ -25,7 +24,7 @@ included.
 ### `openPrFromBranch`
 
 `openPrFromBranch(summarisingAgent, openFindings, title?, body?, context?, instructions?, readiness?): PrHandle`
-runs the same stages, but fails the run when there is no GitHub remote
+runs the same three stages, but fails the run when there is no GitHub remote
 or `gh` login.
 
 ### `summarisePr`
@@ -52,16 +51,9 @@ already open for the branch is reused with its state unchanged.
 `openFindings` is the final review's
 [`OpenFindings`](review.md#what-comes-back). The PR body lists each entry under
 "Open review findings": its title, its location if it has one, and the reason
-it is open. If the review was skipped, a line says so. The
-rejections in `notAProblem` are not in the PR.
-
-Findings judged out of scope (follow-ups) go under "Follow-ups" as backlog
-tickets. When there are two or more, the flow's `planningAgent` files them
-first, in a stage of its own: follow-ups that are one piece of work share a
-ticket, and follow-ups the final code already settles are named on one line
-with the reason. Each ticket shows its title, where its findings point, and a
-sentence or two on what to do. If that call fails, each follow-up becomes its
-own ticket. Both sections also go to the run output, including when the PR
+it is open. If the review was skipped, a line says so. Follow-ups go under
+"Follow-ups" instead, in the same shape. The rejections in `notAProblem` are
+not in the PR. Both sections also go to the run output, including when the PR
 fails.
 
 `title` and `body` are functions `PrSummary => String` that rewrite the
@@ -87,17 +79,13 @@ on, see [Branches, resume and worktrees](../using/run-lifecycle.md).
 ## Writing your own PR body
 
 A flow that opens or updates its PR with bare `gh` calls can still report the
-open findings in the same way, using four helpers:
+open findings in the same way, using three helpers:
 
-- `consolidateFollowUps(open, planningAgent)` files the follow-ups as
-  `FollowUpTickets`. It calls the agent, so call it inside a stage.
-  `FollowUpTickets.oneEach(open)` makes one ticket per follow-up without a
-  call.
-- `bodyWithOpenFindings(body, open, tickets)` returns `body` with the "Open
-  review findings" and "Follow-ups" sections appended, or unchanged when
-  nothing is open and the review ran.
-- `reportOpenFindings(open, tickets)` prints those sections to the run output.
-  Call it before your PR step.
+- `bodyWithOpenFindings(body, open)` returns `body` with the "Open review
+  findings" and "Follow-ups" sections appended, or unchanged when nothing is
+  open and the review ran.
+- `reportOpenFindings(open)` prints those sections to the run output. Call it
+  before your PR step.
 - `recordOpenedPr(pr)` records the PR URL as the run's published work, so that
   the checkout returns to the starting branch and the closing summary names
   the PR. Call it inside the stage that opened the PR, so that the stage's

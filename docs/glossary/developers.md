@@ -19,9 +19,6 @@ map to the code.
   open.
 - **out of scope** / **follow-up** — A finding `ScopeArbiter` puts in the
   backlog (`ScopeRulings.followUp`); it stays open as `OpenReason.OutOfScope`.
-- **ticket** — A `FollowUpTicket`: follow-ups that are one piece of work,
-  grouped by `consolidateFollowUps` at the PR step. Follow-ups the final code
-  settles are `SettledFollowUp`s instead.
 - **not a problem** — A not-a-problem finding is in `FixOutcome.notAProblem`
   (the fixer's) or `ScopeRulings.drop` (the scope arbiter's) and is returned as
   a `RejectedFinding` in `OpenFindings.notAProblem`, not as an `OpenFinding`,

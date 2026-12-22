@@ -134,11 +134,8 @@ runs show the token waste.
 > `planningAgent`: triage is a scope decision, and the reviewer role reports
 > problems. Its turn keeps the agent's own cost role (`planning` for the
 > default planning agent) and shows as `scope-arbiter` in per-agent costs. The
-> plan-choice rule (part 3) lives only in the reviewer prompts. At the PR step
-> (`openPrFromBranch`/`openPrIfGitHub`), with or without a PR, one planning call
-> in a stage of its own groups two or more follow-ups into tickets.
-> `ScopeArbiter.rule`, `ReviewFixLoop.fixTurn` and `consolidateFollowUps` own
-> it.
+> plan-choice rule (part 3) lives only in the reviewer prompts.
+> `ScopeArbiter.rule` and `ReviewFixLoop.fixTurn` own it.
 
 No existing ADR specified the gate, so part 1 amends nothing.
 

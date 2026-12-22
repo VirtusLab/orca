@@ -120,12 +120,6 @@ Two handles represent a conversation with an agent.
   `reviewThenFix` a gate failure still present after its re-run replaces a
   matching rejection (see [Review](../authoring/review.md)). Pass a review's
   `OpenFindings` to a later `reviewAndFixLoop` in `priorReviews`.
-- **`orca.review.FollowUpTickets(tickets, settled)`** is a run's follow-ups as
-  backlog tickets, from `consolidateFollowUps(open, agent)` or
-  `FollowUpTickets.oneEach(open)`. Each `FollowUpTicket(title, description,
-  findings)` covers the follow-ups that are one piece of work; each
-  `SettledFollowUp(finding, reason)` is one the final code already settles.
-  Every follow-up is in exactly one of the two.
 - **`orca.review.RejectedFinding(title, location, reason)`** is a finding
   rejected as not a problem, by the fixer or at triage, with its reason.
 - **`orca.review.ReviewReport(task, changedFiles, byReviewer)`** is what

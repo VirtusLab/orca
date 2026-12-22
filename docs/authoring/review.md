@@ -98,8 +98,8 @@ follow-ups and open findings already recorded, and the new findings. A
 follow-up is an open finding, listed in its own section, with the
 arbiter's reason. A follow-up is final: a later report
 of it, by a reviewer or a gate, never reaches the fixer. Hand the result to the
-PR step, which lists the entries in the PR body, with the follow-ups grouped
-into backlog tickets, see [Pull requests](pull-requests.md). A flow can also add entries of its own with
+PR step, which lists the entries in the PR body, see [Pull
+requests](pull-requests.md). A flow can also add entries of its own with
 `OpenFinding.custom`, see [Gates and checks](gates-and-checks.md).
 
 The result's `notAProblem` lists the findings rejected as not a problem, by

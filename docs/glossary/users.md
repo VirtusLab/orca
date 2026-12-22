@@ -78,12 +78,7 @@ in the [developer glossary](developers.md).
   not fix here, with a reason. It stays open.
 - **follow-up** — A follow-up is a real finding that the scope arbiter puts in
   the backlog instead of fixing before merge. It stays open, is not reviewed
-  or fixed again, and is listed in the PR's "Follow-ups" section, in a ticket.
-- **ticket** — A ticket groups the follow-ups that are one piece of work, with
-  a title and a sentence or two on what to do. At the PR step, with or without
-  a PR, the run's follow-ups are filed as tickets; with two or more, the
-  planning agent groups them and lists apart those the final code already
-  settles.
+  or fixed again, and is listed in the PR's "Follow-ups" section.
 - **not-a-problem finding** — A not-a-problem finding is a finding the fixer
   rejected as wrong, or one the scope arbiter closed before the fixer saw it (a
   duplicate, wrong, or not worth a ticket), with a reason. It is resolved and never in the PR, except

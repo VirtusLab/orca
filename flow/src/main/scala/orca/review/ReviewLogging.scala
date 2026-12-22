@@ -6,10 +6,10 @@ import orca.logging.Logger
 
 /** Records what each review turn was actually sent, at DEBUG.
   *
-  * The review, fix, scope-arbiter, follow-up-tickets and reviewer-picker turns
-  * all run with `PromptEvent.Suppress` — a `▸` line per reviewer per round is
-  * noise on screen — so no `UserPrompt` event exists for the runner's listener
-  * to mirror, and without this the run's trace would hold no copy of what a
+  * The review, fix, scope-arbiter and reviewer-picker turns all run with
+  * `PromptEvent.Suppress` — a `▸` line per reviewer per round is noise on
+  * screen — so no `UserPrompt` event exists for the runner's listener to
+  * mirror, and without this the run's trace would hold no copy of what a
   * reviewer saw. Written straight to the `orca.flow` logger, which `OrcaLog`
   * makes non-additive, so none of it reaches the console.
   *
@@ -66,15 +66,6 @@ private[review] object ReviewLogging:
   /** What the scope arbiter took the project and its users to be. */
   def scopeProject(project: String): Unit =
     log.debug(s"scope arbiter project: $project")
-
-  /** The call filing the run's follow-ups as tickets. */
-  def followUpTickets(prompt: String): Unit =
-    log.debug(s"follow-up tickets prompt:\n$prompt")
-
-  /** The call filing the follow-ups as tickets failed, at WARN with its stack.
-    */
-  def followUpTicketsFailed(e: Throwable): Unit =
-    log.warn("filing the follow-ups as tickets failed", e)
 
   /** The reviewer picker's one call, which happens before any round. Guarded
     * for the same reason as [[fix]].

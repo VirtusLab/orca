@@ -208,14 +208,12 @@ object FlowCanary:
           lint = Configured.Off,
           checks = List(benchmark)
         )
-      val withCustom = open.copy(findings =
-        OpenFinding.custom(Title("Load test skipped"), "no staging", None) ::
-          open.findings
-      )
       val _ = bodyWithOpenFindings(
         "body",
-        withCustom,
-        FollowUpTickets.oneEach(withCustom)
+        open.copy(findings =
+          OpenFinding.custom(Title("Load test skipped"), "no staging", None) ::
+            open.findings
+        )
       )
 
   /** The reviewer-customisation surface must be reachable from `import orca.*`

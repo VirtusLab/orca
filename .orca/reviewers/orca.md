@@ -28,9 +28,9 @@ performance, tests — belongs to the shipped reviewers running beside you.
   system failures throw.
 - **Review vocabulary**: a reviewer, the lint gate or a `ReviewCheck` reports
   a `finding` (`ReviewFinding`). Before the fix turn the scope arbiter triages
-  a round's new reviewer findings into fix now, follow-up (grouped into tickets
-  for the PR, `FollowUpTicket`) or not a problem. The fixer refuses one with a
-  reason it wrote: declined (real, can't fix here) or not a problem.
+  a round's new reviewer findings into fix now, follow-up or not a problem.
+  The fixer refuses one with a reason it wrote: declined (real, can't fix
+  here) or not a problem.
   Not a problem (`RejectedFinding`) is resolved, not open, never in the PR — a
   gate's finding stays open until a gate run clears it. `OpenFinding(s)` is
   what the run leaves unresolved, each with an `OpenReason`, follow-ups

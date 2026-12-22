@@ -32,8 +32,7 @@ import orca.prelude.NonFatal
   * [[openPrFromBranch]], which throws instead.
   *
   * Whatever happens to the PR, `openFindings` is also printed to the run output
-  * ([[reportOpenFindings]]) in the sections the PR body gets, its follow-ups
-  * filed as tickets as [[openPrFromBranch]] does.
+  * ([[reportOpenFindings]]) in the sections the PR body gets.
   *
   * Parameters are [[openPrFromBranch]]'s, passed straight through —
   * `openFindings` included, so a PR opened here lists what the run's review
@@ -56,9 +55,7 @@ def openPrIfGitHub(
     host: Host
 ): Option[PrHandle] =
   control.assertAtFlowBody("openPrIfGitHub(...)")
-  // Before the probe, so the run output lists the tickets with or without a PR.
-  val tickets = followUpTickets(openFindings)
-  reportOpenFindings(openFindings, tickets)
+  reportOpenFindings(openFindings)
   lazy val base = git.defaultBase()
   pushThenCreate(
     base = base,
@@ -66,19 +63,17 @@ def openPrIfGitHub(
     title = title,
     // Composed once here, so the open findings reach the body without being
     // threaded through the legs below.
-    body =
-      summary => bodyWithOpenFindings(body(summary), openFindings, tickets),
+    body = summary => bodyWithOpenFindings(body(summary), openFindings),
     context = context,
     instructions = instructions,
     readiness = readiness
   ).fold(skipped, Some(_))
 
-/** The push, summarise and create stages of [[openPrFromBranch]], the two
-  * remote-facing legs under [[bestEffort]], each recording its refusal as the
-  * stage's result. The summarise stage is deliberately NOT wrapped: a
-  * summariser that fails or answers unparseably is a failure of the run, not a
-  * GitHub answer this step should absorb. `Left` is the line saying why no PR
-  * was opened.
+/** [[openPrFromBranch]]'s three stages, the two remote-facing legs under
+  * [[bestEffort]], each recording its refusal as the stage's result. The
+  * summarise stage is deliberately NOT wrapped: a summariser that fails or
+  * answers unparseably is a failure of the run, not a GitHub answer this step
+  * should absorb. `Left` is the line saying why no PR was opened.
   *
   * The pre-flight checks only read, so they gate the push stage rather than run
   * in it: a check that stops the step records nothing a resume would replay as

@@ -550,11 +550,6 @@ screen output and the PR body:
   maintainer, put a finding in the backlog instead of fixing it before merge.
   An open finding, final: never handed to the fixer, and listed in its own
   "Follow-ups" PR section.
-- **ticket** (`FollowUpTicket`, `FollowUpTickets`) — the follow-ups that are
-  one piece of work, grouped by `consolidateFollowUps` at the PR step, as the
-  "Follow-ups" PR section and the run output list them. A follow-up the final
-  code already settles is a `SettledFollowUp` instead. Every follow-up is in
-  exactly one ticket or settled.
 - **not a problem** (`FixOutcome.notAProblem`, `ScopeRulings.drop`,
   `RejectedFinding`, `OpenFindings.notAProblem`) — the fixer judged a finding
   wrong, or the scope arbiter closed it before the fixer saw it: a duplicate,
