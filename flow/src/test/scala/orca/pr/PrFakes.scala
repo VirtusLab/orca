@@ -154,7 +154,8 @@ private[pr] def seededPrRepo(
 /** A run over `dir`/`store` whose `git`/`gh` record into `calls` and whose
   * events reach `listener`. `availability` is only reached by a helper that
   * probes, so it defaults to refusing. `prBodies` collects what `createPr` was
-  * given, for a test that reads it back.
+  * given, for a test that reads it back. `planner` backs the agent roles, for a
+  * test whose follow-ups are filed as tickets.
   */
 private[pr] def prRun(
     dir: os.Path,
@@ -169,7 +170,8 @@ private[pr] def prRun(
     prBodies: ConcurrentLinkedQueue[String] =
       new ConcurrentLinkedQueue[String](),
     prReadinesses: ConcurrentLinkedQueue[Option[PrReadiness]] =
-      new ConcurrentLinkedQueue[Option[PrReadiness]]()
+      new ConcurrentLinkedQueue[Option[PrReadiness]](),
+    planner: Option[Agent[BackendTag.ClaudeCode.type]] = None
 ): TestRun =
   TestRun(
     new TestFlowControl(
@@ -180,6 +182,7 @@ private[pr] def prRun(
     new TestFlowContext(
       new EventDispatcher(List(listener)),
       "p",
+      lead = planner,
       wiredGit = Some(
         new RecordingGit(OsGitTool(dir), calls, branchDiff, push, base)
       ),

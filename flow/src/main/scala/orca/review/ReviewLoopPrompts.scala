@@ -37,9 +37,8 @@ object ReviewLoopPrompts:
   val SummariseLint: String =
     PromptResource.load("/orca/review/prompts/summarise-lint.md")
 
-  /** The always-report categories, worded once and substituted into the prompts
-    * at init; [[openFindingsBlock]] back-references the copy the review
-    * templates render below it.
+  /** The always-report categories, worded once and substituted into both review
+    * templates at init.
     */
   private[review] val MandatoryCategories: String =
     "user data loss, silent inversion of what the user asked for, or a " +
@@ -53,55 +52,24 @@ object ReviewLoopPrompts:
       "…),\nfollowed by its title: `I2.1 The widget leaks a file handle`. The " +
       "key is how the\nfinding is matched back, so copy it exactly."
 
-  /** What can never be out of scope, worded once for the fixer and the scope
-    * arbiter.
-    */
-  private val NeverOutOfScope: String =
-    "A defect this run introduced is never out of scope, however much work " +
-      "it needs: a failure the user could not hit before this run, including " +
-      "one that was in the code but unreachable, or a flaw in what the run " +
-      "wrote that isn't a failure, such as a missing test or a wrong " +
-      "comment. A failure the user could " +
-      "already hit, with the same result, is not introduced, even where new " +
-      "code repeats it: judge it against the user's request. " +
-      "What this run decided, including docs or " +
-      "ADRs it wrote, is not what the user asked for: it can't put a finding " +
-      "out of scope."
-
-  /** Used by [[reviewAndFixLoop]]'s fix step: when to fix a finding and which
-    * of the three refusals — declined, out of scope, not a problem — fits one
-    * it won't fix.
+  /** Used by [[reviewAndFixLoop]]'s fix step: fix every finding, and which of
+    * the two refusals — declined, not a problem — fits one it won't fix.
     */
   val Fix: String =
-    PromptResource
-      .load("/orca/review/prompts/fix.md")
-      .replace("{{mandatoryCategories}}", MandatoryCategories)
-      .replace("{{neverOutOfScope}}", NeverOutOfScope)
+    PromptResource.load("/orca/review/prompts/fix.md")
 
-  /** Used by the scope arbiter that checks a fix turn's out-of-scope verdicts
-    * against the user's request ([[reviewAndFixLoop]]'s `scopeArbiter`).
+  /** Used by the scope arbiter that triages each round's new reviewer findings
+    * into fix now, follow-up or not a problem ([[reviewAndFixLoop]]'s
+    * `scopeArbiter`).
     */
   val Scope: String =
-    PromptResource
-      .load("/orca/review/prompts/scope.md")
-      .replace("{{neverOutOfScope}}", NeverOutOfScope)
+    PromptResource.load("/orca/review/prompts/scope.md")
 
-  private val SentBackTemplate: String =
-    PromptResource.load("/orca/review/prompts/scope-sent-back.md")
-
-  /** The fix request's instructions for findings the scope arbiter sent back:
-    * each one's key, title and why it is back.
+  /** Used by [[consolidateFollowUps]] to file a run's follow-ups as backlog
+    * tickets.
     */
-  private[review] def sentBack(findings: List[SentBack]): String =
-    PromptResource.render(
-      SentBackTemplate,
-      "rulings" -> findings
-        .map(s =>
-          s"- ${s.finding.keyed.key} ${oneLine(s.finding.finding.title.value)}: " +
-            oneLine(s.why.describe)
-        )
-        .mkString("\n")
-    )
+  val FollowUpTickets: String =
+    PromptResource.load("/orca/review/prompts/follow-up-tickets.md")
 
   private val InitialReviewTemplate: String =
     PromptResource
@@ -207,7 +175,7 @@ object ReviewLoopPrompts:
     * therefore doesn't repeat.
     *
     * `open` is every finding still open, each with the reason recorded for it,
-    * and `notAProblem` every finding the fixer rejected as not a problem — see
+    * and `notAProblem` every finding rejected as not a problem — see
     * [[reviewAndFixLoop]].
     */
   private[review] def reReview(
@@ -224,74 +192,63 @@ object ReviewLoopPrompts:
   /** What earlier rounds left behind, as paragraphs after the change set,
     * carrying their own leading blank line for the same reason as [[baseNote]]:
     * the findings still open, the follow-ups (open findings decided out of
-    * scope), and the findings the fixer rejected as not a problem — each part
-    * omitted when empty.
+    * scope), and the findings rejected as not a problem, by the fixer or at
+    * triage — each part omitted when empty.
     *
     * Worded as a record of what happened rather than a verdict on the finding:
-    * showing the fixer's reasoning lets a reviewer reassess each earlier
-    * finding on its own and challenge a refusal that still matters — except a
-    * follow-up, which is final.
+    * showing the recorded reasoning lets a reviewer reassess each earlier
+    * finding and challenge one that still matters — except a follow-up, which
+    * is final.
     *
-    * Open entries lead with their [[FindingId]], the only place ids are shown:
-    * a reviewer names it in `reopens` so a re-report is matched to the entry
-    * however it is worded. Not-a-problem entries have no id — nothing tracks
-    * them, so a re-report is a new finding.
+    * Open entries lead with their [[FindingId]]: a reviewer names it in
+    * `reopens` so a re-report is matched to the entry however it is worded.
+    * Not-a-problem entries have no id — nothing tracks them, so a re-report is
+    * a new finding.
     */
   private def openFindingsBlock(
       open: List[OpenFinding],
       notAProblem: List[RejectedFinding]
   ): String =
     val (followUps, otherOpenFindings) = open.partition(_.reason.isFollowUp)
-    val refused = otherOpenFindings.nonEmpty || notAProblem.nonEmpty
     List(
       Option.when(otherOpenFindings.nonEmpty)(
         otherOpenFindingsPart(otherOpenFindings)
       ),
       Option.when(followUps.nonEmpty)(followUpsPart(followUps)),
-      Option.when(notAProblem.nonEmpty)(notAProblemPart(notAProblem)),
-      Option.when(refused)(PlanIsNoAnswer)
+      Option.when(notAProblem.nonEmpty)(notAProblemPart(notAProblem))
     ).flatten.map("\n\n" + _).mkString
 
   private def otherOpenFindingsPart(open: List[OpenFinding]): String =
-    "These findings were reported earlier and are still open. This is the " +
-      s"reason recorded for each:\n\n${openFindingLines(open)}" +
-      "\n\nIf you report one of them again, however you word it, set " +
-      "`reopens` to its id (the text in its brackets)." +
-      "\n\nThat is a record of what happened, not a ruling. If you still " +
-      "think a finding is real, report it again and say why the reason is " +
-      "wrong."
+    "These findings from earlier rounds are still open, each with the reason " +
+      s"recorded for it:\n\n${openFindingLines(open)}" +
+      "\n\nIf you still think one is real, report it again, say why the " +
+      "reason is wrong, and set `reopens` to its id (the text in its brackets)."
 
   private def followUpsPart(followUps: List[OpenFinding]): String =
-    "These findings were decided out of scope: real, but outside what the " +
-      "user asked for, and recorded as follow-ups for the user. This is the " +
-      s"reason recorded for each:\n\n${openFindingLines(followUps)}" +
-      "\n\nThe decision is final: don't report them again."
+    "The maintainer put these findings in the backlog as follow-ups, each " +
+      s"with the reason:\n\n${openFindingLines(followUps)}" +
+      "\n\nThat decision is final: don't report them again."
 
   private def notAProblemPart(notAProblem: List[RejectedFinding]): String =
-    val lines = notAProblem
-      .map(r => s"- ${entry(r.entryLine)}")
-      .mkString("\n")
-    "The fixer judged these findings not a problem, for the reason given with " +
-      s"each:\n\n$lines\n\nIf you think one is real, report it again and " +
-      "say why the reason is wrong. If it is the same defect as a follow-up " +
-      "above, don't report it. If it is the same defect as " +
-      "another open entry above, set `reopens` to that entry's id; otherwise " +
-      "report it as a new finding."
-
-  // Applies to the still-open and not-a-problem entries above; a follow-up is
-  // final.
-  private val PlanIsNoAnswer: String =
-    "\"The plan chose this\" is not on its own a sufficient answer for a " +
-      "finding in the always-report categories below — re-report such a " +
-      "finding, unless it is a follow-up."
+    "These findings were judged not a problem, with the reason given for " +
+      "each:\n\n" +
+      notAProblem.map(r => s"- ${entry(r.entryLine)}").mkString("\n") +
+      "\n\nIf you think one of these is real, " +
+      "report it again and say why the reason is wrong: under the id of an " +
+      "open entry above if it is the same defect, otherwise as a new finding."
 
   /** One bullet per entry: id, title, where it points, reason — each on one
     * line.
     */
-  private def openFindingLines(open: List[OpenFinding]): String =
-    open
-      .map: f =>
-        s"- [${f.id.value}] ${entry(f.entryLine)}"
+  private[review] def openFindingLines(open: List[OpenFinding]): String =
+    labelledFindingLines(open.map(f => f.id.value -> f))
+
+  /** [[openFindingLines]] with each entry led by the given label. */
+  private[review] def labelledFindingLines(
+      entries: List[(String, OpenFinding)]
+  ): String =
+    entries
+      .map((label, f) => s"- [$label] ${entry(f.entryLine)}")
       .mkString("\n")
 
   private def entry(line: EntryLine): String =

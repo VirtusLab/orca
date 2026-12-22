@@ -12,14 +12,13 @@ import orca.plan.Title
   * summary can count the rest by case.
   */
 enum OpenReason derives JsonData:
-  /** The fixer judged the finding real and in scope but could not fix it here,
-    * in `text`, its own words.
+  /** The fixer judged the finding real but could not fix it here, in `text`,
+    * its own words.
     */
   case Declined(text: String)
 
-  /** Real but outside what the user asked for: proposed by the fixer, confirmed
-    * by the scope arbiter, whose reason `text` is. A follow-up, listed apart
-    * from the other open findings.
+  /** Real but out of scope: triaged as a follow-up by the scope arbiter, whose
+    * reason `text` is. A follow-up, listed apart from the other open findings.
     */
   case OutOfScope(text: String)
 
@@ -129,7 +128,7 @@ enum SkippedReview derives JsonData:
 /** A review's result: in `findings`, what it left open, one entry per finding
   * however many rounds reported it; whether the review was skipped — in which
   * case `findings` holds only what the loop was seeded with; and in
-  * `notAProblem`, the findings the fixer rejected, for a later loop's
+  * `notAProblem`, the findings rejected as not a problem, for a later loop's
   * reviewers.
   */
 case class OpenFindings(
@@ -137,9 +136,9 @@ case class OpenFindings(
     skipped: Option[SkippedReview],
     notAProblem: List[RejectedFinding]
 ) derives JsonData:
-  /** No open findings, follow-ups included, and the review ran — so the PR body
-    * has nothing to add. `notAProblem` doesn't count: those findings are
-    * resolved, though they still reach the run output and later reviewers.
+  /** No open findings, follow-ups included, and the review ran. `notAProblem`
+    * doesn't count: those findings are resolved, though they still reach the
+    * run output and later reviewers.
     */
   def isEmpty: Boolean = findings.isEmpty && skipped.isEmpty
 

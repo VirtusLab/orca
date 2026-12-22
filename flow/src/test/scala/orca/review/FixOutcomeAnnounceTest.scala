@@ -45,7 +45,7 @@ class FixOutcomeAnnounceTest extends munit.FunSuite:
     "the fix turn's StructuredResult is Silent, not the raw-JSON fallback"
   ):
     val backend = new CannedBackend(
-      """{"fixed":["Fix the thing"],"declined":[],"outOfScope":[],"notAProblem":[]}"""
+      """{"fixed":["Fix the thing"],"declined":[],"notAProblem":[]}"""
     )
     val seen = AtomicReference[List[OrcaEvent]](Nil)
     val call = new AgentCall[BackendTag.Pi.type, FixOutcome](
@@ -68,7 +68,6 @@ class FixOutcomeAnnounceTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("Fix the thing")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       )
@@ -79,8 +78,10 @@ class FixOutcomeAnnounceTest extends munit.FunSuite:
 
   test("the scope arbiter's rulings are Silent"):
     val rulings = ScopeRulings(
-      outOfScope = List(ScopeRuling(Title("nit"), "not asked for")),
-      inScope = Nil
+      project = "a project",
+      followUp = List(ScopeRuling(Title("nit"), "not asked for")),
+      fixNow = Nil,
+      drop = Nil
     )
     assertEquals(
       Announce.announcement(summon[Announce[ScopeRulings]], rulings),

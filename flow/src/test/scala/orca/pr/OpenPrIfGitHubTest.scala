@@ -16,7 +16,13 @@ import orca.tools.{
 import orca.{OrcaFlowException, OutsideStage, WorkspaceWrite}
 import orca.gitref.CommitHash
 import orca.plan.Title
-import orca.review.{FindingId, OpenFinding, OpenFindings, OpenReason}
+import orca.review.{
+  FindingId,
+  FollowUpTickets,
+  OpenFinding,
+  OpenFindings,
+  OpenReason
+}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.progress.{
   BranchMode,
@@ -223,12 +229,23 @@ class OpenPrIfGitHubTest extends FunSuite:
     // has to survive the best-effort path too, not only openPrFromBranch's.
     assertEquals(
       run(available, openFindings = oneOpen).prBodies,
-      List(bodyWithOpenFindings("Generated body", oneOpen))
+      List(
+        bodyWithOpenFindings(
+          "Generated body",
+          oneOpen,
+          FollowUpTickets.oneEach(oneOpen)
+        )
+      )
     )
 
   test("open findings are printed when the PR is opened"):
     val r = run(available, openFindings = oneOpen)
-    assert(r.steps.contains(openFindingsSection(oneOpen).get), r.steps)
+    assert(
+      r.steps.contains(
+        openFindingsSection(oneOpen, FollowUpTickets.oneEach(oneOpen)).get
+      ),
+      r.steps
+    )
 
   test("open findings are printed when no PR is opened"):
     // Without a PR the run output is the only place they show up.
@@ -237,7 +254,12 @@ class OpenPrIfGitHubTest extends FunSuite:
       openFindings = oneOpen
     )
     assertEquals(r.result, None)
-    assert(r.steps.contains(openFindingsSection(oneOpen).get), r.steps)
+    assert(
+      r.steps.contains(
+        openFindingsSection(oneOpen, FollowUpTickets.oneEach(oneOpen)).get
+      ),
+      r.steps
+    )
 
   test("with nothing open, no findings are printed"):
     val r = run(available)

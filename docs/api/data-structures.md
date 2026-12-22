@@ -95,11 +95,10 @@ Two handles represent a conversation with an agent.
 - **`orca.review.OpenFindings(findings, skipped, notAProblem)`** is a review
   loop's result once it halts; `findings` is what it left open. Each
   `OpenFinding(id, title, reason, location)` carries an `OpenReason`, one of:
-  - `Declined(text)`: the fixer judged it real and in scope but could not fix
-    it here, in its own words
-  - `OutOfScope(text)`: real but outside the user's request, proposed by the
-    fixer and confirmed by the scope arbiter, whose reason `text` is; a
-    follow-up
+  - `Declined(text)`: the fixer judged it real but could not fix it here, in
+    its own words
+  - `OutOfScope(text)`: a [follow-up](../glossary/users.md#review), put in the
+    backlog by the scope arbiter, whose reason `text` is
   - `NoFixes`: the fixer left it unmentioned on a turn that fixed nothing and
     ended the review
   - `Unaccounted`: the fixer left it unmentioned on a `reviewThenFix` fix turn
@@ -116,13 +115,19 @@ Two handles represent a conversation with an agent.
 
   `reason.describe` is the sentence shown to a reader. Entries merge across
   rounds by `id`, never by title. `skipped` is `Some(SkippedReview)` when the
-  review never ran. `notAProblem` lists the findings the fixer rejected as not
-  a problem; they are resolved, not open, and `isEmpty` ignores them. In
+  review never ran. `notAProblem` lists the findings rejected as not a
+  problem; they are resolved, not open, and `isEmpty` ignores them. In
   `reviewThenFix` a gate failure still present after its re-run replaces a
   matching rejection (see [Review](../authoring/review.md)). Pass a review's
   `OpenFindings` to a later `reviewAndFixLoop` in `priorReviews`.
-- **`orca.review.RejectedFinding(title, location, reason)`** is a finding the
-  fixer rejected as not a problem, with its reason.
+- **`orca.review.FollowUpTickets(tickets, settled)`** is a run's follow-ups as
+  backlog tickets, from `consolidateFollowUps(open, agent)` or
+  `FollowUpTickets.oneEach(open)`. Each `FollowUpTicket(title, description,
+  findings)` covers the follow-ups that are one piece of work; each
+  `SettledFollowUp(finding, reason)` is one the final code already settles.
+  Every follow-up is in exactly one of the two.
+- **`orca.review.RejectedFinding(title, location, reason)`** is a finding
+  rejected as not a problem, by the fixer or at triage, with its reason.
 - **`orca.review.ReviewReport(task, changedFiles, byReviewer)`** is what
   `reviewOnce` returns: each reviewer's findings as a
   `ReviewerFindings(reviewer, findings)`.

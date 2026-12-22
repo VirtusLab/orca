@@ -10,8 +10,9 @@ import orca.util.PromptResource
 
 /** What the scope arbiter is handed: its instructions, the user's request, the
   * task under review, the change set as of now and how far back it reaches —
-  * what tells a defect the run introduced from one it found — and the fixer's
-  * out-of-scope proposals.
+  * what tells a regression from a problem the code already had — the findings
+  * already recorded as open or follow-ups, which a new one may repeat, and the
+  * reviewers' new findings to triage.
   */
 private[review] case class ScopeRequest(
     instructions: String,
@@ -19,17 +20,15 @@ private[review] case class ScopeRequest(
     task: Task,
     changeSet: DiffText,
     coverage: DiffCoverage,
-    proposals: List[OutOfScopeProposal]
+    recorded: List[OpenFinding],
+    findings: List[IdentifiedFinding]
 )
 
 private[review] object ScopeRequest:
   given AgentInput[ScopeRequest] with
     def serialize(r: ScopeRequest): String =
-      val proposals = r.proposals
-        .map(p =>
-          FixRequest.renderFinding(p.finding.keyed.key, p.finding.finding) +
-            s"\n    fixer's reason: ${oneLine(p.fixerReason)}"
-        )
+      val findings = r.findings
+        .map(f => FixRequest.renderFinding(f.keyed.key, f.finding))
         .mkString("\n\n")
       // A flow with no planning stage passes the request as the task's title.
       val task =
@@ -47,7 +46,23 @@ private[review] object ScopeRequest:
         s"The user's request for this run:\n${r.userRequest}\n\n" + task +
         s"${changeSetHeading(r.coverage)}\n\n" +
         s"${ReviewLoopPrompts.diffBlock(r.changeSet)}\n\n" +
-        s"Findings the fixer judged out of scope:\n$proposals"
+        recordedBlock(r.recorded) +
+        s"Findings to triage:\n$findings"
+
+  /** The recorded findings by id, follow-ups apart, each part followed by a
+    * blank line and left out when empty.
+    */
+  private def recordedBlock(recorded: List[OpenFinding]): String =
+    val (followUps, open) = recorded.partition(_.reason.isFollowUp)
+    List(
+      "Follow-ups already in the backlog, by id, each with its reason:" ->
+        followUps,
+      ("Findings still open from earlier rounds, by id, each with the " +
+        "reason recorded for it:") -> open
+    ).collect:
+      case (heading, entries) if entries.nonEmpty =>
+        s"$heading\n${ReviewLoopPrompts.openFindingLines(entries)}\n\n"
+    .mkString
 
   private def changeSetHeading(coverage: DiffCoverage): String =
     val latest = "committed or not, including the fixer's latest edits"
@@ -67,12 +82,16 @@ private[review] object ScopeRequest:
 private[review] case class ScopeRuling(title: Title, reason: String)
     derives JsonData
 
-/** The scope arbiter's reply: each finding it was asked about, under
-  * `outOfScope` (a follow-up) or `inScope` (back to the fixer).
+/** The scope arbiter's reply: what it takes the project and its users to be,
+  * then each finding it was asked about, under `followUp` (out of scope),
+  * `fixNow` (handed to the fixer) or `drop` (closed as not a problem).
   */
 private[review] case class ScopeRulings(
-    outOfScope: List[ScopeRuling],
-    inScope: List[ScopeRuling]
+    /** Only logged. Asked for first so the rulings are made against it. */
+    project: String,
+    followUp: List[ScopeRuling],
+    fixNow: List[ScopeRuling],
+    drop: List[ScopeRuling]
 ) derives JsonData
 
 private[review] object ScopeRulings:
@@ -87,40 +106,21 @@ private[review] object ScopeRulings:
       .load("/orca/review/prompts/scope-reply.md")
       .replace("{{echoByKey}}", ReviewLoopPrompts.EchoByKey)
 
-/** Why a finding the fixer proposed as out of scope goes back to it. */
-private[review] enum SentBackReason:
-  /** The scope arbiter ruled it within the user's request, in `text`. */
-  case RuledInScope(text: String)
-
-  /** The scope arbiter's reply named no ruling on it. */
-  case NoRuling
-
-  /** The reason as the fixer is told it, in its own terms. */
-  def describe: String = this match
-    case RuledInScope(text) => text
-    case NoRuling           =>
-      "the check against the user's request gave no answer for it, so it " +
-        "counts as within the request"
-
-/** A finding going back to the fixer after the scope arbiter, and why. */
-private[review] case class SentBack(
-    finding: IdentifiedFinding,
-    why: SentBackReason
-)
-
-/** What the scope arbiter decided about a fix turn's out-of-scope proposals:
-  * the follow-ups, each with the arbiter's reason; the findings sent back to
-  * the fixer; and the rulings that named no finding it was asked about.
+/** How the scope arbiter triaged a round's new reviewer findings: the
+  * follow-ups, each with the arbiter's reason; the findings it closed as not a
+  * problem; the ids left for the fixer; the titles it gave no ruling on, which
+  * the fixer gets too; and the rulings that named no finding it was asked
+  * about.
   */
 private[review] case class ScopeVerdicts(
     followUps: List[OpenFinding],
-    sentBack: List[SentBack],
+    dropped: List[RejectedFinding],
+    fixNow: Set[FindingId],
+    unruled: List[String],
     unresolvedEchoes: List[String]
 ):
   /** The progress line announcing these verdicts. */
   def summary: String =
-    val unruled = sentBack.collect:
-      case SentBack(f, SentBackReason.NoRuling) => f.finding.title.value
     val unruledPart =
       if unruled.isEmpty then ""
       else s"; gave no ruling on ${unruled.mkString(", ")}"
@@ -129,55 +129,63 @@ private[review] case class ScopeVerdicts(
       else
         s"; named ${unresolvedEchoes.mkString(", ")}, which matched no " +
           "finding it was asked about"
-    s"Scope arbiter: ${followUps.size} kept out of scope, " +
-      s"${sentBack.size} sent back to the fixer$unruledPart$unresolvedPart"
+    s"Scope arbiter: ${fixNow.size} to fix now, ${followUps.size} " +
+      s"follow-ups, ${dropped.size} not a problem$unruledPart$unresolvedPart"
 
 private[review] object ScopeVerdicts:
-  /** `rulings` matched back to the findings of `proposals`. A finding ruled out
-    * of scope is a follow-up with the arbiter's reason. Every other one goes
-    * back to the fixer: ruled in scope — also when it is ruled both ways, since
-    * a wrong follow-up leaves the user's request unmet — or not ruled on, as
-    * the fixer's call was not checked.
+  /** `rulings` matched back to `findings`. A finding ruled a follow-up is one,
+    * and a finding ruled dropped is rejected as not a problem, each with the
+    * arbiter's reason. Every other one goes to the fixer: ruled fix now, or not
+    * ruled on. A finding ruled several ways takes the ruling that keeps it most
+    * visible — fix now, then follow-up, then dropped — since a wrong follow-up
+    * leaves the user's request unmet, and a wrong drop leaves no trace in the
+    * PR. A drop must name one defect, since it closes the finding; one naming
+    * several closes none.
     */
   def resolve(
-      proposals: List[OutOfScopeProposal],
+      findings: List[IdentifiedFinding],
       rulings: ScopeRulings
   ): ScopeVerdicts =
-    val asked = proposals.map(_.finding)
-    def matched(
-        rs: List[ScopeRuling]
-    ): List[(ScopeRuling, List[IdentifiedFinding])] =
-      rs.map(r => r -> FixOutcome.matchEcho(asked, r.title.value))
-    val inScope = matched(rulings.inScope)
-    val outOfScope = matched(rulings.outOfScope)
-    val inScopeIds = inScope.flatMap(_._2.map(_.id)).toSet
-    val followUps = outOfScope
-      .flatMap((r, hs) =>
-        hs.filterNot(h => inScopeIds(h.id))
-          .map(_.open(OpenReason.OutOfScope(r.reason)))
-      )
-      .distinctBy(_.id)
-    val ruled = inScopeIds ++ followUps.map(_.id)
+    def echoes(rs: List[ScopeRuling]): List[(String, String)] =
+      rs.map(r => (r.title.value, r.reason))
+    val fixNow = FixOutcome.claim(
+      findings,
+      echoes(rulings.fixNow),
+      Set.empty,
+      identity
+    )
+    val followUp =
+      FixOutcome.claim(findings, echoes(rulings.followUp), fixNow.ids, identity)
+    val drop = FixOutcome.claim(
+      findings,
+      echoes(rulings.drop),
+      fixNow.ids ++ followUp.ids,
+      FixOutcome.oneDefect
+    )
+    val ruled = fixNow.ids ++ followUp.ids ++ drop.ids
     ScopeVerdicts(
-      followUps = followUps,
-      sentBack = inScope
-        .flatMap((r, hs) =>
-          hs.map(SentBack(_, SentBackReason.RuledInScope(r.reason)))
-        )
-        .distinctBy(_.finding.id) ++
-        asked
-          .filterNot(h => ruled(h.id))
-          .map(SentBack(_, SentBackReason.NoRuling)),
-      unresolvedEchoes = (inScope ++ outOfScope).collect:
-        case (r, Nil) => r.title.value
+      followUps = followUp.entries.map((h, reason) =>
+        h.open(OpenReason.OutOfScope(reason))
+      ),
+      dropped = drop.entries.map((h, reason) =>
+        RejectedFinding(h.finding.title, h.finding.location, reason)
+      ),
+      fixNow = findings.map(_.id).toSet -- followUp.ids -- drop.ids,
+      unruled = findings
+        .filterNot(h => ruled(h.id))
+        .distinctBy(_.id)
+        .map(_.finding.title.value),
+      unresolvedEchoes =
+        fixNow.unresolved ++ followUp.unresolved ++ drop.unresolved
     )
 
 private[review] object ScopeArbiter:
   private val Name: String = "scope-arbiter"
 
-  /** Ask `agent`, read-only, whether each of `request`'s proposals is out of
-    * the user's request, and resolve its reply as [[ScopeVerdicts.resolve]]
-    * says.
+  /** Ask `agent`, read-only, to triage each of `request`'s findings as fix now,
+    * follow-up or dropped, and resolve its reply as [[ScopeVerdicts.resolve]]
+    * says. The turn keeps `agent`'s own cost role (`planning` for the default
+    * planning agent) and is named `scope-arbiter` in per-agent costs.
     */
   def rule(agent: Agent[?], request: ScopeRequest)(using
       InStage,
@@ -186,8 +194,8 @@ private[review] object ScopeArbiter:
     ReviewLogging.scope(request)
     val rulings = agent.withReadOnly
       .withName(Name)
-      .withRole(ReviewerPrompts.Role)
       .resultAs[ScopeRulings]
       .autonomous
       .run(request, PromptEvent.Suppress)
-    ScopeVerdicts.resolve(request.proposals, rulings)
+    ReviewLogging.scopeProject(rulings.project)
+    ScopeVerdicts.resolve(request.findings, rulings)

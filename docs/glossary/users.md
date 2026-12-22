@@ -70,26 +70,30 @@ in the [developer glossary](developers.md).
 - **review round** — A review round is one pass of the picked reviewers, the
   lint gate and any checks over the change. See
   [Review and fix loops](../authoring/review.md).
-- **fix turn** — A fix turn is the coder's pass over a round's findings,
-  including those the scope arbiter sends back to it. `maxFixTurns` caps how
-  many there are.
+- **fix turn** — A fix turn is the coder's pass over a round's findings.
+  `maxFixTurns` caps how many there are.
 - **finding** — A finding is a problem a reviewer, the lint gate or a check
   reported.
-- **declined finding** — A declined finding is a real, in-scope finding the
-  fixer could not fix here, with a reason. It stays open.
-- **follow-up** — A follow-up is a real finding judged out of scope: outside
-  what the user asked for. The fixer proposes it and a scope arbiter confirms
-  it. It stays open, is not reviewed or fixed again, and is listed in the PR's
-  "Follow-ups" section.
+- **declined finding** — A declined finding is a real finding the fixer could
+  not fix here, with a reason. It stays open.
+- **follow-up** — A follow-up is a real finding that the scope arbiter puts in
+  the backlog instead of fixing before merge. It stays open, is not reviewed
+  or fixed again, and is listed in the PR's "Follow-ups" section, in a ticket.
+- **ticket** — A ticket groups the follow-ups that are one piece of work, with
+  a title and a sentence or two on what to do. At the PR step, with or without
+  a PR, the run's follow-ups are filed as tickets; with two or more, the
+  planning agent groups them and lists apart those the final code already
+  settles.
 - **not-a-problem finding** — A not-a-problem finding is a finding the fixer
-  rejected as wrong, with a reason. It is resolved and never in the PR, except
+  rejected as wrong, or one the scope arbiter closed before the fixer saw it (a
+  duplicate, wrong, or not worth a ticket), with a reason. It is resolved and never in the PR, except
   for some lint and check findings (see
   [What comes back](../authoring/review.md#what-comes-back)); later reviewers
   see it and may report it again.
 - **open finding** — An open finding is a finding the review ended without
   resolving, follow-ups included.
 - **`OpenFindings`** — `OpenFindings` is a review's result: the findings it left
-  open, and the ones the fixer rejected as not a problem. See [Data
+  open, and the ones rejected as not a problem. See [Data
   structures](../api/data-structures.md#review).
 - **gate** — A gate is a stack command: `format`, `lint` or `test`. The lint
   gate runs each review round.

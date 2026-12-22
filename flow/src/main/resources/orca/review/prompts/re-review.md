@@ -1,10 +1,9 @@
-The fixer has responded to the earlier review: it may have fixed findings,
-refused some with a reason, or both. Re-review the current state — check in the
-code which of your earlier findings still apply, reconsider the refusals listed
-below, except the follow-ups, which are final, and look for new problems the
-changes introduced. Do not survey unrelated files, but unchanged code is in
-scope precisely when the change alters what it can be handed. If nothing in your
-scope still applies, report no findings.
+You wrote review comments on this change; the fixer has since fixed some of
+them, refused some with a reason, or both. Review this next revision: check in
+the code which of your earlier findings still stand, weigh the refusals below,
+and look for problems the new changes introduced. Do not survey unrelated files,
+but unchanged code is in scope precisely when the change alters what it can be
+handed. If nothing in your scope still applies, report no findings.
 
 {{changes}}{{openFindings}}
 

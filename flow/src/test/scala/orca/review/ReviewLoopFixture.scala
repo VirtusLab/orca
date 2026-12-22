@@ -64,7 +64,8 @@ object ReviewLoopFixture:
     * `ctx.reviewAgent.cheap`, and by `Configured.FromSettings` lint resolution
     * (`Lint(stackSettings.lint, ctx.reviewAgent.cheap)`). `stackSettings` seeds
     * the context's resolved settings for the `FromSettings` tests, and
-    * `userPrompt` seeds the context's run prompt.
+    * `userPrompt` seeds the context's run prompt. With no `lead`, the context's
+    * agent is [[fixNowArbiter]], which the loop's triage falls back to.
     */
   def run(
       dispatcher: EventDispatcher,
@@ -75,7 +76,7 @@ object ReviewLoopFixture:
     TestRun.create(
       dispatcher,
       userPrompt = userPrompt,
-      lead = lead,
+      lead = lead.orElse(Some(fixNowArbiter)),
       stackSettings = stackSettings
     )
 
@@ -84,14 +85,18 @@ object ReviewLoopFixture:
     * `ReviewDiff.WholeRun` has to cope with.
     */
   def runWithoutStartingCommit(dispatcher: EventDispatcher): TestRun =
-    TestRun.create(dispatcher, startingCommitUsable = false)
+    TestRun.create(
+      dispatcher,
+      lead = Some(fixNowArbiter),
+      startingCommitUsable = false
+    )
 
   /** Like [[run]], but the recorded starting commit resolves to nothing in the
     * repo — what a mid-run rebase (or a fresh clone) leaves behind for
     * `ReviewDiff.WholeRun`'s review-time ancestor probe.
     */
   def runWithUnusableStartingCommit(dispatcher: EventDispatcher): TestRun =
-    val base = TestRun.create(dispatcher)
+    val base = TestRun.create(dispatcher, lead = Some(fixNowArbiter))
     base.copy(control =
       new TestFlowControl(
         base.control.progressStore,
@@ -217,15 +222,52 @@ private[review] def selector(
   )(using FlowContext, InStage, orca.effect.Host) =
     history => narrow(all, history)
 
-/** A scope arbiter replying `rulings` in turn, one per fix turn with
-  * out-of-scope verdicts.
-  */
+/** A scope arbiter replying `rulings` in turn, one per triage. */
 private[review] def arbiter(rulings: ScopeRulings*): FakeAgent =
   new FakeAgent("arbiter", outputs = rulings.toList.map(r => r: Reply))
 
-/** A ruling keeping each `(title, reason)` out of scope. */
-private[review] def keptOutOfScope(rulings: (String, String)*): ScopeRulings =
+/** A ruling triaging each `(title, reason)` as a follow-up. */
+private[review] def triagedAsFollowUps(
+    rulings: (String, String)*
+): ScopeRulings =
+  triagedAs(followUps = rulings.toList, dropped = Nil)
+
+/** A ruling triaging `followUps` and closing `dropped`, each a
+  * `(title, reason)`.
+  */
+private[review] def triagedAs(
+    followUps: List[(String, String)],
+    dropped: List[(String, String)]
+): ScopeRulings =
   ScopeRulings(
-    outOfScope = rulings.toList.map((t, r) => ScopeRuling(Title(t), r)),
-    inScope = Nil
+    project = "a project",
+    followUp = followUps.map((t, r) => ScopeRuling(Title(t), r)),
+    fixNow = Nil,
+    drop = dropped.map((t, r) => ScopeRuling(Title(t), r))
+  )
+
+/** A scope arbiter that rules every finding it is asked about fix now, however
+  * often it is asked — the arbiter a test that isn't about triage runs with.
+  */
+private[review] val fixNowArbiter: Agent[BackendTag.ClaudeCode.type] =
+  val key = raw"(I\d+\.\d+) .*".r
+  TestAgent(
+    ScriptedBackend.replying(BackendTag.ClaudeCode): turn =>
+      val asked = turn.prompt
+        .split("Findings to triage:", 2)
+        .lift(1)
+        .toList
+        .flatMap(_.linesIterator)
+        .collect { case key(k) => ScopeRuling(Title(k), "asked for") }
+      ScriptedBackend.json(
+        ScopeRulings(
+          project = "a project",
+          followUp = Nil,
+          fixNow = asked,
+          drop = Nil
+        )
+      )
+    ,
+    "fix-now-arbiter",
+    prompts = PassthroughPrompts
   )

@@ -8,10 +8,11 @@ import orca.tools.{PrHandle, PrReadiness}
 
 import orca.prelude.orThrow
 
-/** Push the current feature branch and open a PR for it, as three separate
-  * [[stage]]s: push → summarise → create. Split because a stage commits only on
-  * completion, so pushing in the same stage as the summarise (or the preceding
-  * edits) would be fragile on resume.
+/** Push the current feature branch and open a PR for it, as separate
+  * [[stage]]s: push → summarise → create, after a stage that files two or more
+  * follow-ups as tickets. Split because a stage commits only on completion, so
+  * pushing in the same stage as the summarise (or the preceding edits) would be
+  * fragile on resume.
   *
   * Requires a GitHub remote and a logged-in `gh`: without them the push or the
   * create fails the run. A flow that should finish without a PR when the
@@ -34,7 +35,8 @@ import orca.prelude.orThrow
   * `openFindings` is what the run's review loop returned; it goes into the body
   * after `body`'s text as the sections [[bodyWithOpenFindings]] renders, never
   * through the summariser. Required, not defaulted: a flow that forgets it
-  * would open a PR that says nothing about findings it left unfixed. The same
+  * would open a PR that says nothing about findings it left unfixed. Its
+  * follow-ups go in as tickets ([[orca.review.consolidateFollowUps]]). The same
   * sections are printed to the run output ([[reportOpenFindings]]), also when
   * opening the PR fails.
   *
@@ -60,7 +62,8 @@ def openPrFromBranch(
     readiness: Option[PrReadiness] = None
 )(using FlowContext, FlowControl, OutsideStage, Host): PrHandle =
   summon[FlowControl].assertAtFlowBody("openPrFromBranch(...)")
-  reportOpenFindings(openFindings)
+  val tickets = followUpTickets(openFindings)
+  reportOpenFindings(openFindings, tickets)
   // A refusal throws inside its stage, so it is never recorded and a resume
   // retries it. A recorded `Refused` is one [[openPrIfGitHub]] wrote.
   val push = tracedStage(PushStage):
@@ -77,7 +80,7 @@ def openPrFromBranch(
     val pr = gh
       .createPr(
         title = title(summary),
-        body = bodyWithOpenFindings(body(summary), openFindings),
+        body = bodyWithOpenFindings(body(summary), openFindings, tickets),
         readiness = readiness
       )
       .orThrow

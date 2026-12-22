@@ -98,8 +98,8 @@ The prompt objects and the constants they hold are:
   `Roadmap`, `RoadmapCritique`, `RoadmapRevise`, `Reproduce`, `ReproduceRetry`,
   `ReproductionCheck`
 - `orca.pr.PrPrompts`: `Summarise`
-- `orca.review.ReviewLoopPrompts`: `Fix`, `Scope`, `SelectReviewers`,
-  `SummariseLint`
+- `orca.review.ReviewLoopPrompts`: `Fix`, `Scope`, `FollowUpTickets`,
+  `SelectReviewers`, `SummariseLint`
 - `orca.review.ReviewerPrompts`: the per-reviewer system prompts
 
 To retune a reviewer for one project without writing code, add a file under

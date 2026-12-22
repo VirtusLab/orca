@@ -27,12 +27,14 @@ performance, tests — belongs to the shipped reviewers running beside you.
 - **Failure types**: a recoverable `Either[E, T]` has `E <: OrcaFlowException`;
   system failures throw.
 - **Review vocabulary**: a reviewer, the lint gate or a `ReviewCheck` reports
-  a `finding` (`ReviewFinding`); the fixer refuses one with a reason it wrote —
-  declined (real, in scope, can't fix here), out of scope (a follow-up, once
-  the scope arbiter confirms it) or not a problem (`RejectedFinding`: resolved,
-  not open, never in the PR — a gate's finding stays open until a gate run
-  clears it); `OpenFinding(s)` is what the run leaves unresolved, each with an
-  `OpenReason`, follow-ups included. `issue` means a GitHub issue. Don't name
+  a `finding` (`ReviewFinding`). Before the fix turn the scope arbiter triages
+  a round's new reviewer findings into fix now, follow-up (grouped into tickets
+  for the PR, `FollowUpTicket`) or not a problem. The fixer refuses one with a
+  reason it wrote: declined (real, can't fix here) or not a problem.
+  Not a problem (`RejectedFinding`) is resolved, not open, never in the PR — a
+  gate's finding stays open until a gate run clears it. `OpenFinding(s)` is
+  what the run leaves unresolved, each with an `OpenReason`, follow-ups
+  included. `issue` means a GitHub issue. Don't name
   the open set after one of its reasons, and don't rename inside a dated record.
 - **Run and backend vocabulary**: a run is one prompt across every process
   that resumes it, an attempt is one process — never call a process a run. The

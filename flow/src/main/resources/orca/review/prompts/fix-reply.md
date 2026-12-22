@@ -1,7 +1,6 @@
 List each finding you fixed under `fixed`. List each you refused, with its
-reason, under `declined`, `outOfScope` or `notAProblem`. Every input finding
-must appear in exactly one of the four lists; include all four lists, empty or
-not.
+reason, under `declined` or `notAProblem`. Every input finding must appear in
+exactly one of the three lists; include all three lists, empty or not.
 
 {{echoByKey}}
 

@@ -156,13 +156,15 @@ message (`ctx.codingAgent.cheapOneShot`), untagged session-record
 rehydration, and the implementer session in every example script.
 `reviewAgent` drives the review machinery's defaults —
 `ReviewerSelector.agentDriven`'s picker and `Configured.FromSettings`'s lint
-summariser both resolve to `ctx.reviewAgent.cheap`, and the scope arbiter of
-`reviewAndFixLoop`/`reviewThenFix` to `ctx.reviewAgent` (full tier; ADR 0022,
-amendment 2026-12-21) — and scripts build `allReviewers(reviewAgent)`. `planningAgent` is script-side only:
+summariser both resolve to `ctx.reviewAgent.cheap` — and scripts build
+`allReviewers(reviewAgent)`. `planningAgent` drives
 `Plan.autonomous.from(userPrompt, planningAgent)` /
-`Plan.interactive.from(userPrompt, planningAgent)`; the library has no
-built-in planning call of its own. Every role exposes a `.cheap` tier for its
-own cheap/simple work, mirroring the old lead's `agent.cheap`.
+`Plan.interactive.from(userPrompt, planningAgent)` in scripts, and is the
+default scope arbiter of `reviewAndFixLoop`/`reviewThenFix` and files the
+follow-up tickets in `openPrFromBranch`/`openPrIfGitHub` (full tier; ADR 0022,
+part 1's amendment 2026-12-22): triage is a scope decision. Every role
+exposes a `.cheap` tier for its own cheap/simple work, mirroring the old lead's
+`agent.cheap`.
 
 > **Amendment (2026-09-23).** Untagged session records are no longer
 > rehydrated into `codingAgent`: a record's wire id goes to the agent that

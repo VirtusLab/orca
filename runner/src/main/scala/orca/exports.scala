@@ -85,14 +85,19 @@ export orca.pr.{
 // ReviewFinding and OpenFinding field type, and SkippedReview and
 // RejectedFinding OpenFindings ones — needed by any flow that consumes
 // findings. reviewOnce returns a ReviewReport of ReviewerFindings.
+// consolidateFollowUps files follow-ups as FollowUpTickets, the input
+// bodyWithOpenFindings and reportOpenFindings take.
 export orca.review.{
   allReviewers,
   buildReviewers,
+  consolidateFollowUps,
   lint,
   minimalReviewers,
   reviewAndFixLoop,
   reviewOnce,
   reviewThenFix,
+  FollowUpTicket,
+  FollowUpTickets,
   Lint,
   LintReport,
   Location,
@@ -112,6 +117,7 @@ export orca.review.{
   ReviewReport,
   ReviewResult,
   RosterEntry,
+  SettledFollowUp,
   SkippedReview
 }
 // PushFailure is the Left of GitTool.push's Either, NoDefaultBase of

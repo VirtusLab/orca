@@ -8,10 +8,12 @@ import orca.{
   WorkspaceWrite,
   gatedStage,
   git,
+  stage,
   userPrompt
 }
 import orca.agents.Agent
 import orca.json.{JsonData, given}
+import orca.review.{FollowUpTickets, OpenFindings, consolidateFollowUps}
 import orca.tools.{NoDefaultBase, PrHandle}
 
 // The stages [[openPrFromBranch]] and [[openPrIfGitHub]] both run. They share
@@ -20,6 +22,7 @@ import orca.tools.{NoDefaultBase, PrHandle}
 private[pr] val PushStage: String = "Push branch"
 private[pr] val SummariseStage: String = "Generate PR title and description"
 private[pr] val CreateStage: String = "Open PR"
+private[pr] val TicketsStage: String = "File follow-ups as tickets"
 
 /** What the push stage records. */
 private[pr] enum PushResult derives JsonData:
@@ -86,3 +89,16 @@ private[pr] def recordOpened(pr: PrHandle)(using
 ): CreateResult =
   recordOpenedPr(pr)
   CreateResult.Opened(pr)
+
+/** `open`'s follow-ups as tickets, filed by the planning agent in a stage of
+  * its own when there are enough to group ([[consolidateFollowUps]]), one per
+  * follow-up otherwise.
+  */
+private[pr] def followUpTickets(open: OpenFindings)(using
+    ctx: FlowContext,
+    control: FlowControl,
+    host: Host
+): FollowUpTickets =
+  if FollowUpTickets.worthConsolidating(open) then
+    stage(TicketsStage)(consolidateFollowUps(open, ctx.planningAgent))
+  else FollowUpTickets.oneEach(open)

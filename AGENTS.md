@@ -541,22 +541,29 @@ screen output and the PR body:
   synonym: in this codebase it means a GitHub issue (`orca.tools.Issue`,
   `IssueHandle`).
 - **declined** (`FixOutcome.declined`, `OpenReason.Declined`) — the fixer
-  refused a finding that is real and in scope but that it can't fix here,
-  giving a reason. It names one way a finding stays open, not the set of
+  refused a finding that is real but that it can't fix here, giving a
+  reason. It names one way a finding stays open, not the set of
   everything that does.
-- **out of scope** / **follow-up** (`FixOutcome.outOfScope`,
-  `OpenReason.OutOfScope`) — the fixer proposed, and the scope arbiter
-  (`ScopeArbiter`) confirmed, that a finding is real but outside the user's
-  request. A defect the run introduced is never out of scope. An
-  open finding, final: never handed to the fixer again, and listed in its own
+- **out of scope** / **follow-up** (`ScopeRulings.followUp`,
+  `OpenReason.OutOfScope`) — the scope arbiter (`ScopeArbiter`), triaging a
+  round's new reviewer findings before the fix turn as the project's
+  maintainer, put a finding in the backlog instead of fixing it before merge.
+  An open finding, final: never handed to the fixer, and listed in its own
   "Follow-ups" PR section.
-- **not a problem** (`FixOutcome.notAProblem`, `RejectedFinding`,
-  `OpenFindings.notAProblem`) — the fixer judged a finding wrong. Resolved, so
-  not an open finding and never in the PR; later rounds' reviewers are shown it
-  and may report it again. It has no id of its own: a re-report is a new
-  finding, or reuses the id of a separate open entry for the same defect. A
-  lint or check finding rejected on the fix turn that ends the review stays
-  open (`OpenReason.NotAProblemButFailing`): no gate run since has cleared it.
+- **ticket** (`FollowUpTicket`, `FollowUpTickets`) — the follow-ups that are
+  one piece of work, grouped by `consolidateFollowUps` at the PR step, as the
+  "Follow-ups" PR section and the run output list them. A follow-up the final
+  code already settles is a `SettledFollowUp` instead. Every follow-up is in
+  exactly one ticket or settled.
+- **not a problem** (`FixOutcome.notAProblem`, `ScopeRulings.drop`,
+  `RejectedFinding`, `OpenFindings.notAProblem`) — the fixer judged a finding
+  wrong, or the scope arbiter closed it before the fixer saw it: a duplicate,
+  wrong, or not worth a ticket. Resolved, so not an open finding and never in
+  the PR; later rounds' reviewers are shown it and may report it again. It has
+  no id of its own: a re-report is a new finding, or reuses the id of a
+  separate open entry for the same defect. A lint or check finding rejected on
+  the fix turn that ends the review stays open
+  (`OpenReason.NotAProblemButFailing`): no gate run since has cleared it.
 - **open finding** (`OpenFinding`, `OpenFindings`) — a finding the run ends
   without resolving, paired with an `OpenReason`: declined, out of scope, never
   reported on by the fixer, past the round cap, still failing lint or a check
@@ -608,8 +615,7 @@ Words for talking to a coding agent, from the outside in:
 
 - **call** — one `agent.run` / `session.run` / `chat.run`. A retry stays inside
   the call. The review loop's "fix turn" (`maxFixTurns` counts them) is the
-  coder's pass over one round's findings: one call, plus a second when the
-  scope arbiter sends findings back.
+  coder's pass over one round's findings: one call.
 - **turn** — one exchange with the agent that reaches the model: a prompt sent,
   events streamed back, one outcome. A retry that reaches the model is a new
   turn (`UnpricedTurn.turn` counts them). `AgentBackend.open` returns one as a

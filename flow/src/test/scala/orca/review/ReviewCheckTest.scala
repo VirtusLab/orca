@@ -47,7 +47,6 @@ class ReviewCheckTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("too slow")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       )
@@ -115,7 +114,6 @@ class ReviewCheckTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("I1.1"), Title("I2.1"), Title("I3.1")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       )
@@ -152,7 +150,6 @@ class ReviewCheckTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("too slow")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       )
@@ -187,13 +184,11 @@ class ReviewCheckTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("too slow")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         ),
         FixOutcome(
           fixed = List(Title("too slow"), Title("lint broke")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       )
@@ -233,13 +228,11 @@ class ReviewCheckTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("broke")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         ),
         FixOutcome(
           fixed = List(Title("broke")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       )

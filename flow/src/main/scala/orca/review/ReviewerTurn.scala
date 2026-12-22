@@ -37,9 +37,9 @@ private[review] object ReviewerTurn:
     * so many can run in parallel.
     *
     * `open` is every finding still open, with its reason, and `notAProblem`
-    * every finding the fixer rejected as not a problem; a reviewer joining
-    * after round one gets both too. `round` labels the trace only. The run
-    * carries the `reviewer` cost role ([[ReviewerPrompts.Role]]).
+    * every finding rejected as not a problem; a reviewer joining after round
+    * one gets both too. `round` labels the trace only. The run carries the
+    * `reviewer` cost role ([[ReviewerPrompts.Role]]).
     */
   def run(
       e: RosterEntry,

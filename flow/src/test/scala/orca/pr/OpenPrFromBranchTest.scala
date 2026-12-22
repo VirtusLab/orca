@@ -10,10 +10,17 @@ import orca.{
   OutsideStage,
   interceptReported
 }
-import orca.agents.Agent
+import orca.agents.{Agent, BackendTag}
 import orca.plan.Title
 import orca.progress.PublishedWork
-import orca.review.{FindingId, OpenFinding, OpenFindings, OpenReason}
+import orca.review.{
+  FindingId,
+  FollowUpTickets,
+  OpenFinding,
+  OpenFindings,
+  OpenReason
+}
+import orca.testkit.{PassthroughPrompts, ScriptedBackend, TestAgent}
 import orca.tools.{
   BranchNotPushed,
   GitHubAvailability,
@@ -27,15 +34,15 @@ import orca.events.{OrcaEvent, OrcaListener}
 import scala.jdk.CollectionConverters.*
 import java.util.concurrent.ConcurrentLinkedQueue
 
-/** Tests for [[openPrFromBranch]] — push → summarise → create as three
-  * resume-safe stages. Pins the structure: three stages in fixed order, with
-  * the resume-critical property that `git.push` runs in an earlier stage than
-  * `gh.createPr`. Recording `git`/`gh` doubles capture call order; a real
-  * [[orca.TestFlowControl]] runs the actual `stage` machinery so the emitted
-  * stage boundaries are real. Also pins that the branch diff reaches the
-  * summariser bounded; how it is cut is [[orca.BoundedDiffTest]]. Open findings
-  * reach the body as a section; what the section says is
-  * [[BodyWithOpenFindingsTest]].
+/** Tests for [[openPrFromBranch]] — push → summarise → create as resume-safe
+  * stages, after the follow-up tickets stage when there is one. Pins the
+  * structure: the stages in fixed order, with the resume-critical property that
+  * `git.push` runs in an earlier stage than `gh.createPr`. Recording `git`/`gh`
+  * doubles capture call order; a real [[orca.TestFlowControl]] runs the actual
+  * `stage` machinery so the emitted stage boundaries are real. Also pins that
+  * the branch diff reaches the summariser bounded; how it is cut is
+  * [[orca.BoundedDiffTest]]. Open findings reach the body as a section; what
+  * the section says is [[BodyWithOpenFindingsTest]].
   */
 class OpenPrFromBranchTest extends FunSuite:
 
@@ -53,7 +60,8 @@ class OpenPrFromBranchTest extends FunSuite:
   private def run(
       branchDiff: String,
       openFindings: OpenFindings = OpenFindings.empty,
-      context: Option[String] = None
+      context: Option[String] = None,
+      planner: Option[Agent[BackendTag.ClaudeCode.type]] = None
   ): Run =
     val (dir, store) = seededPrRepo()
     val calls = new ConcurrentLinkedQueue[String]()
@@ -66,8 +74,15 @@ class OpenPrFromBranchTest extends FunSuite:
       case _                            => ()
 
     val summariser = new StubSummariser()
-    val run =
-      prRun(dir, store, listener, calls, branchDiff, prBodies = bodies)
+    val run = prRun(
+      dir,
+      store,
+      listener,
+      calls,
+      branchDiff,
+      prBodies = bodies,
+      planner = planner
+    )
     val handle = openPrFromBranch(
       summarisingAgent = summariser.agent,
       openFindings = openFindings,
@@ -231,7 +246,12 @@ class OpenPrFromBranchTest extends FunSuite:
         openFindings = oneOpen
       )(using run.context, run.control, summon[OutsideStage])
     )
-    assert(steps.contains(openFindingsSection(oneOpen).get), steps)
+    assert(
+      steps.contains(
+        openFindingsSection(oneOpen, FollowUpTickets.oneEach(oneOpen)).get
+      ),
+      steps
+    )
 
   test("a resumed run hands back the replayed handle without re-running"):
     val (dir, store) = seededPrRepo()
@@ -301,9 +321,39 @@ class OpenPrFromBranchTest extends FunSuite:
       body
     )
 
+  test("follow-ups are filed as tickets in their own stage before the push"):
+    def followUp(id: String, title: String) = OpenFinding(
+      FindingId(id),
+      Title(title),
+      OpenReason.OutOfScope("not asked for"),
+      None
+    )
+    val open = OpenFindings(
+      List(followUp("S1", "Cache the parser"), followUp("S2", "Reuse it")),
+      skipped = None,
+      notAProblem = Nil
+    )
+    val planner = TestAgent(
+      ScriptedBackend.replying(BackendTag.ClaudeCode): _ =>
+        """{"tickets":[{"title":"Parse once","description":"Cache it.",""" +
+          """"findings":["F1","F2"]}],"settled":[]}""",
+      "planner",
+      prompts = PassthroughPrompts
+    )
+    val r = run("stub-diff", open, planner = Some(planner))
+    assertEquals(
+      (r.stages.headOption, r.prBody.linesIterator.toList.last),
+      (Some(TicketsStage), "- Parse once — Cache it.")
+    )
+
   test("open findings are printed when the PR is opened"):
     val steps = run("stub-diff", oneOpen).steps
-    assert(steps.contains(openFindingsSection(oneOpen).get), steps)
+    assert(
+      steps.contains(
+        openFindingsSection(oneOpen, FollowUpTickets.oneEach(oneOpen)).get
+      ),
+      steps
+    )
 
   test(
     "without a context the summariser gets the user prompt and closes its issues"

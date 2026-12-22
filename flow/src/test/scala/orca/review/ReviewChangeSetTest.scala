@@ -70,7 +70,6 @@ class ReviewChangeSetTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("real bug")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       ),
@@ -84,6 +83,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(early), asReviewer(late)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = lateJoiner
       )
     val prompt = firstPromptOf(late)
@@ -105,7 +105,6 @@ class ReviewChangeSetTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("real bug")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       ),
@@ -117,6 +116,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val resumePrompt = reviewer.seenPrompts
@@ -140,7 +140,6 @@ class ReviewChangeSetTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("real bug")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       )
@@ -151,6 +150,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound,
         diff = ReviewDiff.InFile("change.diff", List("pinned.scala"))
       )
@@ -180,7 +180,6 @@ class ReviewChangeSetTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("real bug")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       )
@@ -191,6 +190,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val resumePrompt = reviewer.seenPrompts
@@ -227,7 +227,6 @@ class ReviewChangeSetTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("real bug")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       ),
@@ -239,6 +238,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val resumePrompt = reviewer.seenPrompts
@@ -266,7 +266,6 @@ class ReviewChangeSetTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("real bug")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       ),
@@ -279,6 +278,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val resumePrompt = reviewer.seenPrompts
@@ -314,7 +314,6 @@ class ReviewChangeSetTest extends munit.FunSuite:
         FixOutcome(
           fixed = List(Title("real bug")),
           declined = Nil,
-          outOfScope = Nil,
           notAProblem = Nil
         )
       ),
@@ -338,6 +337,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val lastPrompt = reviewer.seenPrompts
@@ -361,6 +361,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val lastPrompt = reviewer.seenPrompts

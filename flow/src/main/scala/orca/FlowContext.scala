@@ -27,7 +27,9 @@ import scala.annotation.implicitNotFound
 )
 trait FlowContext extends AgentSet:
   /** The planning-role agent (ADR 0020): resolved from settings, default
-    * claude. Scripts hand it to `Plan.*`.
+    * claude. Scripts hand it to `Plan.*`; the review loops' scope arbiter
+    * defaults to it, and the PR step (`openPrFromBranch`/`openPrIfGitHub`)
+    * files the follow-up tickets with it.
     */
   def planningAgent: Agent[?]
 
@@ -37,8 +39,7 @@ trait FlowContext extends AgentSet:
   def codingAgent: Agent[?]
 
   /** The review-role agent: `allReviewers(reviewAgent)` builds on it, the
-    * reviewer-picker and the lint summariser default to its cheap tier, and the
-    * review loops' scope arbiter to the agent itself.
+    * reviewer-picker and the lint summariser default to its cheap tier.
     */
   def reviewAgent: Agent[?]
 

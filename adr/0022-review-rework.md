@@ -121,6 +121,25 @@ runs show the token waste.
 > 3), and the 2026-12-18 rule that a follow-up keeps its reason only until the
 > fixer judges it again. `ScopeArbiter.rule` and `ReviewFixLoop.fixTurn` own it.
 
+> **Amendment (2026-12-22).** The scope arbiter triages before the fix turn,
+> not after it, and only a round's new reviewer findings: a gate's findings and
+> re-reports of open entries skip it. It rules each one fix now, follow-up, or
+> not a problem (closed: a duplicate, wrong, or not worth a ticket); a finding
+> it gives no ruling on goes to the fixer. The fixer has no out-of-scope verdict
+> and nothing is sent back to it: it answers fixed, declined or not a problem.
+> The arbiter first describes the project and its users, then judges as the
+> project's maintainer. That short role framing replaces lists of scope rules:
+> the lists were applied literally, and each clause added to fix one case made
+> a new failure (the cases are in `evals/review-scope/`). The default arbiter is
+> `planningAgent`: triage is a scope decision, and the reviewer role reports
+> problems. Its turn keeps the agent's own cost role (`planning` for the
+> default planning agent) and shows as `scope-arbiter` in per-agent costs. The
+> plan-choice rule (part 3) lives only in the reviewer prompts. At the PR step
+> (`openPrFromBranch`/`openPrIfGitHub`), with or without a PR, one planning call
+> in a stage of its own groups two or more follow-ups into tickets.
+> `ScopeArbiter.rule`, `ReviewFixLoop.fixTurn` and `consolidateFollowUps` own
+> it.
+
 No existing ADR specified the gate, so part 1 amends nothing.
 
 ### 2. Review shape: one pass per task, one verification pass per run
@@ -196,12 +215,13 @@ Reviewer prompts gain:
 
 > **Amendment (2026-12-22).** A mandatory-category finding is no longer within
 > the request by category alone: it is judged against the request like any other
-> finding. Only a defect the run introduced (a failure the user could not hit
-> before it, or a flaw in what it wrote that isn't a failure) is never out of
-> scope, not every defect in code it added or changed. In a live run, a race the
-> old code already had was reported as data loss in the new code, so the fixer
-> had to fix it, and every finding against that fix was in scope too. The
-> plan-choice rule stands.
+> finding. In live runs, a race the old code already had was reported as data
+> loss in the new code, so the fixer had to fix it, and every finding against
+> that fix was in scope too: a one-line command grew file locking, then Windows
+> locks, FIFO checks and hard-link handling. Every finding was real; none was
+> worth its cost to the request. Scope is now judged by the arbiter's
+> maintainer framing, with no category or defect class exempt by rule (part 1's
+> amendment of the same date). The plan-choice rule stands.
 
 ### 4. Reviewer-picker inclusion checklists
 

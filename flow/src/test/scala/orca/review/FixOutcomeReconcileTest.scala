@@ -31,7 +31,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = List(Title("I1.10 finding 10")),
         declined = Nil,
-        outOfScope = Nil,
         notAProblem = Nil
       )
     )
@@ -44,7 +43,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = Nil,
         declined = List(RefusedFinding(Title("I1.2C bus timing"), "no")),
-        outOfScope = Nil,
         notAProblem = Nil
       )
     )
@@ -58,7 +56,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
         fixed = Nil,
         declined =
           List(RefusedFinding(Title("  leaks   a handle "), "by design")),
-        outOfScope = Nil,
         notAProblem = Nil
       )
     )
@@ -81,7 +78,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
         fixed =
           List(Title("I1.1 leaks a handle — closed it in a finally block")),
         declined = Nil,
-        outOfScope = Nil,
         notAProblem = Nil
       )
     )
@@ -93,7 +89,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = List(Title("leaks a handle — closed it in a finally block")),
         declined = Nil,
-        outOfScope = Nil,
         notAProblem = Nil
       )
     )
@@ -107,7 +102,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = List(Title("leaks a handle badly — fixed")),
         declined = Nil,
-        outOfScope = Nil,
         notAProblem = Nil
       )
     )
@@ -123,7 +117,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = List(Title("I1.1 real bug"), Title("real bug")),
         declined = Nil,
-        outOfScope = Nil,
         notAProblem = Nil
       )
     )
@@ -136,7 +129,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
         fixed = List(Title("real bug")),
         declined =
           List(RefusedFinding(Title("real bug"), "on second thoughts")),
-        outOfScope = Nil,
         notAProblem = Nil
       )
     )
@@ -152,7 +144,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = Nil,
         declined = List(RefusedFinding(Title("duplicate"), "known")),
-        outOfScope = Nil,
         notAProblem = Nil
       )
     )
@@ -175,7 +166,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = Nil,
         declined = List(RefusedFinding(Title("something else"), "no")),
-        outOfScope = Nil,
         notAProblem = Nil
       )
     )
@@ -204,7 +194,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = Nil,
         declined = List(RefusedFinding(Title("unused import"), "kept")),
-        outOfScope = Nil,
         notAProblem = Nil
       )
     )
@@ -213,28 +202,12 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
   private val bug: List[RefusedFinding] =
     List(RefusedFinding(Title("real bug"), "a reason"))
 
-  test("a finding both fixed and out of scope counts as fixed only"):
-    val reconciled = FixOutcome.reconcile(
-      handed("real bug"),
-      FixOutcome(
-        fixed = List(Title("real bug")),
-        declined = Nil,
-        outOfScope = bug,
-        notAProblem = Nil
-      )
-    )
-    assertEquals(
-      (reconciled.fixed, reconciled.outOfScope),
-      (List(idOf(1)), Nil)
-    )
-
   test("a finding both fixed and not a problem counts as fixed only"):
     val reconciled = FixOutcome.reconcile(
       handed("real bug"),
       FixOutcome(
         fixed = List(Title("real bug")),
         declined = Nil,
-        outOfScope = Nil,
         notAProblem = bug
       )
     )
@@ -243,55 +216,12 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       (List(idOf(1)), Nil)
     )
 
-  test("a finding both declined and out of scope counts as declined only"):
-    val reconciled = FixOutcome.reconcile(
-      handed("real bug"),
-      FixOutcome(
-        fixed = Nil,
-        declined = bug,
-        outOfScope = bug,
-        notAProblem = Nil
-      )
-    )
-    assertEquals(
-      (reconciled.declined.map(_.id), reconciled.outOfScope),
-      (List(idOf(1)), Nil)
-    )
-
-  test("a finding both out of scope and not a problem counts as out of scope"):
-    val reconciled = FixOutcome.reconcile(
-      handed("real bug"),
-      FixOutcome(
-        fixed = Nil,
-        declined = Nil,
-        outOfScope = bug,
-        notAProblem = bug
-      )
-    )
-    assertEquals(
-      (reconciled.outOfScope.map(_.finding.id), reconciled.notAProblem),
-      (List(idOf(1)), Nil)
-    )
-
-  test("an out-of-scope echo matching nothing is an unresolved echo"):
-    val reconciled = FixOutcome.reconcile(
-      handed("other"),
-      FixOutcome(
-        fixed = Nil,
-        declined = Nil,
-        outOfScope = bug,
-        notAProblem = Nil
-      )
-    )
-    assertEquals(reconciled.unresolvedEchoes, List("real bug"))
-
   test("a not-a-problem echo matching nothing is an unresolved echo"):
     val reconciled = FixOutcome.reconcile(
       handed("other"),
       FixOutcome(
         fixed = Nil,
         declined = Nil,
-        outOfScope = Nil,
         notAProblem = bug
       )
     )
@@ -303,7 +233,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = Nil,
         declined = bug,
-        outOfScope = Nil,
         notAProblem = bug
       )
     )
@@ -332,7 +261,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = Nil,
         declined = Nil,
-        outOfScope = Nil,
         notAProblem =
           List(RefusedFinding(Title("missing validation"), "handled"))
       )

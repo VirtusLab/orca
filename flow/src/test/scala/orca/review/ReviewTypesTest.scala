@@ -96,7 +96,7 @@ class ReviewTypesTest extends munit.FunSuite:
     )
 
   test(
-    "the scope prompt puts the request and task above each finding and its fixer's reason"
+    "the scope prompt puts the request and task above the findings to triage"
   ):
     val keyed = KeyedFinding.forAgent(
       0,
@@ -120,12 +120,8 @@ class ReviewTypesTest extends munit.FunSuite:
         coverage = orca.review.diff.DiffCoverage.Since(
           orca.gitref.CommitHash.from("abc1234").get
         ),
-        proposals = keyed.map(k =>
-          OutOfScopeProposal(
-            IdentifiedFinding(FindingId("R1.I1.1"), k),
-            "not asked for"
-          )
-        )
+        recorded = Nil,
+        findings = keyed.map(k => IdentifiedFinding(FindingId("R1.I1.1"), k))
       )
     )
     assert(
@@ -136,8 +132,7 @@ class ReviewTypesTest extends munit.FunSuite:
           "Everything this run has changed since commit abc1234, committed " +
           "or not, including the fixer's latest edits:\n\n" +
           "```diff\n+val foo = 1\n```\n\n" +
-          "Findings the fixer judged out of scope:\nI1.1 Add a cache\n" +
-          "    lookups repeat\n    fixer's reason: not asked for"
+          "Findings to triage:\nI1.1 Add a cache\n    lookups repeat"
       ),
       text
     )
@@ -150,7 +145,8 @@ class ReviewTypesTest extends munit.FunSuite:
         task = orca.plan.Task(Title("add a widget"), ""),
         changeSet = orca.review.diff.DiffText.Inline(""),
         coverage = orca.review.diff.DiffCoverage.Fixed,
-        proposals = Nil
+        recorded = Nil,
+        findings = Nil
       )
     )
     assert(!text.contains("The task under review"), text)
