@@ -17,7 +17,7 @@ one (name it), wrong, or not worth a follow-up. Of several findings reporting on
 problem, keep one and close the others as its duplicates.
 
 A finding may dispute an earlier closing. Weigh its argument against the reason
-given then: if it holds, or the code has changed, decide the finding afresh;
-otherwise close it again and answer the argument.
+given then: if the argument holds, or the code no longer matches the reason,
+decide the finding afresh; otherwise close it again and answer the argument.
 
 You may read the code and the change set to decide. Don't change anything.
