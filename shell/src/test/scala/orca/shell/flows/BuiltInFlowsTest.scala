@@ -2,6 +2,7 @@ package orca.shell.flows
 
 import orca.review.DefaultMaxFixTurns
 import orca.shell.OrcaBuild
+import ox.par
 
 class BuiltInFlowsTest extends munit.FunSuite:
 
@@ -276,46 +277,71 @@ class BuiltInFlowsTest extends munit.FunSuite:
       )
       assertEquals(lines(depLineIdx + 1), "//> using repository ivy2Local")
 
-  test(
-    "extracted (snapshot) only re-materializes once per process (P1): unchanged on a second call"
-  ):
+  test("extracted (snapshot) leaves a complete directory untouched"):
     withTempHome: home =>
-      val runningVersion = "0.0.18+9-def456"
-      val dir = BuiltInFlows.extracted(
-        home / ".cache",
-        OrcaBuild.Snapshot(runningVersion)
-      )
-      val expectedNames = indexNames.sorted
-      val mtimesBefore = expectedNames.map(n => n -> os.mtime(dir / n)).toMap
+      val build = OrcaBuild.Snapshot("0.0.18+9-def456")
+      val dir = BuiltInFlows.extracted(home / ".cache", build)
+      // The inode changes if a file is replaced, even by an equal one.
+      def inodes: Map[os.Path, AnyRef] =
+        os.list(dir)
+          .map(f => f -> java.nio.file.Files.getAttribute(f.toNIO, "unix:ino"))
+          .toMap
+      val before = inodes
 
-      val _ = BuiltInFlows.extracted(
-        home / ".cache",
-        OrcaBuild.Snapshot(runningVersion)
-      )
+      assertEquals(BuiltInFlows.extracted(home / ".cache", build), dir)
 
-      val mtimesAfter = expectedNames.map(n => n -> os.mtime(dir / n)).toMap
-      assertEquals(mtimesAfter, mtimesBefore)
+      assertEquals(inodes, before)
 
-  test("extracted (release version) self-heals a half-populated leftover dir"):
+  test("extractTo gives different content under one parent its own directory"):
     withTempHome: home =>
-      // Simulates a process killed mid-extraction under the old
-      // existence-keyed logic: the dir exists but only has 2 of the files.
-      val dir = home / ".cache" / "orca" / "shell" / "0.0.18" / "flows"
-      os.makeDir.all(dir)
-      val expectedNames = indexNames.sorted
-      expectedNames
-        .take(2)
-        .foreach(name => os.write(dir / name, "stale-partial-content"))
-      assertEquals(
-        os.list(dir).map(_.last).toList.sorted,
-        expectedNames.take(2)
-      )
+      val first = BuiltInFlows.extractTo(home, Map("a.sc" -> "old"))
+      val second = BuiltInFlows.extractTo(home, Map("a.sc" -> "new"))
 
-      val result =
-        BuiltInFlows.extracted(home / ".cache", OrcaBuild.Release("0.0.18"))
+      assertEquals(os.read(first / "a.sc"), "old")
+      assertEquals(os.read(second / "a.sc"), "new")
 
-      assertEquals(result, dir)
-      assertEquals(os.list(dir).map(_.last).toList.sorted, expectedNames)
-      expectedNames.foreach(name =>
-        assert(os.read(dir / name).trim.nonEmpty, name)
-      )
+  test("extractTo recovers from an extraction stopped halfway through a file"):
+    withTempHome: home =>
+      object Stopped extends RuntimeException
+      val flows = Map("a.sc" -> "complete content")
+      var published = Seq.empty[os.Path]
+      var retried = Map.empty[String, String]
+
+      val _ = intercept[Stopped.type]:
+        BuiltInFlows.extractTo(
+          home,
+          flows,
+          (file, content) =>
+            os.write.over(file, content.take(4))
+            published = os.walk(home).filter(_.last == "a.sc")
+            // Retried before throwing: a killed process runs no cleanup.
+            val dir = BuiltInFlows.extractTo(home, flows)
+            retried = os.list(dir).map(f => f.last -> os.read(f)).toMap
+            throw Stopped
+        )
+
+      assertEquals(published, Seq.empty)
+      assertEquals(retried, flows)
+
+  test("extractTo adds the files a killed extraction didn't reach"):
+    withTempHome: home =>
+      val flows = Map("a.sc" -> "a", "b.sc" -> "b")
+      val dir = BuiltInFlows.extractTo(home, flows)
+      val _ = os.remove(dir / "b.sc")
+
+      assertEquals(BuiltInFlows.extractTo(home, flows), dir)
+
+      assertEquals(os.list(dir).map(f => f.last -> os.read(f)).toMap, flows)
+
+  test("concurrent extractions each get a complete directory"):
+    val flows = (1 to 5).map(i => s"$i.sc" -> s"flow $i").toMap
+    // Repeated from an empty home, as the race is only in the first extraction.
+    (1 to 50).foreach: _ =>
+      withTempHome: home =>
+        val seen = par(
+          Seq.fill(8)(() =>
+            val dir = BuiltInFlows.extractTo(home, flows)
+            os.list(dir).map(f => f.last -> os.read(f)).toMap
+          )
+        )
+        assertEquals(seen.distinct, Seq(flows))

@@ -454,6 +454,11 @@ fetching at the release tag was rejected: network-dependent, needs runtime
 tag mapping, and its one advantage — updating flows without a release — is
 an anti-feature for built-ins (research 04 §4).
 
+> **Amendment (2026-12-22).** Flows are extracted to
+> `$XDG_CACHE_HOME/orca/shell/<version>/flows/<content hash>/`. A snapshot
+> version can be republished with different flows, and replacing a directory
+> breaks another process reading it.
+
 ### 8. Session tracking and continuation
 
 **Library side** (this is the one change to the published `orca` library):
