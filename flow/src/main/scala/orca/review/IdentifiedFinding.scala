@@ -1,7 +1,5 @@
 package orca.review
 
-import orca.plan.Title
-
 /** A round's finding with the [[FindingId]] the loop tracks it under across
   * rounds, alongside the key its fix turn names it by.
   */
@@ -22,9 +20,9 @@ private[review] object IdentifiedFinding:
     * folded in order ([[refreshedEntry]]).
     */
   def withSeedIds(prior: List[OpenFinding]): List[OpenFinding] =
-    val byDefect = prior.groupBy(f => defect(f.title, f.location))
+    val byDefect = prior.groupBy(_.defect)
     prior
-      .map(f => defect(f.title, f.location))
+      .map(_.defect)
       .distinct
       .zipWithIndex
       .map((d, i) =>
@@ -35,8 +33,7 @@ private[review] object IdentifiedFinding:
           .copy(id = FindingId.seed(i + 1))
       )
 
-  /** Give each of one round's findings — `reviewed`, from the reviewers, then
-    * `gated`, from the lint gate and the checks — its id.
+  /** Give each of one round's findings its id.
     *
     * A finding takes the id of the open entry it reopens: the one its `reopens`
     * names, or else the sole open entry that is the same defect — unless a
@@ -52,34 +49,32 @@ private[review] object IdentifiedFinding:
   def identify(
       round: Int,
       open: List[OpenFinding],
-      reviewed: List[KeyedFinding],
-      gated: List[KeyedFinding]
+      findings: List[KeyedFinding]
   ): List[IdentifiedFinding] =
-    val keyed = reviewed ++ gated
-    val gateKeys = gated.map(_.key).toSet
     def named(k: KeyedFinding): Option[FindingId] =
       k.finding.reopens.filter(id => open.exists(_.id == id))
     def sameDefect(k: KeyedFinding): Option[FindingId] =
       soleEntryOfDefect(open, k.finding)
     def inFile(k: KeyedFinding): Option[FindingId] =
-      if gateKeys(k.key) then soleEntryWithTitleInFile(open, k.finding)
-      else None
+      k.origin match
+        case FindingOrigin.Gate(_)  => soleEntryWithTitleInFile(open, k.finding)
+        case FindingOrigin.Reviewer => None
     def anyClaim(k: KeyedFinding): List[FindingId] =
       (named(k) ++ sameDefect(k) ++ inFile(k)).toList
     def claimedByAnotherDefect(
         k: KeyedFinding,
         claims: KeyedFinding => Iterable[FindingId]
     )(id: FindingId): Boolean =
-      keyed.exists(o =>
-        defectOf(o.finding) != defectOf(k.finding) && claims(o).exists(_ == id)
+      findings.exists(o =>
+        o.finding.defect != k.finding.defect && claims(o).exists(_ == id)
       )
     def reopened(k: KeyedFinding): Option[FindingId] =
       named(k)
         .orElse(sameDefect(k).filterNot(claimedByAnotherDefect(k, named)))
         .orElse(inFile(k).filterNot(claimedByAnotherDefect(k, anyClaim)))
-    val idOfDefect = keyed
+    val idOfDefect = findings
       .map(k => k -> reopened(k))
-      .groupBy((k, _) => defectOf(k.finding))
+      .groupBy((k, _) => k.finding.defect)
       .view
       .mapValues: copies =>
         // A new id is minted from the first copy's key.
@@ -89,13 +84,13 @@ private[review] object IdentifiedFinding:
             val (first, _) = copies.head
             FindingId.reported(round, first.key)
       .toMap
-    keyed.map(k => IdentifiedFinding(idOfDefect(defectOf(k.finding)), k))
+    findings.map(k => IdentifiedFinding(idOfDefect(k.finding.defect), k))
 
   private def soleEntryOfDefect(
       open: List[OpenFinding],
       finding: ReviewFinding
   ): Option[FindingId] =
-    open.filter(o => defect(o.title, o.location) == defectOf(finding)) match
+    open.filter(o => o.defect == finding.defect) match
       case List(only) => Some(only.id)
       case _          => None
 
@@ -109,15 +104,3 @@ private[review] object IdentifiedFinding:
     ) match
       case List(only) => Some(only.id)
       case _          => None
-
-  private def defectOf(f: ReviewFinding): (String, Option[Location]) =
-    defect(f.title, f.location)
-
-  /** What makes two findings one defect: the title, compared case- and
-    * whitespace-insensitively, and the location.
-    */
-  def defect(
-      title: Title,
-      location: Option[Location]
-  ): (String, Option[Location]) =
-    (normalisedTitle(title.value), location)

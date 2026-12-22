@@ -106,6 +106,21 @@ runs show the token waste.
 > `IdentifiedFinding.identify`, `ReviewFixLoop.drive` and `recordOpen` own the
 > rules.
 
+> **Amendment (2026-12-21).** The fixer is not shown the user's request, and its
+> out-of-scope verdict is a proposal. After a fix turn with any, one read-only
+> call to a scope arbiter (`scopeArbiter`, the flow's `reviewAgent` by default)
+> rules on all of them, given the user's request, the task, the run's change
+> set, each finding and the fixer's reason. A finding it confirms becomes a
+> follow-up with its reason; one it rules in scope goes straight back to the
+> fixer in the same session, within the same fix turn, which then may only fix,
+> decline or reject it — an out-of-scope answer there counts as declined. A
+> follow-up is final: reviewers are told not to report it again, and a later
+> finding identified to one is dropped before the fixer sees it. This replaces
+> the 2026-12-17 rules that a re-report could reuse a follow-up's id and that a
+> reviewer re-reports a follow-up with a reason for the fixer to revisit (part
+> 3), and the 2026-12-18 rule that a follow-up keeps its reason only until the
+> fixer judges it again. `ScopeArbiter.rule` and `ReviewFixLoop.fixTurn` own it.
+
 No existing ADR specified the gate, so part 1 amends nothing.
 
 ### 2. Review shape: one pass per task, one verification pass per run

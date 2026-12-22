@@ -18,8 +18,9 @@ enum OpenReason derives JsonData:
     */
   case Declined(text: String)
 
-  /** The fixer judged it real but outside what the user asked for, in `text`,
-    * its own words: a follow-up, listed apart from the other open findings.
+  /** Real but outside what the user asked for: proposed by the fixer, confirmed
+    * by the scope arbiter, whose reason `text` is. A follow-up, listed apart
+    * from the other open findings.
     */
   case OutOfScope(text: String)
 
@@ -38,15 +39,14 @@ enum OpenReason derives JsonData:
     */
   case CapReached(max: Int)
 
-  /** `sources` — checks by name, and `lint` for the lint gate — still report it
-    * after the fix turn scoped to what failed.
-    */
-  case StillFailing(sources: List[String])
+  /** `sources` still report it after the fix turn scoped to what failed. */
+  case StillFailing(sources: List[GateSource])
 
-  /** The fixer judged it not a problem, in `text`, its own words, but `sources`
-    * reported it and no later run of them cleared it.
+  /** The fixer judged it not a problem, in `text`, its own words, on the fix
+    * turn that ended the review; `sources` reported it, and no gate ran after
+    * that turn.
     */
-  case NotAProblemButFailing(sources: List[String], text: String)
+  case NotAProblemButFailing(sources: List[GateSource], text: String)
 
   /** A flow's own review policy left it open, in `text`, the flow's words. */
   case Custom(text: String)
@@ -65,9 +65,10 @@ enum OpenReason derives JsonData:
     case Unaccounted           => "fixer did not report on it"
     case CapReached(max)       => s"max fix turns ($max) reached"
     case StillFailing(sources) =>
-      s"${sources.mkString(", ")} still failing after the fix turn"
+      s"${sources.map(_.describe).mkString(", ")} still failing after the fix turn"
     case NotAProblemButFailing(sources, text) =>
-      s"${sources.mkString(", ")} failing; the fixer judged it not a problem: " +
+      s"${sources.map(_.describe).mkString(", ")} failing; the fixer judged " +
+        "it not a problem: " +
         text
     case Custom(text) => text
 
@@ -91,15 +92,18 @@ case class OpenFinding(
     */
   def titleLine: String = oneLine(title.value)
 
-  /** [[titleLine]] for the reason's prose, which a declined or out-of-scope
-    * entry takes from a model.
-    */
+  /** [[titleLine]] for the reason's prose, which can come from a model. */
   def reasonLine: String = oneLine(reason.describe)
+
+  private[review] def defect: Defect = Defect.of(title, location)
+
+  private[review] def entryLine: EntryLine =
+    EntryLine(title = titleLine, location = location, reason = reasonLine)
 
 object OpenFinding:
   /** A finding a flow's own review policy leaves open, for `reason` — so it
     * reaches the PR body ([[orca.pr.bodyWithOpenFindings]]) and a later loop's
-    * reviewers (`priorOpenFindings`) like a loop's own.
+    * reviewers (`priorReviews`) like a loop's own.
     */
   def custom(
       title: Title,

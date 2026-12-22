@@ -71,7 +71,7 @@ def reviewOnce(
             OrcaEvent.Step(
               formatReviewerOutcome(
                 r.reviewer,
-                KeyedFinding.forAgent(i, r.findings)
+                KeyedFinding.forAgent(i, FindingOrigin.Reviewer, r.findings)
               )
             )
           )

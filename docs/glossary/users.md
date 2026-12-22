@@ -70,24 +70,27 @@ in the [developer glossary](developers.md).
 - **review round** — A review round is one pass of the picked reviewers, the
   lint gate and any checks over the change. See
   [Review and fix loops](../authoring/review.md).
-- **fix turn** — A fix turn is the coder session's `.run` that fixes a round's
-  findings. `maxFixTurns` caps how many there are.
+- **fix turn** — A fix turn is the coder's pass over a round's findings,
+  including those the scope arbiter sends back to it. `maxFixTurns` caps how
+  many there are.
 - **finding** — A finding is a problem a reviewer, the lint gate or a check
   reported.
 - **declined finding** — A declined finding is a real, in-scope finding the
-  fixer could not fix here, with a reason. It stays open. A finding in the
-  always-report categories always counts as in scope.
-- **follow-up** — A follow-up is a real finding the fixer judged out of scope:
-  outside what the user asked for. It stays open and is listed in the PR's
+  fixer could not fix here, with a reason. It stays open.
+- **follow-up** — A follow-up is a real finding judged out of scope: outside
+  what the user asked for. The fixer proposes it and a scope arbiter confirms
+  it. It stays open, is not reviewed or fixed again, and is listed in the PR's
   "Follow-ups" section.
 - **not-a-problem finding** — A not-a-problem finding is a finding the fixer
   rejected as wrong, with a reason. It is resolved and never in the PR, except
-  a lint or check finding no later gate run cleared, which stays open; later
-  reviewers see it and may report it again.
+  for some lint and check findings (see
+  [What comes back](../authoring/review.md#what-comes-back)); later reviewers
+  see it and may report it again.
 - **open finding** — An open finding is a finding the review ended without
   resolving, follow-ups included.
-- **`OpenFindings`** — `OpenFindings` is a review's result: the findings it
-  left open, and the ones the fixer rejected as not a problem. See [Data structures](../api/data-structures.md#review).
+- **`OpenFindings`** — `OpenFindings` is a review's result: the findings it left
+  open, and the ones the fixer rejected as not a problem. See [Data
+  structures](../api/data-structures.md#review).
 - **gate** — A gate is a stack command: `format`, `lint` or `test`. The lint
   gate runs each review round.
 - **stack settings** — The stack settings are the project's gate commands,

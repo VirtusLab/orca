@@ -10,6 +10,13 @@ import orca.util.TextUtil
 private[review] def oneLine(text: String): String =
   TextUtil.collapseWhitespace(text.trim)
 
+/** One entry of a list of earlier findings, each part on one line. */
+private[review] case class EntryLine(
+    title: String,
+    location: Option[Location],
+    reason: String
+)
+
 /** Wrap width shared by every renderer here, so one run's output lines up. */
 private val WrapWidth: Int = 74
 
@@ -84,39 +91,38 @@ private[review] def formatOpenFindings(
   val sections = List(
     exitSection(
       "Findings still open",
-      otherOpenFindings.map(f => (f.titleLine, f.location, f.reasonLine))
+      otherOpenFindings.map(_.entryLine)
     ),
     exitSection(
       "Follow-ups",
-      followUps.map(f => (f.titleLine, f.location, f.reasonLine))
+      followUps.map(_.entryLine)
     ),
     exitSection(
       "Rejected as not a problem",
-      notAProblem.map(r => (r.titleLine, r.location, r.reasonLine))
+      notAProblem.map(_.entryLine)
     )
   ).flatten
   Option.when(sections.nonEmpty)(sections.mkString("\n"))
 
-/** One section of [[formatOpenFindings]] from `(title, location, reason)`
-  * entries, or `None` when there are none.
+/** One section of [[formatOpenFindings]], or `None` when `entries` is empty.
   */
 private def exitSection(
     heading: String,
-    entries: List[(String, Option[Location], String)]
+    entries: List[EntryLine]
 ): Option[String] =
   Option.when(entries.nonEmpty):
-    val lines = entries.flatMap: (title, location, reason) =>
+    val lines = entries.flatMap: entry =>
       val bullet = TextWrap.wrap(
-        s"  - $title",
+        s"  - ${entry.title}",
         maxWidth = WrapWidth,
         continuation = "    "
       )
-      val why = Option.when(reason.nonEmpty)(
+      val why = Option.when(entry.reason.nonEmpty)(
         TextWrap.wrap(
-          s"    $reason",
+          s"    ${entry.reason}",
           maxWidth = WrapWidth,
           continuation = "    "
         )
       )
-      List(Some(bullet), locationLine(location), why).flatten
+      List(Some(bullet), locationLine(entry.location), why).flatten
     (s"$heading (${entries.size}):" :: lines).mkString("\n")

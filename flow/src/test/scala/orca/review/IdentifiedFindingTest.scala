@@ -32,8 +32,8 @@ class IdentifiedFindingTest extends munit.FunSuite:
       .identify(
         round = 2,
         open = open,
-        reviewed = KeyedFinding.forAgent(0, findings.toList),
-        gated = Nil
+        findings =
+          KeyedFinding.forAgent(0, FindingOrigin.Reviewer, findings.toList)
       )
       .map(_.id)
 
@@ -45,8 +45,8 @@ class IdentifiedFindingTest extends munit.FunSuite:
       .identify(
         round = 2,
         open = open,
-        reviewed = Nil,
-        gated = KeyedFinding.forAgent(0, findings.toList)
+        findings = KeyedFinding
+          .forAgent(0, FindingOrigin.Gate(GateSource.Lint), findings.toList)
       )
       .map(_.id)
 
@@ -82,15 +82,6 @@ class IdentifiedFindingTest extends munit.FunSuite:
           )
         ),
         reported("leaks a handle", at("A.scala", 21))
-      ),
-      List(FindingId("R2.I1.1"))
-    )
-
-  test("a stale reopens id falls back to the exact defect only"):
-    assertEquals(
-      idsOf(
-        List(open("R1.I1.2", "leaks a handle", at("A.scala", 80))),
-        reported("leaks a handle", at("A.scala", 20), Some("R1.I1.1"))
       ),
       List(FindingId("R2.I1.1"))
     )
@@ -156,7 +147,46 @@ class IdentifiedFindingTest extends munit.FunSuite:
       List(FindingId("R2.I1.1"), FindingId("R2.I1.2"))
     )
 
-  test("seeds of one defect keep a follow-up's reason against a non-verdict"):
+  test("a gate's finding loses an entry a reviewer's finding reopens"):
+    val ids = IdentifiedFinding
+      .identify(
+        round = 2,
+        open = List(open("R1.I1.1", "unused import", at("A.scala", 3))),
+        findings = KeyedFinding.forAgent(
+          0,
+          FindingOrigin.Reviewer,
+          List(reported("unused import", at("A.scala", 9), Some("R1.I1.1")))
+        ) ++ KeyedFinding.forAgent(
+          1,
+          FindingOrigin.Gate(GateSource.Lint),
+          List(reported("unused import", at("A.scala", 7)))
+        )
+      )
+      .map(_.id)
+    assertEquals(ids, List(FindingId("R1.I1.1"), FindingId("R2.I2.1")))
+
+  test("a gate's finding with an entry's title in another file is new"):
+    assertEquals(
+      gatedIdsOf(
+        List(open("R1.I1.1", "unused import", at("A.scala", 3))),
+        reported("unused import", at("B.scala", 3))
+      ),
+      List(FindingId("R2.I1.1"))
+    )
+
+  test("a gate's finding matching two entries' title in its file is new"):
+    assertEquals(
+      gatedIdsOf(
+        List(
+          open("R1.I1.1", "unused import", at("A.scala", 3)),
+          open("R1.I1.2", "unused import", at("A.scala", 5))
+        ),
+        reported("unused import", at("A.scala", 9))
+      ),
+      List(FindingId("R2.I1.1"))
+    )
+
+  test("seeds of one defect keep a follow-up's reason against a later decline"):
     val followUp = OpenFinding(
       FindingId("R1.I2.1"),
       Title("lint broke"),
@@ -165,7 +195,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
     )
     assertEquals(
       IdentifiedFinding.withSeedIds(
-        List(followUp, followUp.copy(reason = OpenReason.Unaccounted))
+        List(followUp, followUp.copy(reason = OpenReason.Declined("no")))
       ),
       List(followUp.copy(id = FindingId("S1")))
     )

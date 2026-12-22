@@ -2,7 +2,13 @@ package orca.review
 
 import orca.testkit.Effects.given
 import orca.testkit.ScriptedBackend
-import orca.agents.{AgentConfig, BackendTag, AgentCall, DefaultPrompts}
+import orca.agents.{
+  AgentCall,
+  AgentConfig,
+  Announce,
+  BackendTag,
+  DefaultPrompts
+}
 import orca.backend.{AgentResult, Interaction, ObservedTurn, TurnRequest}
 import orca.events.{Announcement, OrcaEvent, OrcaListener}
 import orca.plan.Title
@@ -54,7 +60,6 @@ class FixOutcomeAnnounceTest extends munit.FunSuite:
       val outcome = call.autonomous.run(
         FixRequest(
           instructions = "fix it",
-          userRequest = "do the thing",
           findings = Nil
         )
       )
@@ -71,3 +76,13 @@ class FixOutcomeAnnounceTest extends munit.FunSuite:
         case r: OrcaEvent.StructuredResult => r.announcement
       }
       assertEquals(announcements, List(Announcement.Silent))
+
+  test("the scope arbiter's rulings are Silent"):
+    val rulings = ScopeRulings(
+      outOfScope = List(ScopeRuling(Title("nit"), "not asked for")),
+      inScope = Nil
+    )
+    assertEquals(
+      Announce.announcement(summon[Announce[ScopeRulings]], rulings),
+      Announcement.Silent
+    )

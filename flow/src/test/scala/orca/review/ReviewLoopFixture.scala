@@ -9,7 +9,7 @@ import orca.{
   TestFlowControl,
   TestRun
 }
-import orca.agents.{Agent, BackendTag, SessionId, SessionKey}
+import orca.agents.{Agent, BackendTag, SessionId, SessionKey, ToolSet}
 import orca.backend.{AgentResult, IdScheme, SessionSupport, TurnRequest}
 import orca.json.JsonData
 import orca.testkit.{PassthroughPrompts, ScriptedBackend, TestAgent}
@@ -164,6 +164,9 @@ private[review] class FakeAgent(
   /** Inputs this agent was sent, in invocation order. */
   def seenPrompts: List[String] = turns.asScala.toList.map(_.prompt)
 
+  /** The tool set each turn ran with, in invocation order. */
+  def seenToolSets: List[ToolSet] = turns.asScala.toList.map(_.config.tools)
+
   /** The `(name, role)` each turn was attributed to, in invocation order. */
   def seenIdentities: List[(String, Option[String])] =
     tokens.asScala.toList.map(t => (t.agent, t.role))
@@ -213,3 +216,16 @@ private[review] def selector(
       changedFiles: List[String]
   )(using FlowContext, InStage, orca.effect.Host) =
     history => narrow(all, history)
+
+/** A scope arbiter replying `rulings` in turn, one per fix turn with
+  * out-of-scope verdicts.
+  */
+private[review] def arbiter(rulings: ScopeRulings*): FakeAgent =
+  new FakeAgent("arbiter", outputs = rulings.toList.map(r => r: Reply))
+
+/** A ruling keeping each `(title, reason)` out of scope. */
+private[review] def keptOutOfScope(rulings: (String, String)*): ScopeRulings =
+  ScopeRulings(
+    outOfScope = rulings.toList.map((t, r) => ScopeRuling(Title(t), r)),
+    inScope = Nil
+  )

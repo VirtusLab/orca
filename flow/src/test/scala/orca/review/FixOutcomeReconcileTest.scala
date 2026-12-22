@@ -12,8 +12,11 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     IdentifiedFinding.identify(
       round = 1,
       open = Nil,
-      reviewed = KeyedFinding.forAgent(0, titles.toList.map(t => finding(t))),
-      gated = Nil
+      findings = KeyedFinding.forAgent(
+        0,
+        FindingOrigin.Reviewer,
+        titles.toList.map(t => finding(t))
+      )
     )
 
   /** The id [[handed]] gives the `n`-th (1-based) finding. */
@@ -40,7 +43,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       handed("first", "second"),
       FixOutcome(
         fixed = Nil,
-        declined = List(DeclinedFinding(Title("I1.2C bus timing"), "no")),
+        declined = List(RefusedFinding(Title("I1.2C bus timing"), "no")),
         outOfScope = Nil,
         notAProblem = Nil
       )
@@ -54,7 +57,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = Nil,
         declined =
-          List(DeclinedFinding(Title("  leaks   a handle "), "by design")),
+          List(RefusedFinding(Title("  leaks   a handle "), "by design")),
         outOfScope = Nil,
         notAProblem = Nil
       )
@@ -132,7 +135,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = List(Title("real bug")),
         declined =
-          List(DeclinedFinding(Title("real bug"), "on second thoughts")),
+          List(RefusedFinding(Title("real bug"), "on second thoughts")),
         outOfScope = Nil,
         notAProblem = Nil
       )
@@ -148,7 +151,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       handed("duplicate", "duplicate"),
       FixOutcome(
         fixed = Nil,
-        declined = List(DeclinedFinding(Title("duplicate"), "known")),
+        declined = List(RefusedFinding(Title("duplicate"), "known")),
         outOfScope = Nil,
         notAProblem = Nil
       )
@@ -171,7 +174,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       handed("real bug"),
       FixOutcome(
         fixed = Nil,
-        declined = List(DeclinedFinding(Title("something else"), "no")),
+        declined = List(RefusedFinding(Title("something else"), "no")),
         outOfScope = Nil,
         notAProblem = Nil
       )
@@ -188,27 +191,27 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val twoPlaces = IdentifiedFinding.identify(
       round = 1,
       open = Nil,
-      reviewed = KeyedFinding.forAgent(
+      findings = KeyedFinding.forAgent(
         0,
+        FindingOrigin.Reviewer,
         List("A.scala", "B.scala").map(file =>
           finding("unused import").copy(location = Some(Location(file, None)))
         )
-      ),
-      gated = Nil
+      )
     )
     val reconciled = FixOutcome.reconcile(
       twoPlaces,
       FixOutcome(
         fixed = Nil,
-        declined = List(DeclinedFinding(Title("unused import"), "kept")),
+        declined = List(RefusedFinding(Title("unused import"), "kept")),
         outOfScope = Nil,
         notAProblem = Nil
       )
     )
     assertEquals(reconciled.declined.map(_.id), List(idOf(1), idOf(2)))
 
-  private val bug: List[DeclinedFinding] =
-    List(DeclinedFinding(Title("real bug"), "a reason"))
+  private val bug: List[RefusedFinding] =
+    List(RefusedFinding(Title("real bug"), "a reason"))
 
   test("a finding both fixed and out of scope counts as fixed only"):
     val reconciled = FixOutcome.reconcile(
@@ -266,7 +269,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      (reconciled.outOfScope.map(_.id), reconciled.notAProblem),
+      (reconciled.outOfScope.map(_.finding.id), reconciled.notAProblem),
       (List(idOf(1)), Nil)
     )
 
@@ -315,14 +318,14 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val twoPlaces = IdentifiedFinding.identify(
       round = 1,
       open = Nil,
-      reviewed = KeyedFinding.forAgent(
+      findings = KeyedFinding.forAgent(
         0,
+        FindingOrigin.Reviewer,
         List("A.scala", "B.scala").map(file =>
           finding("missing validation")
             .copy(location = Some(Location(file, None)))
         )
-      ),
-      gated = Nil
+      )
     )
     val reconciled = FixOutcome.reconcile(
       twoPlaces,
@@ -331,7 +334,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
         declined = Nil,
         outOfScope = Nil,
         notAProblem =
-          List(DeclinedFinding(Title("missing validation"), "handled"))
+          List(RefusedFinding(Title("missing validation"), "handled"))
       )
     )
     assertEquals(

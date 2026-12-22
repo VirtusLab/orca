@@ -9,5 +9,5 @@ import orca.plan.Title
   * reviewer's, and [[FixOutcome.reconcile]] puts it back when it resolves the
   * echo to the [[ReviewFinding]] that was handed out.
   */
-private[review] case class DeclinedFinding(title: Title, reason: String)
+private[review] case class RefusedFinding(title: Title, reason: String)
     derives JsonData

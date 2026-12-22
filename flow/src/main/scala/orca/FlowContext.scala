@@ -36,8 +36,9 @@ trait FlowContext extends AgentSet:
     */
   def codingAgent: Agent[?]
 
-  /** The review-role agent: `allReviewers(reviewAgent)`, the reviewer-picker
-    * and the lint summariser default to its tiers.
+  /** The review-role agent: `allReviewers(reviewAgent)` builds on it, the
+    * reviewer-picker and the lint summariser default to its cheap tier, and the
+    * review loops' scope arbiter to the agent itself.
     */
   def reviewAgent: Agent[?]
 

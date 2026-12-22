@@ -92,7 +92,7 @@ flow(orcaArgs, branchNaming = issueHandle.map(BranchNamingStrategy.issue(_))):
           .reviewed()
           .value
 
-      val taskReviewResults =
+      val taskReviews =
         for task <- plan.tasks yield
           stage(s"Task: ${task.title}"):
             val session = codingAgent.session("implementer", seed = plan.brief)
@@ -114,8 +114,7 @@ flow(orcaArgs, branchNaming = issueHandle.map(BranchNamingStrategy.issue(_))):
           userRequest = Some(request),
           diff = ReviewDiff.WholeRun,
           maxFixTurns = 5,
-          priorOpenFindings = taskReviewResults.flatMap(_.findings),
-          priorNotAProblem = taskReviewResults.flatMap(_.notAProblem)
+          priorReviews = taskReviews
         )
 
       openPrIfGitHub(

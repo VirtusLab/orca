@@ -4,13 +4,9 @@ import orca.agents.AgentInput
 import orca.json.{JsonData, given}
 
 /** The fix instruction plus the findings handed to the coding agent each round.
-  * `userRequest` is what the user asked for in this run: the fixer's session is
-  * seeded with the plan brief alone, and judging a finding out of scope needs
-  * the request itself.
   */
 private[review] case class FixRequest(
     instructions: String,
-    userRequest: String,
     findings: List[KeyedFinding]
 ) derives JsonData
 
@@ -19,8 +15,16 @@ private[review] case class FixRequest(
   * and the fix prompt, so what the fixer names in its prose ("Fix I2.1") is
   * what the reader saw on screen.
   */
-private[review] case class KeyedFinding(key: String, finding: ReviewFinding)
-    derives JsonData
+private[review] case class KeyedFinding(
+    key: String,
+    origin: FindingOrigin,
+    finding: ReviewFinding
+) derives JsonData
+
+/** Who reported a finding: a reviewer, or a gate. */
+private[review] enum FindingOrigin derives JsonData:
+  case Reviewer
+  case Gate(source: GateSource)
 
 private[review] object KeyedFinding:
   /** Mint the keys for one agent's findings in a round.
@@ -33,10 +37,11 @@ private[review] object KeyedFinding:
     */
   def forAgent(
       agentIndex: Int,
+      origin: FindingOrigin,
       findings: List[ReviewFinding]
   ): List[KeyedFinding] =
     findings.zipWithIndex.map((finding, n) =>
-      KeyedFinding(s"I${agentIndex + 1}.${n + 1}", finding)
+      KeyedFinding(s"I${agentIndex + 1}.${n + 1}", origin, finding)
     )
 
 private[review] object FixRequest:
@@ -47,14 +52,16 @@ private[review] object FixRequest:
       // No `stripMargin`: a reviewer's description or suggestion can carry
       // markdown tables and `|`-margin blocks, which it would eat.
       s"${r.instructions}\n\n${FixOutcome.ReplyFormat}\n\n" +
-        s"The user's request for this run:\n${r.userRequest}\n\n" +
         s"Findings to fix:\n$formatted"
 
   /** One finding as the fixer sees it. Deliberately not [[formatFinding]], the
     * display rendering: the fixer needs the description, which the screen form
     * omits.
     */
-  private def renderFinding(key: String, finding: ReviewFinding): String =
+  private[review] def renderFinding(
+      key: String,
+      finding: ReviewFinding
+  ): String =
     // Exhaustive destructure: a new `ReviewFinding` field stops compiling here
     // until this prompt decides what to do with it.
     val ReviewFinding(title, description, location, suggestion, _) = finding

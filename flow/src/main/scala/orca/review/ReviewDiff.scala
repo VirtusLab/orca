@@ -49,7 +49,7 @@ object ReviewDiff:
       case ReviewDiff.SampleFromStage =>
         Right(ReviewDiffSource.stage(ctx.git, fc.stageBaseCommit))
       case ReviewDiff.WholeRun =>
-        fc.startingCommit.filter(ctx.git.isAncestorOfHead) match
+        usableStart match
           case Some(c) =>
             ctx.emit(
               OrcaEvent.Step(
@@ -60,3 +60,20 @@ object ReviewDiff:
           case None => Left(SkippedReview.NoStartingCommit)
       case ReviewDiff.InFile(path, changedFiles) =>
         Right(ReviewDiffSource.inFile(path, changedFiles))
+
+  /** The whole run's change set, as [[WholeRun]] resolves it, or `fallback`
+    * when the run has no usable starting commit.
+    */
+  private[review] def wholeRunOr(fallback: ReviewDiffSource)(using
+      ctx: FlowContext,
+      fc: FlowControl,
+      procs: Processes
+  ): ReviewDiffSource =
+    usableStart.fold(fallback)(ReviewDiffSource.wholeRun(ctx.git, _))
+
+  private def usableStart(using
+      ctx: FlowContext,
+      fc: FlowControl,
+      procs: Processes
+  ): Option[orca.gitref.CommitHash] =
+    fc.startingCommit.filter(ctx.git.isAncestorOfHead)

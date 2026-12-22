@@ -31,7 +31,11 @@ class ReviewFormattingTest extends munit.FunSuite:
     // findings are I2.n — that is what the fixer echoes back.
     val rendered = formatReviewerOutcome(
       "second",
-      KeyedFinding.forAgent(1, List(finding("x"), finding("y")))
+      KeyedFinding.forAgent(
+        1,
+        FindingOrigin.Reviewer,
+        List(finding("x"), finding("y"))
+      )
     )
     assert(rendered.contains("- I2.1 x"), rendered)
     assert(rendered.contains("- I2.2 y"), rendered)

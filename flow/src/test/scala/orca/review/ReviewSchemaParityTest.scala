@@ -14,7 +14,10 @@ class ReviewSchemaParityTest extends orca.json.SchemaParitySuite:
   parity[ReviewReport]
   parity[ReviewResult]
   parity[FixOutcome]
-  parity[DeclinedFinding]
+  parity[GateSource]
+  parity[ScopeRuling]
+  parity[ScopeRulings]
+  parity[RefusedFinding]
   parity[ReviewerInfo]
   parity[ReviewerSelectionRequest]
   // The given adds a validator on top of the derivation.

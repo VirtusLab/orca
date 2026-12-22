@@ -514,8 +514,7 @@ object FlowCanary:
             reviewers = allReviewers(claude),
             task = Task(epic.title, epic.goal),
             maxFixTurns = 3,
-            priorOpenFindings = tasks.flatMap(_.findings),
-            priorNotAProblem = tasks.flatMap(_.notAProblem)
+            priorReviews = tasks
           )
       val _ = openPrIfGitHub(
         summarisingAgent = claude.haiku,

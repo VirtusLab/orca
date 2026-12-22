@@ -8,13 +8,10 @@ import orca.review.{OpenFinding, OpenFindings}
   * left open, so a PR whose review did not come back clean says so: whether the
   * review was skipped, then one bullet per entry, its title and the reason it
   * is still open, verbatim from the loop, not reworded by any model, and where
-  * it points when the reviewer that reported it named a place. Findings the
-  * fixer judged out of scope ([[orca.review.OpenReason.OutOfScope]]) go under
-  * "Follow-ups" instead, in the same shape; findings it rejected as not a
-  * problem are left out, except a lint or check finding no later gate run
-  * cleared ([[orca.review.OpenReason.NotAProblemButFailing]]), which is open.
-  * Each section is omitted when it has nothing, and `body` is unchanged when
-  * both are.
+  * it points when the reviewer that reported it named a place. Findings judged
+  * out of scope ([[orca.review.OpenReason.OutOfScope]]) go under "Follow-ups"
+  * instead, in the same shape; `notAProblem` is left out. Each section is
+  * omitted when it has nothing, and `body` is unchanged when both are.
   *
   * The single home for the assembly — [[openPrFromBranch]], [[openPrIfGitHub]]
   * and a flow writing its own body (`gh.updatePr`) all go through it.
@@ -50,8 +47,8 @@ private[pr] def openFindingsSection(open: OpenFindings): Option[String] =
       (Some("## Open review findings") :: skipped :: listed :: Nil).flatten
         .mkString("\n\n")
     val followUpSection = Option.when(followUps.nonEmpty):
-      "## Follow-ups\n\nReal findings the fixer judged outside what this " +
-        s"change was asked to do:\n\n${bullets(followUps)}"
+      "## Follow-ups\n\nReal findings judged outside what this change was " +
+        s"asked to do:\n\n${bullets(followUps)}"
     (openSection :: followUpSection :: Nil).flatten.mkString("\n\n")
 
 private def bullets(findings: List[OpenFinding]): String =

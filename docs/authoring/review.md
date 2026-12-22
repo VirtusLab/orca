@@ -11,10 +11,11 @@ described in [Gates and checks](gates-and-checks.md).
 ### `reviewThenFix`
 
 `reviewThenFix(coderSession, reviewers, task, ...)` runs one review round,
-followed by one fix turn if the review found anything. The reviewer findings
-are not re-checked after the fix: the fixer's word is taken. If the fix turn
-reports a fix, the lint gate and the checks are re-run over it, with one more
-fix turn if they still fail. Reviewers are picked once, with `ReviewerSelector.agentDriven`.
+followed by one fix turn if the review found anything. The reviewer findings are
+not re-checked after the fix: the fixer's word is taken. If the fix turn reports
+a fix, the lint gate and the checks are re-run over it, with one more fix turn
+if they still fail. Reviewers are picked once, with
+`ReviewerSelector.agentDriven`.
 
 ### `reviewAndFixLoop`
 
@@ -25,7 +26,7 @@ fixes anything nor rejects a reviewer's finding as not a problem, or
 
 ### Parameters
 
-Both calls share these parameters:
+Both calls take these parameters:
 
 - `coderSession`: the `FlowSession` that applies the fixes
 - `reviewers`: the roster, a `List[ReviewerAgent]`, see [Rosters](#rosters)
@@ -33,20 +34,24 @@ Both calls share these parameters:
   [Planning](planning.md)
 - `userRequest`: the user's request, for when the prompt is only a pointer,
   such as an issue number; defaults to the run's prompt
-- `diff`: which change set the reviewers see, see
-  [What reviewers see](#what-reviewers-see)
+- `scopeArbiter`: the agent that checks the fixer's out-of-scope verdicts
+  against `userRequest`; defaults to the flow's `reviewAgent`
 - `formatCommands`, `lint`, `checks`: the gates and checks, see
   [Gates and checks](gates-and-checks.md)
-- `priorOpenFindings`: findings an earlier review left open; they are shown to
-  the reviewers. One recorded as failing lint or a check is dropped once a
-  round runs every source it names and none reports it again
+
+`reviewAndFixLoop` also takes:
+
+- `diff`: which change set the reviewers see, see
+  [What reviewers see](#what-reviewers-see)
+- `priorReviews`: earlier reviews' `OpenFindings`, usually the per-task
+  results. Their open findings and their not-a-problem findings are shown to
+  the reviewers from round one; an open one recorded as failing lint or a check
+  is dropped once a round runs every source it names and none reports it again
 - `fixInstructions`: the fixer's prompt, see
   [Customising prompts](extending.md#customising-prompts)
-- `reviewerSelection` (`reviewAndFixLoop` only): how reviewers are picked each
-  round, see [Selecting reviewers per round](#selecting-reviewers-per-round)
-- `priorNotAProblem` (`reviewAndFixLoop` only): findings an earlier review's
-  fixer rejected as not a problem, usually `xs.flatMap(_.notAProblem)` of the
-  per-task results; they are shown to the reviewers from round one
+- `scopeInstructions`: the scope arbiter's prompt
+- `reviewerSelection`: how reviewers are picked each round, see
+  [Selecting reviewers per round](#selecting-reviewers-per-round)
 
 The built-in flows use `reviewThenFix` after each task, because the final
 review sees that code again anyway. They end with a single `reviewAndFixLoop`
@@ -71,7 +76,7 @@ with a reason. The fixer answers each
 finding with one of four verdicts: fixed, declined (real and in scope, but it
 can't fix it here), out of scope (real, but outside the user's request) or not a
 problem (a false positive, already handled, or in conflict with another fix). A
-finding stays open when the fixer declined it or judged it out of scope, when
+finding stays open when the fixer declined it, when it is a follow-up, when
 the fixer did not mention it on the fix turn that ended the review, when it was
 reported in the final review-only round after `maxFixTurns` fix turns, or when
 lint or a check still fails on it — also when the fixer rejected a lint or
@@ -80,14 +85,22 @@ gate ran after it. In `reviewThenFix`, a fix turn scoped to
 the gates can still resolve an entry the first fix turn left open; its scaladoc
 has the exact contract. A finding the fixer did not mention is not
 kept when the loop reviews again: a reviewer reports it again if it is still
-real. Out-of-scope findings are follow-ups: open findings
-listed in their own section. Hand the result to the PR step, which lists the
-entries in the PR body, see
-[Pull requests](pull-requests.md). A flow can also add entries of its own with
+real.
+
+Out of scope is only the fixer's proposal. After a fix turn with any, a scope
+arbiter (`scopeArbiter`, run read-only) gets the user's request, the task, the
+run's change set, and those findings with the fixer's reasons, and rules on
+each. One it confirms is a follow-up: an open finding, listed in its own
+section, with the arbiter's reason. One it rules in scope goes back to the fixer
+within the same fix turn, with the arbiter's reason; the fixer must then fix it,
+decline it or reject it as not a problem. A follow-up is final: a later report
+of it, by a reviewer or a gate, never reaches the fixer. Hand the result to the
+PR step, which lists the entries in the PR body, see [Pull
+requests](pull-requests.md). A flow can also add entries of its own with
 `OpenFinding.custom`, see [Gates and checks](gates-and-checks.md).
 
 The result's `notAProblem` lists the findings the fixer rejected as not a
-problem, with its reasons: those given in `priorNotAProblem` plus the loop's
+problem, with its reasons: those in `priorReviews` plus the loop's
 own, minus any reported again at the same title and location, which the
 fixer's verdict on the re-report replaces. They are resolved, so they never
 reach the PR body. In `reviewThenFix`, a
@@ -125,7 +138,8 @@ Each reviewer receives the task and the change set.
 a step saying so and returns without reviewing.
 ```
 
-Every finding reaches the fixer unfiltered.
+Every finding reaches the fixer unfiltered, except a report of a recorded
+follow-up.
 
 ### The first round
 
@@ -141,12 +155,10 @@ the current diff.
 
 A reviewer keeps its conversation across rounds, so it still has every diff it
 was sent before. Each later round it gets the findings still open, the
-follow-ups (to report again only if one belongs to this change or is in an
-always-report category), those rejected as not a problem (with the fixer's
-reason, so a reviewer that disagrees can report one again: as a new finding,
-or under the id of an open entry for the same defect; a rejection that is also
-listed as a follow-up is reported again only under the follow-up rule), and
-one of:
+follow-ups (decided, so not to be reported again), those rejected as not a
+problem (with the fixer's reason, so a reviewer that disagrees can report one
+again: as a new finding, or under the id of an open entry for the same defect,
+but not when it is a listed follow-up), and one of:
 
 - **nothing new**, when the diff is the same as the last one it got. It is told
   to check the code to see whether its findings still stand. An `InFile` diff

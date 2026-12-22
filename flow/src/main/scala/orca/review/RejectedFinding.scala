@@ -13,8 +13,11 @@ case class RejectedFinding(
     location: Option[Location],
     reason: String
 ) derives JsonData:
-  /** [[title]] as one line, like [[OpenFinding.titleLine]]. */
-  private[review] def titleLine: String = oneLine(title.value)
+  private[review] def defect: Defect = Defect.of(title, location)
 
-  /** [[reason]] as one line, like [[OpenFinding.reasonLine]]. */
-  private[review] def reasonLine: String = oneLine(reason)
+  private[review] def entryLine: EntryLine =
+    EntryLine(
+      title = oneLine(title.value),
+      location = location,
+      reason = oneLine(reason)
+    )

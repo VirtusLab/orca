@@ -45,7 +45,7 @@ result.
 Next, we create one stage for each task in the plan:
 
 ```scala
-  val taskReviewResults =
+  val taskReviews =
     for task <- plan.tasks yield
       stage(s"Task: ${task.title}"):
         val session = codingAgent.session("implementer", seed = plan.brief)
@@ -69,8 +69,8 @@ agents](talking-to-agents.md) describes sessions in detail.
 
 `reviewThenFix` runs one review round followed by one fix turn. It returns the
 findings that it left open and those its fixer rejected as not a problem, so
-that the final review below can be told about both. See [Review and fix loops](review.md) for how reviewers are picked, and
-how format and lint run.
+that the final review below can be told about both. See [Review and fix
+loops](review.md) for how reviewers are picked, and how format and lint run.
 
 ## The final review
 
@@ -87,8 +87,7 @@ are satisfied:
       task = Task(Title("The whole planned change"), plan.brief),
       diff = ReviewDiff.WholeRun,
       maxFixTurns = 5,
-      priorOpenFindings = taskReviewResults.flatMap(_.findings),
-      priorNotAProblem = taskReviewResults.flatMap(_.notAProblem)
+      priorReviews = taskReviews
     )
 ```
 
@@ -96,9 +95,9 @@ This is a new session, because the per-task sessions are keyed to their own
 stages; it is seeded the same way as they were. `Title` wraps a task title.
 `ReviewDiff.WholeRun` shows the reviewers everything that changed since the run
 started. `maxFixTurns = 5` is above the default of 3, because nothing reviews
-the code after this loop. Finally, `priorOpenFindings` hands over what the
-per-task reviews left open, and `priorNotAProblem` what their fixers rejected
-as not a problem.
+the code after this loop. Finally, `priorReviews` hands over the per-task
+reviews' results: what they left open, and what their fixers rejected as not a
+problem.
 
 ## Open a PR
 

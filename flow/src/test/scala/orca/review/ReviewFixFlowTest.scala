@@ -39,7 +39,7 @@ class ReviewFixFlowTest extends munit.FunSuite:
       outputs = List(
         FixOutcome(
           fixed = Nil,
-          declined = List(DeclinedFinding(Title("real problem"), "trade-off")),
+          declined = List(RefusedFinding(Title("real problem"), "trade-off")),
           outOfScope = Nil,
           notAProblem = Nil
         )

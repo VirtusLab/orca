@@ -545,20 +545,20 @@ screen output and the PR body:
   giving a reason. A real finding in the always-report categories counts as in
   scope, so it is never out of scope; one the fixer can't fix is declined with
   the actual blocker. It names one way a finding stays open, not the set of
-  everything that does. `DeclinedFinding` is the wire shape the fixing agent
-  fills for all three refusals (declined, out of scope, not a problem), so it
-  carries title and reason and nothing else.
+  everything that does.
 - **out of scope** / **follow-up** (`FixOutcome.outOfScope`,
-  `OpenReason.OutOfScope`) — the fixer judged a finding real but outside the
-  user's request. A defect in code the run added or changed is never out of
-  scope. An open finding, listed in its own "Follow-ups" PR section.
+  `OpenReason.OutOfScope`) — the fixer proposed, and the scope arbiter
+  (`ScopeArbiter`) confirmed, that a finding is real but outside the user's
+  request. A defect in code the run added or changed is never out of scope. An
+  open finding, final: never handed to the fixer again, and listed in its own
+  "Follow-ups" PR section.
 - **not a problem** (`FixOutcome.notAProblem`, `RejectedFinding`,
   `OpenFindings.notAProblem`) — the fixer judged a finding wrong. Resolved, so
   not an open finding and never in the PR; later rounds' reviewers are shown it
-  and may report it again. A lint or check finding rejected on the fix turn
-  that ends the review stays open (`OpenReason.NotAProblemButFailing`): no gate
-  run since has cleared it. It has no id of its own: a re-report is a new
-  finding, or reuses the id of a separate open entry for the same defect.
+  and may report it again. It has no id of its own: a re-report is a new
+  finding, or reuses the id of a separate open entry for the same defect. A
+  lint or check finding rejected on the fix turn that ends the review stays
+  open (`OpenReason.NotAProblemButFailing`): no gate run since has cleared it.
 - **open finding** (`OpenFinding`, `OpenFindings`) — a finding the run ends
   without resolving, paired with an `OpenReason`: declined, out of scope, never
   reported on by the fixer, past the round cap, still failing lint or a check
@@ -609,7 +609,9 @@ The user's input text is the **prompt**, and a stack command (`format`, `lint`,
 Words for talking to a coding agent, from the outside in:
 
 - **call** — one `agent.run` / `session.run` / `chat.run`. A retry stays inside
-  the call. The review loop's "fix turn" (`maxFixTurns`) is a call.
+  the call. The review loop's "fix turn" (`maxFixTurns` counts them) is the
+  coder's pass over one round's findings: one call, plus a second when the
+  scope arbiter sends findings back.
 - **turn** — one exchange with the agent that reaches the model: a prompt sent,
   events streamed back, one outcome. A retry that reaches the model is a new
   turn (`UnpricedTurn.turn` counts them). `AgentBackend.open` returns one as a

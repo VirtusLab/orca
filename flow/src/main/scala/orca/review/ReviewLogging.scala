@@ -6,7 +6,7 @@ import orca.logging.Logger
 
 /** Records what each review turn was actually sent, at DEBUG.
   *
-  * The review, fix and reviewer-picker turns all run with
+  * The review, fix, scope-arbiter and reviewer-picker turns all run with
   * `PromptEvent.Suppress` — a `▸` line per reviewer per round is noise on
   * screen — so no `UserPrompt` event exists for the runner's listener to
   * mirror, and without this the run's trace would hold no copy of what a
@@ -53,6 +53,14 @@ private[review] object ReviewLogging:
   def fix(request: FixRequest): Unit =
     log.debug(
       s"fix prompt: findings=${request.findings.size} keys=${joined(request.findings.map(_.key))}\n${render(request)}"
+    )
+
+  /** The scope arbiter's call: which findings it was asked about, then the
+    * prompt.
+    */
+  def scope(request: ScopeRequest): Unit =
+    log.debug(
+      s"scope arbiter prompt: findings=${joined(request.proposals.map(_.finding.keyed.key))}\n${render(request)}"
     )
 
   /** The reviewer picker's one call, which happens before any round. Guarded
