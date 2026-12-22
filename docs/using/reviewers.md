@@ -63,7 +63,9 @@ Review only the layering of the changed files...
   reviewer is only offered to the picker when the change touches a matching
   file, unless nothing is known about the change set. Of the shipped
   reviewers, only `scala-fp` declares one.
-- The body is the reviewer's system prompt.
+- The body is the reviewer's system prompt. `{{mandatoryCategories}}` in it is
+  replaced with the consequences a reviewer must always report; the shipped
+  code-functionality and security reviewers use it.
 - A `name:` key is ignored.
 
 ## Validation

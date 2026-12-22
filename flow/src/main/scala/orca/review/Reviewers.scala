@@ -183,10 +183,20 @@ private[review] def reviewerFrom(
                   .InvalidFilePattern(slug, source, pattern, e.getDescription)
               )
         Some(compiled.ok())
-    Reviewer(slug, description, parsed.body, filePattern)
+    // Discovered files too: one may be a copy of a shipped brief.
+    val body =
+      parsed.body.replace("{{mandatoryCategories}}", MandatoryCategories)
+    Reviewer(slug, description, body, filePattern)
 
 /** The frontmatter keys a reviewer reads; each holds a one-line value. */
 private val OneLineKeys = List("description", "files")
+
+/** The consequences a reviewer always reports when its brief holds
+  * `{{mandatoryCategories}}`.
+  */
+private[review] val MandatoryCategories: String =
+  "user data loss, silent inversion of what the user asked for, or a " +
+    "blocked or hung process"
 
 /** `>` or `|`, optionally followed by chomping and indentation indicators and a
   * comment.

@@ -159,31 +159,20 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
       prompt
     )
 
-  test("the always-report list is worded once, in MandatoryCategories"):
-    assertEquals(
-      ReviewLoopPrompts.MandatoryCategories,
-      "user data loss, silent inversion of what the user asked for, or a " +
-        "blocked or hung process"
-    )
-
-  test("initialReview makes the deference-prone categories mandatory"):
-    // Asserting via the constant checks the {{mandatoryCategories}}
-    // placeholder was substituted; the list's wording is pinned in its own
-    // test above.
+  test("initialReview keeps each reviewer within its own scope"):
     val prompt = rendered()
     assert(
       prompt.contains(
-        "A finding whose consequence is " +
-          ReviewLoopPrompts.MandatoryCategories +
-          " must always be reported — even where the plan explicitly chose " +
-          "the behaviour."
+        "Stay within your own scope, however serious the problem"
       ),
       prompt
     )
+
+  test("initialReview does not let a cheap fix soften a finding"):
+    val prompt = rendered()
     assert(
       prompt.contains(
-        "\"One-line fix\" describes cost. Never withhold or soften a " +
-          "finding because the remedy is small."
+        "never withhold or soften a finding because the remedy is small."
       ),
       prompt
     )
@@ -266,11 +255,9 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     )
     assert(
       prompt.contains(
-        "a planned choice is still evidence of intent and not of correctness, " +
-          "fix cost is still never a reason to withhold or soften a finding, " +
-          "and " +
-          ReviewLoopPrompts.MandatoryCategories +
-          " are still always reported."
+        "you still stay within your own scope, a planned choice is still " +
+          "evidence of intent and not of correctness, and fix cost is still " +
+          "never a reason to withhold or soften a finding."
       ),
       prompt
     )

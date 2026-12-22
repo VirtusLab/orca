@@ -187,8 +187,9 @@ Reviewer prompts gain:
 - A deliberate or planned decision is **evidence of intent, not of
   correctness**.
 - Findings whose consequence is **user data loss, silent inversion of user
-  intent, or a blocked/hung process** must **always** be reported, at the
-  severity the consequence deserves, even where the plan chose that behaviour.
+  intent, or a blocked/hung process** must **always** be reported by the
+  reviewers whose scope covers them, at the severity the consequence deserves,
+  even where the plan chose that behaviour.
 - **Fix cost never lowers severity.**
 - The fixer must **state which alternative it took**, and re-review verifies the
   chosen option resolves the concern.
@@ -219,6 +220,11 @@ Reviewer prompts gain:
 > worth its cost to the request. Scope is now judged by the arbiter's
 > maintainer framing, with no category or defect class exempt by rule (part 1's
 > amendment of the same date). The plan-choice rule stands.
+
+> **Amendment (2026-12-22).** The always-report rule is in the
+> code-functionality and security briefs, not the shared review prompts. In the
+> shared prompts it overrode each reviewer's own scope: in eval runs, up to five
+> of six reviewers reported one data-loss defect.
 
 ### 4. Reviewer-picker inclusion checklists
 

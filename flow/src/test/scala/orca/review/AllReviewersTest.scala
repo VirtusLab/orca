@@ -37,6 +37,16 @@ class AllReviewersTest extends munit.FunSuite:
         s"reviewer '${r.name}' has an empty description"
       )
 
+  test("only the correctness and security briefs carry the always-report list"):
+    val carrying = ReviewerPrompts.all.filter: r =>
+      r.systemPrompt
+        .replaceAll("\\s+", " ")
+        .contains(MandatoryCategories)
+    assertEquals(
+      carrying.map(_.name.value),
+      List("code-functionality", "security")
+    )
+
   test("the presets build from the run's catalog, not the shipped set"):
     val extra =
       Reviewer(

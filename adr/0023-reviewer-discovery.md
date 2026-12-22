@@ -83,11 +83,12 @@ which predates both the `files:` key and the current body shape:
 - `files:` — optional regex, substring-matched against each changed path
   (`Reviewer.appliesTo`). A reviewer that sets none is never file-gated.
 - `name:` — ignored. The filename stem is the identity.
-- The body below the closing `---` is the reviewer's system prompt: a `## Scope`
-  section saying what the reviewer owns and what belongs to other reviewers,
-  then `## Aspects` bullets. No `## Output` section — the result schema, not the
-  prompt, fixes the shape. A blank body aborts: a reviewer with no instructions
-  spends a turn and reports nothing.
+- The body below the closing `---` is the reviewer's system prompt, with
+  `{{mandatoryCategories}}` filled in: a `## Scope` section saying what the
+  reviewer owns and what belongs to other reviewers, then `## Aspects` bullets.
+  No `## Output` section — the result schema, not the prompt, fixes the shape. A
+  blank body aborts: a reviewer with no instructions spends a turn and reports
+  nothing.
 
 ### Malformed files abort before any tree mutation
 

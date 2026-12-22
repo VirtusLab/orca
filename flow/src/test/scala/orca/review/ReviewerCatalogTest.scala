@@ -128,6 +128,21 @@ class ReviewerCatalogTest extends munit.FunSuite:
     assertEquals(orca.systemPrompt, "## Our scope\n")
     assertEquals(orca.filePattern.map(_.regex), Some("""\.scala$"""))
 
+  test("a discovered copy of a shipped brief gets the always-report list"):
+    val (project, global) = dirs()
+    val _ = writeReviewer(
+      project,
+      "security",
+      body = "Always report {{mandatoryCategories}}."
+    )
+    val reviewer = discover(project, global).all
+      .find(_.name.value == "security")
+      .getOrElse(fail("no reviewer named 'security'"))
+    assertEquals(
+      reviewer.systemPrompt.trim,
+      s"Always report $MandatoryCategories."
+    )
+
   test("a project reviewer shadows the global one of the same slug"):
     val (project, global) = dirs()
     val _ = writeReviewer(project, "orca", description = "the project's")

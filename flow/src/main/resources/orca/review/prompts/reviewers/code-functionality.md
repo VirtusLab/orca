@@ -10,6 +10,9 @@ performance, tests, structure, duplicated knowledge) belong to other reviewers.
 What an attacker could do with an input is the security reviewer's; a malformed
 input that breaks an honest caller is yours.
 
+Always report a defect that causes {{mandatoryCategories}}, even where the plan
+chose the behaviour.
+
 ## Aspects
 
 - **Intent vs. behaviour**: trace the code; does it produce the

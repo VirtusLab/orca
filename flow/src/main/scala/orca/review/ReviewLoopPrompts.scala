@@ -37,13 +37,6 @@ object ReviewLoopPrompts:
   val SummariseLint: String =
     PromptResource.load("/orca/review/prompts/summarise-lint.md")
 
-  /** The always-report categories, worded once and substituted into both review
-    * templates at init.
-    */
-  private[review] val MandatoryCategories: String =
-    "user data loss, silent inversion of what the user asked for, or a " +
-      "blocked or hung process"
-
   /** How a reply names a finding it answers, worded once for the fixer and the
     * scope arbiter.
     */
@@ -66,9 +59,7 @@ object ReviewLoopPrompts:
     PromptResource.load("/orca/review/prompts/scope.md")
 
   private val InitialReviewTemplate: String =
-    PromptResource
-      .load("/orca/review/prompts/initial-review.md")
-      .replace("{{mandatoryCategories}}", MandatoryCategories)
+    PromptResource.load("/orca/review/prompts/initial-review.md")
 
   /** Initial reviewer call: pin the agent to the supplied diff so it doesn't
     * fan out across the whole project. The same prompt template is used for
@@ -158,9 +149,7 @@ object ReviewLoopPrompts:
         "commit is there for evidence, not for widening your scope."
 
   private val ReReviewTemplate: String =
-    PromptResource
-      .load("/orca/review/prompts/re-review.md")
-      .replace("{{mandatoryCategories}}", MandatoryCategories)
+    PromptResource.load("/orca/review/prompts/re-review.md")
 
   /** Continuation prompt for a reviewer's session on rounds after the first.
     * The session already holds the reviewer's earlier findings and every change
