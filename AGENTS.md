@@ -564,7 +564,10 @@ screen output and the PR body:
   reported on by the fixer, past the round cap, still failing lint or a check
   after its fix turn, failing lint or a check the fixer judged not a problem,
   or recorded by a flow itself (`OpenFinding.custom`).
-  Identified by its `FindingId`, never by its title. This is what
+  Identified by its `FindingId`, never by its title. An id
+  (`<loop tag>.R<round>.I<agent>.<n>`, or `<loop tag>.S<n>` for a finding a loop
+  was seeded with) names one finding across the whole run: each review draws a
+  random `LoopTag`. This is what
   `reviewThenFix` and `reviewAndFixLoop` return, what later rounds' reviewers
   are shown, and what the PR body and the run output list under "Open review
   findings" and "Follow-ups". A review that could not run at all is

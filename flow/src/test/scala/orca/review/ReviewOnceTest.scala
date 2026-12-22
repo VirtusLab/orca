@@ -1,6 +1,6 @@
 package orca.review
 
-import orca.testkit.Effects.given
+import orca.review.ReviewLoopFixture.given
 import orca.{OrcaFlowException, TestRun}
 import orca.events.EventDispatcher
 import orca.plan.{Task, Title}
@@ -48,11 +48,11 @@ class ReviewOnceTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound
     )
     assert(
-      steps.messages.contains("alpha: 1 finding\n- I1.1 A1"),
+      steps.messages.contains("alpha: 1 finding\n- abc12345.R1.I1.1 A1"),
       steps.messages.mkString("\n")
     )
     assert(
-      steps.messages.contains("beta: 1 finding\n- I2.1 B1"),
+      steps.messages.contains("beta: 1 finding\n- abc12345.R1.I2.1 B1"),
       steps.messages.mkString("\n")
     )
 

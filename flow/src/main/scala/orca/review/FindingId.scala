@@ -11,8 +11,9 @@ import sttp.tapir.Schema
 /** A review loop's name for one finding, stable across its rounds: a reviewer
   * re-reporting an open finding names its id in [[ReviewFinding.reopens]], so a
   * reworded title is still the same finding, and two findings sharing a title
-  * stay two. A flow's own open findings ([[OpenFinding.custom]]) carry ids of
-  * their own, which never equal a loop's.
+  * stay two. No two loops of a run mint the same id ([[LoopTag]]). A flow's own
+  * open findings ([[OpenFinding.custom]]) carry ids of their own, which never
+  * equal a loop's.
   */
 opaque type FindingId = String
 
@@ -20,14 +21,14 @@ object FindingId:
   private[orca] def apply(s: String): FindingId = s
   extension (id: FindingId) def value: String = id
 
-  /** The id of a finding first reported in `round` under the fix-turn `key`
-    * ([[KeyedFinding]]) — unique within a loop, as keys are within a round.
+  /** The id of a new finding: the key it was first reported under
+    * ([[KeyedFinding]]).
     */
-  private[review] def reported(round: Int, key: String): FindingId =
-    s"R$round.$key"
+  private[review] def reported(key: String): FindingId = key
 
-  /** The id of the `n`-th (1-based) finding a loop was seeded with. */
-  private[review] def seed(n: Int): FindingId = s"S$n"
+  /** The id of the `n`-th (1-based) finding `loop` was seeded with. */
+  private[review] def seed(loop: LoopTag, n: Int): FindingId =
+    s"${loop.value}.S$n"
 
   /** The id of a finding a flow records itself — the same for two findings
     * exactly when they are one defect: same title and location.

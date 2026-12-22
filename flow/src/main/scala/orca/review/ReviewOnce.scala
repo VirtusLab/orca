@@ -45,6 +45,7 @@ def reviewOnce(
   val picked = reviewerSelection
     .prepare(RosterEntry.roster(reviewers), task.title, sample.paths)(Nil)
     .distinctBy(_.id)
+  val round = ReviewRound(LoopTag.fresh(), number = 1)
   // Each reviewer's index keys its findings on screen, as in a loop round.
   val turns: List[() => (Int, ReviewerFindings)] =
     picked.zipWithIndex.map: (e, i) =>
@@ -57,7 +58,7 @@ def reviewOnce(
             framing,
             open = Nil,
             notAProblem = Nil,
-            round = 1
+            round = round.number
           )
         (i, ReviewerFindings(e.name.value, result.findings))
   val byReviewer =
@@ -71,7 +72,12 @@ def reviewOnce(
             OrcaEvent.Step(
               formatReviewerOutcome(
                 r.reviewer,
-                KeyedFinding.forAgent(i, FindingOrigin.Reviewer, r.findings)
+                KeyedFinding.forAgent(
+                  round,
+                  i,
+                  FindingOrigin.Reviewer,
+                  r.findings
+                )
               )
             )
           )

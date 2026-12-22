@@ -48,9 +48,10 @@ object ReviewLoopPrompts:
     * scope arbiter.
     */
   private[review] val EchoByKey: String =
-    "Identify each finding by the key that starts its line (`I1.1`, `I1.2`, " +
-      "…),\nfollowed by its title: `I2.1 The widget leaks a file handle`. The " +
-      "key is how the\nfinding is matched back, so copy it exactly."
+    "Identify each finding by the whole key that starts its line " +
+      "(`4f9c2a1b.R1.I1.1`,\n`4f9c2a1b.R1.I1.2`, …), followed by its title: " +
+      "`4f9c2a1b.R1.I2.1 The widget leaks a\nfile handle`. The key is how the " +
+      "finding is matched back, so copy it exactly."
 
   /** Used by [[reviewAndFixLoop]]'s fix step: fix every finding, and which of
     * the two refusals — declined, not a problem — fits one it won't fix.

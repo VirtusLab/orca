@@ -10,10 +10,10 @@ private[review] case class FixRequest(
     findings: List[KeyedFinding]
 ) derives JsonData
 
-/** A finding paired with the key the fixer is asked to echo for it. Minted per
-  * agent when a round's findings are collected, then used by both the display
-  * and the fix prompt, so what the fixer names in its prose ("Fix I2.1") is
-  * what the reader saw on screen.
+/** A finding paired with the key the scope arbiter and the fixer are asked to
+  * echo for it. Minted per agent when a round's findings are collected, then
+  * used by both the display and the prompts, so what they name in their prose
+  * ("Duplicate of 4f9c2a1b.R1.I2.1") is what the reader saw on screen.
   */
 private[review] case class KeyedFinding(
     key: String,
@@ -27,21 +27,28 @@ private[review] enum FindingOrigin derives JsonData:
   case Gate(source: GateSource)
 
 private[review] object KeyedFinding:
-  /** Mint the keys for one agent's findings in a round.
+  /** Mint the keys for one agent's findings in a round:
+    * `<loop tag>.R<round>.I<agent>.<n>`, naming one finding across the whole
+    * run ([[LoopTag]]).
     *
-    * Keys are positional and minted per turn, so the fixer copies them exactly
-    * where it would paraphrase a title; [[FixOutcome.reconcile]] resolves
-    * echoes against them. Numbering runs per agent rather than across the round
-    * so a key is fixed before the round's agents run: they report in any order,
-    * and each one's findings are shown as soon as it finishes.
+    * The fixer copies a key exactly where it would paraphrase a title;
+    * [[FixOutcome.reconcile]] resolves echoes against them. Numbering runs per
+    * agent rather than across the round so a key is fixed before the round's
+    * agents run: they report in any order, and each one's findings are shown as
+    * soon as it finishes.
     */
   def forAgent(
+      round: ReviewRound,
       agentIndex: Int,
       origin: FindingOrigin,
       findings: List[ReviewFinding]
   ): List[KeyedFinding] =
     findings.zipWithIndex.map((finding, n) =>
-      KeyedFinding(s"I${agentIndex + 1}.${n + 1}", origin, finding)
+      KeyedFinding(
+        s"${round.loop.value}.R${round.number}.I${agentIndex + 1}.${n + 1}",
+        origin,
+        finding
+      )
     )
 
 private[review] object FixRequest:

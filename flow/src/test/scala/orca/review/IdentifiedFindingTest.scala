@@ -30,10 +30,9 @@ class IdentifiedFindingTest extends munit.FunSuite:
   ): List[FindingId] =
     IdentifiedFinding
       .identify(
-        round = 2,
         open = open,
-        findings =
-          KeyedFinding.forAgent(0, FindingOrigin.Reviewer, findings.toList)
+        findings = KeyedFinding
+          .forAgent(testRound(2), 0, FindingOrigin.Reviewer, findings.toList)
       )
       .map(_.id)
 
@@ -43,29 +42,33 @@ class IdentifiedFindingTest extends munit.FunSuite:
   ): List[FindingId] =
     IdentifiedFinding
       .identify(
-        round = 2,
         open = open,
         findings = KeyedFinding
-          .forAgent(0, FindingOrigin.Gate(GateSource.Lint), findings.toList)
+          .forAgent(
+            testRound(2),
+            0,
+            FindingOrigin.Gate(GateSource.Lint),
+            findings.toList
+          )
       )
       .map(_.id)
 
   test("a finding naming an open id takes it, whatever its title"):
     assertEquals(
       idsOf(
-        List(open("R1.I1.1", "leaks a handle", at("A.scala", 3))),
-        reported("stream left open", at("B.scala", 9), Some("R1.I1.1"))
+        List(open("abc12345.R1.I1.1", "leaks a handle", at("A.scala", 3))),
+        reported("stream left open", at("B.scala", 9), Some("abc12345.R1.I1.1"))
       ),
-      List(FindingId("R1.I1.1"))
+      List(FindingId("abc12345.R1.I1.1"))
     )
 
   test("a finding that is an open entry's defect takes its id"):
     assertEquals(
       idsOf(
-        List(open("R1.I1.1", "leaks a handle", at("A.scala", 3))),
+        List(open("abc12345.R1.I1.1", "leaks a handle", at("A.scala", 3))),
         reported("Leaks  a handle", at("A.scala", 3))
       ),
-      List(FindingId("R1.I1.1"))
+      List(FindingId("abc12345.R1.I1.1"))
     )
 
   test("a reviewer's same-title finding at another line is a new finding"):
@@ -75,7 +78,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
       idsOf(
         List(
           OpenFinding(
-            FindingId("R1.I1.2"),
+            FindingId("abc12345.R1.I1.2"),
             Title("leaks a handle"),
             OpenReason.OutOfScope("later"),
             at("A.scala", 50)
@@ -83,16 +86,16 @@ class IdentifiedFindingTest extends munit.FunSuite:
         ),
         reported("leaks a handle", at("A.scala", 21))
       ),
-      List(FindingId("R2.I1.1"))
+      List(FindingId("abc12345.R2.I1.1"))
     )
 
   test("a stale reopens id still takes the exact defect's id"):
     assertEquals(
       idsOf(
-        List(open("R1.I1.2", "leaks a handle", at("A.scala", 80))),
-        reported("leaks a handle", at("A.scala", 80), Some("R1.I1.1"))
+        List(open("abc12345.R1.I1.2", "leaks a handle", at("A.scala", 80))),
+        reported("leaks a handle", at("A.scala", 80), Some("abc12345.R1.I1.1"))
       ),
-      List(FindingId("R1.I1.2"))
+      List(FindingId("abc12345.R1.I1.2"))
     )
 
   test("one round's findings sharing title and location share an id"):
@@ -103,17 +106,21 @@ class IdentifiedFindingTest extends munit.FunSuite:
         reported("missing test", at("B.scala", 1)),
         reported("missing test", at("A.scala", 1))
       ),
-      List(FindingId("R2.I1.1"), FindingId("R2.I1.2"), FindingId("R2.I1.1"))
+      List(
+        FindingId("abc12345.R2.I1.1"),
+        FindingId("abc12345.R2.I1.2"),
+        FindingId("abc12345.R2.I1.1")
+      )
     )
 
   test("a copy of a defect without `reopens` shares the id another names"):
     assertEquals(
       idsOf(
-        List(open("R1.I1.1", "leaks a handle", at("A.scala", 3))),
+        List(open("abc12345.R1.I1.1", "leaks a handle", at("A.scala", 3))),
         reported("stream left open", at("A.scala", 7)),
-        reported("stream left open", at("A.scala", 7), Some("R1.I1.1"))
+        reported("stream left open", at("A.scala", 7), Some("abc12345.R1.I1.1"))
       ),
-      List(FindingId("R1.I1.1"), FindingId("R1.I1.1"))
+      List(FindingId("abc12345.R1.I1.1"), FindingId("abc12345.R1.I1.1"))
     )
 
   test(
@@ -121,81 +128,99 @@ class IdentifiedFindingTest extends munit.FunSuite:
   ):
     assertEquals(
       idsOf(
-        List(open("R1.I1.1", "missing null check", at("Foo.scala", 50))),
-        reported("null deref in parse", at("Foo.scala", 9), Some("R1.I1.1")),
+        List(
+          open("abc12345.R1.I1.1", "missing null check", at("Foo.scala", 50))
+        ),
+        reported(
+          "null deref in parse",
+          at("Foo.scala", 9),
+          Some("abc12345.R1.I1.1")
+        ),
         reported("missing null check", at("Foo.scala", 50))
       ),
-      List(FindingId("R1.I1.1"), FindingId("R2.I1.2"))
+      List(FindingId("abc12345.R1.I1.1"), FindingId("abc12345.R2.I1.2"))
     )
 
   test("a gate's finding moved to another line in its file keeps its id"):
     assertEquals(
       gatedIdsOf(
-        List(open("R1.I1.1", "unused import", at("A.scala", 3))),
+        List(open("abc12345.R1.I1.1", "unused import", at("A.scala", 3))),
         reported("unused import", at("A.scala", 7))
       ),
-      List(FindingId("R1.I1.1"))
+      List(FindingId("abc12345.R1.I1.1"))
     )
 
   test("two gate findings with an entry's title in its file share no id"):
     assertEquals(
       gatedIdsOf(
-        List(open("R1.I1.1", "unused import", at("A.scala", 3))),
+        List(open("abc12345.R1.I1.1", "unused import", at("A.scala", 3))),
         reported("unused import", at("A.scala", 7)),
         reported("unused import", at("A.scala", 9))
       ),
-      List(FindingId("R2.I1.1"), FindingId("R2.I1.2"))
+      List(FindingId("abc12345.R2.I1.1"), FindingId("abc12345.R2.I1.2"))
     )
 
   test("a gate's finding loses an entry a reviewer's finding reopens"):
     val ids = IdentifiedFinding
       .identify(
-        round = 2,
-        open = List(open("R1.I1.1", "unused import", at("A.scala", 3))),
+        open =
+          List(open("abc12345.R1.I1.1", "unused import", at("A.scala", 3))),
         findings = KeyedFinding.forAgent(
+          testRound(2),
           0,
           FindingOrigin.Reviewer,
-          List(reported("unused import", at("A.scala", 9), Some("R1.I1.1")))
+          List(
+            reported(
+              "unused import",
+              at("A.scala", 9),
+              Some("abc12345.R1.I1.1")
+            )
+          )
         ) ++ KeyedFinding.forAgent(
+          testRound(2),
           1,
           FindingOrigin.Gate(GateSource.Lint),
           List(reported("unused import", at("A.scala", 7)))
         )
       )
       .map(_.id)
-    assertEquals(ids, List(FindingId("R1.I1.1"), FindingId("R2.I2.1")))
+    assertEquals(
+      ids,
+      List(FindingId("abc12345.R1.I1.1"), FindingId("abc12345.R2.I2.1"))
+    )
 
   test("a gate's finding with an entry's title in another file is new"):
     assertEquals(
       gatedIdsOf(
-        List(open("R1.I1.1", "unused import", at("A.scala", 3))),
+        List(open("abc12345.R1.I1.1", "unused import", at("A.scala", 3))),
         reported("unused import", at("B.scala", 3))
       ),
-      List(FindingId("R2.I1.1"))
+      List(FindingId("abc12345.R2.I1.1"))
     )
 
   test("a gate's finding matching two entries' title in its file is new"):
     assertEquals(
       gatedIdsOf(
         List(
-          open("R1.I1.1", "unused import", at("A.scala", 3)),
-          open("R1.I1.2", "unused import", at("A.scala", 5))
+          open("abc12345.R1.I1.1", "unused import", at("A.scala", 3)),
+          open("abc12345.R1.I1.2", "unused import", at("A.scala", 5))
         ),
         reported("unused import", at("A.scala", 9))
       ),
-      List(FindingId("R2.I1.1"))
+      List(FindingId("abc12345.R2.I1.1"))
     )
 
   test("seeds of one defect keep a follow-up's reason against a later decline"):
     val followUp = OpenFinding(
-      FindingId("R1.I2.1"),
+      FindingId("abc12345.R1.I2.1"),
       Title("lint broke"),
       OpenReason.OutOfScope("later"),
       at("A.scala", 3)
     )
     assertEquals(
       IdentifiedFinding.withSeedIds(
+        LoopTag("abc12345"),
         List(followUp, followUp.copy(reason = OpenReason.Declined("no")))
       ),
-      List(followUp.copy(id = FindingId("S1")))
+      List(followUp.copy(id = FindingId("abc12345.S1")))
     )

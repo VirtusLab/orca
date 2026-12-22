@@ -11,6 +11,7 @@ import orca.{
 }
 import orca.agents.{Agent, BackendTag, SessionId, SessionKey, ToolSet}
 import orca.backend.{AgentResult, IdScheme, SessionSupport, TurnRequest}
+import orca.effect.{Host, Random, Terminal}
 import orca.json.JsonData
 import orca.testkit.{PassthroughPrompts, ScriptedBackend, TestAgent}
 import orca.AgentTurnFailed
@@ -30,6 +31,16 @@ import scala.util.matching.Regex
   * [[orca.FlowControl]] (progress store) and [[orca.WorkspaceWrite]] in scope.
   */
 object ReviewLoopFixture:
+
+  /** Live capabilities, with every review's [[LoopTag]] being `abc12345` — for
+    * a suite that names findings by id. Its uuids are otherwise random.
+    */
+  given fixedTagHost: Host = Host.live(
+    Terminal.live,
+    Random.scripted(() =>
+      "abc12345" + java.util.UUID.randomUUID().toString.drop(8)
+    )
+  )
 
   /** Collects every `Step` message emitted through [[dispatcher]]. Hand the
     * dispatcher to whichever context the test needs — [[control]] here, or a
@@ -109,6 +120,10 @@ object ReviewLoopFixture:
   * description passes for `reviewAndFixLoop`'s `task`.
   */
 private[review] def titled(title: String): Task = Task(Title(title), "")
+
+/** Round `number` of the review [[ReviewLoopFixture.fixedTagHost]] tags. */
+private[review] def testRound(number: Int): ReviewRound =
+  ReviewRound(LoopTag("abc12345"), number)
 
 /** One structured reply a [[FakeAgent]] answers with — any `JsonData` value
   * converts to one, so a script can mix result types.
@@ -250,7 +265,7 @@ private[review] def triagedAs(
   * often it is asked — the arbiter a test that isn't about triage runs with.
   */
 private[review] val fixNowArbiter: Agent[BackendTag.ClaudeCode.type] =
-  val key = raw"(I\d+\.\d+) .*".r
+  val key = raw"(\w+\.R\d+\.I\d+\.\d+) .*".r
   TestAgent(
     ScriptedBackend.replying(BackendTag.ClaudeCode): turn =>
       val asked = turn.prompt

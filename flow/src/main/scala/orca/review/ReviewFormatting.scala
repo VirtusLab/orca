@@ -22,13 +22,14 @@ private val WrapWidth: Int = 74
 
 /** Format a single finding as the body lines of a `Step`.
   *
-  * Shape: `- I1.1 title ...wrapped...`, optionally followed by ` at file:line`
+  * Shape: `- <key> title ...wrapped...`, optionally followed by ` at file:line`
   * and a ` suggestion: …` line. The leading `- ` makes the finding a bullet
   * within a multi-finding body; outer indentation is added by the caller
   * (typically [[formatReviewerOutcome]]).
   *
-  * `key` is the [[FixRequest]] key the fixer is asked to echo for this finding,
-  * shown so its "Fix I1.1/I1.2" narration names findings the reader can see.
+  * `key` is the [[KeyedFinding]] key the scope arbiter and the fixer are asked
+  * to echo for this finding, shown so their prose names findings the reader can
+  * see.
   *
   * `description` is deliberately not rendered: the screen shows the short form,
   * and the fixer gets the long one from [[FixRequest]]'s own rendering.
@@ -79,9 +80,8 @@ private[review] def formatReviewerOutcome(
   * points ([[locationLine]]) and its reason; a section with no entries is left
   * out, and `None` when all are.
   *
-  * No [[FixRequest]] keys here: a key numbers one round's fix list, and this
-  * block spans rounds — an entry from round one carries no key the last round
-  * minted.
+  * Entries are named by title alone: a [[RejectedFinding]] has no id. An id
+  * quoted in a reason is one shown when that finding was reported.
   */
 private[review] def formatOpenFindings(
     open: List[OpenFinding],

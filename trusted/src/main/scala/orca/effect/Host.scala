@@ -29,11 +29,15 @@ object Host:
 
   /** [[live]], asking the user through `terminal`. */
   private[orca] def live(terminal: Terminal): Host =
+    live(terminal, Random.live)
+
+  /** [[live]], asking the user through `terminal` and drawing from `random`. */
+  private[orca] def live(terminal: Terminal, random: Random): Host =
     new Host(
       FileSystem.live,
       Processes.live,
       Network.live,
       Clock.live,
-      Random.live,
+      random,
       terminal
     )

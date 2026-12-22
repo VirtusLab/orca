@@ -14,12 +14,14 @@ private[review] case class IdentifiedFinding(
     OpenFinding(id, finding.title, reason, finding.location)
 
 private[review] object IdentifiedFinding:
-  /** `prior` given ids of this loop's own, one per defect: each loop mints ids
-    * from round one, so what two loops left open can share an id, and a defect
-    * two loops left open — same title and location — is one entry, its records
-    * folded in order ([[refreshedEntry]]).
+  /** `prior` given ids of `loop`'s own, one per defect: a defect two loops left
+    * open — same title and location — is one entry, its records folded in order
+    * ([[refreshedEntry]]).
     */
-  def withSeedIds(prior: List[OpenFinding]): List[OpenFinding] =
+  def withSeedIds(
+      loop: LoopTag,
+      prior: List[OpenFinding]
+  ): List[OpenFinding] =
     val byDefect = prior.groupBy(_.defect)
     prior
       .map(_.defect)
@@ -30,7 +32,7 @@ private[review] object IdentifiedFinding:
           .reduceLeft((earlier, latest) =>
             refreshedEntry(earlier = earlier, latest = latest)
           )
-          .copy(id = FindingId.seed(i + 1))
+          .copy(id = FindingId.seed(loop, i + 1))
       )
 
   /** Give each of one round's findings its id.
@@ -47,7 +49,6 @@ private[review] object IdentifiedFinding:
     * them reopens, or else a new one.
     */
   def identify(
-      round: Int,
       open: List[OpenFinding],
       findings: List[KeyedFinding]
   ): List[IdentifiedFinding] =
@@ -82,7 +83,7 @@ private[review] object IdentifiedFinding:
           .collectFirst { case (_, Some(id)) => id }
           .getOrElse:
             val (first, _) = copies.head
-            FindingId.reported(round, first.key)
+            FindingId.reported(first.key)
       .toMap
     findings.map(k => IdentifiedFinding(idOfDefect(k.finding.defect), k))
 

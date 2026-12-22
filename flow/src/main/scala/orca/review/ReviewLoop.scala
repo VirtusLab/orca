@@ -518,8 +518,9 @@ def reviewAndFixLoop(
     ws: WorkspaceWrite,
     host: Host
 ): OpenFindings =
+  val tag = LoopTag.fresh()
   val seededOpen =
-    IdentifiedFinding.withSeedIds(priorReviews.flatMap(_.findings))
+    IdentifiedFinding.withSeedIds(tag, priorReviews.flatMap(_.findings))
   val priorNotAProblem = priorReviews.flatMap(_.notAProblem)
   // Resolved at loop entry, so the loop carries a plain commit hash rather
   // than `fc`.
@@ -542,6 +543,7 @@ def reviewAndFixLoop(
     case Right(source) =>
       new ReviewFixLoop(
         ReviewLoopConfig(
+          tag = tag,
           coderSession = coderSession,
           reviewers = reviewers,
           reviewerSelection = reviewerSelection,
@@ -610,6 +612,7 @@ def reviewThenFix(
 ): OpenFindings =
   new ReviewFixLoop(
     ReviewLoopConfig(
+      tag = LoopTag.fresh(),
       coderSession = coderSession,
       reviewers = reviewers,
       reviewerSelection = ReviewerSelector.agentDriven,
@@ -661,6 +664,7 @@ private def resolveLint(
   * it belongs to [[LoopShape.Converge]], not to a round.
   */
 private[review] case class ReviewLoopConfig(
+    tag: LoopTag,
     coderSession: FlowSession,
     reviewers: List[ReviewerAgent[?]],
     reviewerSelection: ReviewerSelector,
@@ -723,6 +727,7 @@ private[review] class ReviewFixLoop(
     * reviewers.
     */
   private def runReviewersAndLint(
+      round: ReviewRound,
       active: List[RosterEntry],
       currentState: ReviewLoopState,
       open: List[OpenFinding],
@@ -737,10 +742,6 @@ private[review] class ReviewFixLoop(
     val current =
       if active.isEmpty then DiffSample.empty else diffSource.sample()
 
-    // Rounds already recorded, so this one is the next — the number the trace
-    // labels each reviewer's prompt with.
-    val round = currentState.history.size + 1
-
     // Each agent's key index is its position here — fixed before the fan-out.
     val reviewerTasks: List[() => AgentOutcome] =
       active.zipWithIndex.map: (e, agentIndex) =>
@@ -754,12 +755,13 @@ private[review] class ReviewFixLoop(
               framing,
               open,
               notAProblem,
-              round
+              round.number
             )
           AgentOutcome.Reviewer(
             RoundContribution(
               e,
               KeyedFinding.forAgent(
+                round,
                 agentIndex,
                 FindingOrigin.Reviewer,
                 result.findings
@@ -784,6 +786,7 @@ private[review] class ReviewFixLoop(
               // Lint findings come last in the fix list, so it takes the index
               // after the last reviewer.
               KeyedFinding.forAgent(
+                round,
                 active.size,
                 FindingOrigin.Gate(GateSource.Lint),
                 report.result.findings
@@ -884,7 +887,7 @@ private[review] class ReviewFixLoop(
   /** Run the checks in order, emitting one Step per check as it finishes. Each
     * check's findings are keyed as one agent's, the first at `firstAgentIndex`.
     */
-  private def runChecks(firstAgentIndex: Int)(using
+  private def runChecks(round: ReviewRound, firstAgentIndex: Int)(using
       Host
   ): List[SourceFindings] =
     if checks.nonEmpty then
@@ -894,6 +897,7 @@ private[review] class ReviewFixLoop(
     checks.zipWithIndex.map: (check, i) =>
       val findings =
         KeyedFinding.forAgent(
+          round,
           firstAgentIndex + i,
           FindingOrigin.Gate(GateSource.Check(check.name)),
           check.evaluate().findings
@@ -912,6 +916,7 @@ private[review] class ReviewFixLoop(
     * rejected as not a problem.
     */
   private def evaluate(
+      round: ReviewRound,
       state: ReviewLoopState,
       selectRound: List[ReviewBatch] -> List[RosterEntry],
       open: List[OpenFinding],
@@ -930,7 +935,7 @@ private[review] class ReviewFixLoop(
     // Before the fan-out, so a check timing or building the code doesn't compete
     // with lint and the reviewers. Keyed after the reviewers and the lint gate,
     // the order the fixer is handed them in.
-    val checkFindings = runChecks(active.size + lintGate.size)
+    val checkFindings = runChecks(round, active.size + lintGate.size)
     // The same names the per-agent Steps use, in selection order with the lint
     // gate last; those Steps arrive in completion order, not this one.
     val agentNames =
@@ -949,7 +954,7 @@ private[review] class ReviewFixLoop(
       ctx.emit(
         OrcaEvent.Step("reviewer selection returned no reviewers this round")
       )
-    val reviewed = runReviewersAndLint(active, state, open, notAProblem)
+    val reviewed = runReviewersAndLint(round, active, state, open, notAProblem)
     reviewed.copy(gateFindings = reviewed.gateFindings ++ checkFindings)
 
   // Routed through the durable [[FlowSession]] door: a coder whose backend
@@ -1110,9 +1115,14 @@ private[review] class ReviewFixLoop(
       // in round one. Not split per reviewer — a [[FixOutcome]] doesn't say
       // which reviewer reported what. `rejected` is what was rejected as not
       // a problem, by the fixer or at triage, shown to the reviewers as well.
-      val evaluated = evaluate(state, selectRound, accumulated, rejected)
+      val evaluated = evaluate(
+        ReviewRound(tag, round),
+        state,
+        selectRound,
+        accumulated,
+        rejected
+      )
       val identified = IdentifiedFinding.identify(
-        round = round,
         open = accumulated,
         findings = evaluated.reviewerFindings ++ evaluated.gated
       )
@@ -1270,9 +1280,9 @@ private[review] class ReviewFixLoop(
       ws: WorkspaceWrite,
       host: Host
   ): RecheckOutcome =
-    val first = recheck(lintChat)
+    val first = recheck(ReviewRound(tag, 2), lintChat)
     val handed =
-      withoutFollowUps(identifiedGated(first, round = 2, open), open)
+      withoutFollowUps(identifiedGated(first, open), open)
     if handed.isEmpty then
       RecheckOutcome(
         reported = Set.empty,
@@ -1289,7 +1299,7 @@ private[review] class ReviewFixLoop(
       // A declined finding stays open only if the last run still reports it.
       val judged = scoped.resolved ++ scoped.refusedOpen.map(_.id)
       val rejected = scoped.notAProblem.map(_.rejected)
-      val last = recheck(first.lintChat)
+      val last = recheck(ReviewRound(tag, 3), first.lintChat)
       RecheckOutcome(
         reported,
         judged,
@@ -1307,7 +1317,7 @@ private[review] class ReviewFixLoop(
   ): List[OpenFinding] =
     if last.isClean then Nil
     else
-      val stillFailing = identifiedGated(last, round = 3, open)
+      val stillFailing = identifiedGated(last, open)
       // Findings of one defect from two sources share an id; the record keeps
       // one entry for it, naming both.
       val sourcesOf = gateSourcesOf(stillFailing)
@@ -1326,33 +1336,34 @@ private[review] class ReviewFixLoop(
         .distinctBy(_.id)
         .map(f => f.open(OpenReason.StillFailing(sourcesOf(f.id))))
 
-  /** What `run` reported, given ids against `open` as round `round`'s.
+  /** What `run` reported, given ids against `open`.
     *
     * A re-check's first run's ids name what the scoped fix turn judged, which
-    * leaves the open set; the last run's become the `StillFailing` entries.
-    * They number their findings as rounds 2 and 3, so an id the last run mints
-    * never names a finding the scoped turn answered. One `identify` over every
-    * source, as in a round, so findings of one defect from two sources share an
-    * id.
+    * leaves the open set; the last run's become the `StillFailing` entries. The
+    * two runs are rounds 2 and 3, so an id the last run mints never names a
+    * finding the scoped turn answered. One `identify` over every source, as in
+    * a round, so findings of one defect from two sources share an id.
     */
   private def identifiedGated(
       run: Recheck,
-      round: Int,
       open: List[OpenFinding]
   ): List[IdentifiedFinding] =
     IdentifiedFinding.identify(
-      round = round,
       open = open,
       findings = run.sources.flatMap(_.findings)
     )
 
-  /** Run the checks, then the lint gate, over the tree as it is now — both
-    * orders as in a round: checks run first, lint's findings come before
-    * theirs. `lintChat` is a lint conversation safe to resume, if any; the
-    * result carries the one this run hands back.
+  /** Run the checks, then the lint gate, over the tree as it is now, keying
+    * what they report as `round`'s — both orders as in a round: checks run
+    * first, lint's findings come before theirs. `lintChat` is a lint
+    * conversation safe to resume, if any; the result carries the one this run
+    * hands back.
     */
-  private def recheck(lintChat: Option[Lint.Summariser])(using Host): Recheck =
-    val checked = runChecks(firstAgentIndex = lintGate.size)
+  private def recheck(
+      round: ReviewRound,
+      lintChat: Option[Lint.Summariser]
+  )(using Host): Recheck =
+    val checked = runChecks(round, firstAgentIndex = lintGate.size)
     lintGate match
       case None       => Recheck(checked, lintChat = None)
       case Some(gate) =>
@@ -1362,6 +1373,7 @@ private[review] class ReviewFixLoop(
           ReviewLoopPrompts.SummariseLint
         )
         val linted = KeyedFinding.forAgent(
+          round,
           0,
           FindingOrigin.Gate(GateSource.Lint),
           report.result.findings

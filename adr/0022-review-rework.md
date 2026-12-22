@@ -137,6 +137,17 @@ runs show the token waste.
 > plan-choice rule (part 3) lives only in the reviewer prompts.
 > `ScopeArbiter.rule` and `ReviewFixLoop.fixTurn` own it.
 
+> **Amendment (2026-12-22).** A finding id names one finding across the whole
+> run, not just one loop or round: each review prefixes its ids with a random
+> `LoopTag` (`4f9c2a1b.R1.I2.1`). A round's report is shown, and handed to the
+> arbiter and the fixer, under a key of that round. A new finding's key becomes
+> its `FindingId`; a re-report of an open finding gets a new key but keeps the
+> id, which is what is recorded and what `reopens` names. So one finding can go
+> by several keys, but no key or id names two. A counter kept across loops
+> was rejected: to stay unambiguous after a resume it would have to survive both
+> the failure teardown's reset and a fresh clone, so it would need storing in
+> the progress log and in the event log.
+
 No existing ADR specified the gate, so part 1 amends nothing.
 
 ### 2. Review shape: one pass per task, one verification pass per run

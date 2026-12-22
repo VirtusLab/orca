@@ -213,7 +213,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     val prompt = reRendered(
       List(
         OpenFinding(
-          FindingId("R1.I1.1"),
+          FindingId("abc12345.R1.I1.1"),
           Title("rename the field"),
           OpenReason.NoFixes,
           None
@@ -233,7 +233,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     val prompt = reRendered(
       List(
         OpenFinding(
-          FindingId("R1.I1.1"),
+          FindingId("abc12345.R1.I1.1"),
           Title("rename the field"),
           OpenReason.Declined("the name is on our API"),
           None
@@ -241,7 +241,9 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
       )
     )
     assert(
-      prompt.contains("- [R1.I1.1] rename the field: the name is on our API"),
+      prompt.contains(
+        "- [abc12345.R1.I1.1] rename the field: the name is on our API"
+      ),
       prompt
     )
     assert(
@@ -294,7 +296,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     val prompt = reRendered(
       List(
         OpenFinding(
-          FindingId("R1.I2.3"),
+          FindingId("abc12345.R1.I2.3"),
           Title("leaks a handle"),
           OpenReason.NoFixes,
           None
@@ -307,7 +309,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     val prompt = reRendered(
       List(
         OpenFinding(
-          FindingId("R1.I2.3"),
+          FindingId("abc12345.R1.I2.3"),
           Title("leaks a handle"),
           OpenReason.NoFixes,
           Some(Location("Foo.scala", Some(7)))
@@ -388,13 +390,13 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     val prompt = reRendered(
       List(
         OpenFinding(
-          FindingId("R1.I1.1"),
+          FindingId("abc12345.R1.I1.1"),
           Title("rename the field"),
           OpenReason.Declined("the name is on our API"),
           None
         ),
         OpenFinding(
-          FindingId("R1.I1.2"),
+          FindingId("abc12345.R1.I1.2"),
           Title("add a cache"),
           OpenReason.OutOfScope("the user asked for a median only"),
           None
@@ -405,13 +407,13 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
       prompt.substring(prompt.indexOf("in the backlog as follow-ups"))
     assert(
       followUps.contains(
-        "- [R1.I1.2] add a cache: the user asked for a median only"
+        "- [abc12345.R1.I1.2] add a cache: the user asked for a median only"
       ),
       prompt
     )
-    assert(!followUps.contains("R1.I1.1"), prompt)
+    assert(!followUps.contains("abc12345.R1.I1.1"), prompt)
     assert(
-      prompt.indexOf("[R1.I1.2]") > prompt.indexOf(
+      prompt.indexOf("[abc12345.R1.I1.2]") > prompt.indexOf(
         "in the backlog as follow-ups"
       ),
       prompt
@@ -445,7 +447,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     val prompt = reRendered(
       open = List(
         OpenFinding(
-          FindingId("R1.I1.2"),
+          FindingId("abc12345.R1.I1.2"),
           Title("null check"),
           OpenReason.OutOfScope("later"),
           None
@@ -455,7 +457,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         List(RejectedFinding(Title("null check"), None, "never null"))
     )
     assert(
-      prompt.contains("- [R1.I1.2] null check: later") &&
+      prompt.contains("- [abc12345.R1.I1.2] null check: later") &&
         prompt.contains("- null check: never null") &&
         TextUtil
           .collapseWhitespace(prompt)

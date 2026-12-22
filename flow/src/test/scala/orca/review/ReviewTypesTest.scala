@@ -47,6 +47,7 @@ class ReviewTypesTest extends munit.FunSuite:
     val request = FixRequest(
       instructions = "fix these",
       findings = KeyedFinding.forAgent(
+        testRound(1),
         0,
         FindingOrigin.Reviewer,
         List(
@@ -72,6 +73,7 @@ class ReviewTypesTest extends munit.FunSuite:
     val request = FixRequest(
       instructions = "fix these",
       findings = KeyedFinding.forAgent(
+        testRound(1),
         0,
         FindingOrigin.Reviewer,
         List(
@@ -90,7 +92,7 @@ class ReviewTypesTest extends munit.FunSuite:
         .serialize(request)
         .startsWith(
           s"fix these\n\n${FixOutcome.ReplyFormat}\n\n" +
-            "Findings to fix:\nI1.1 Leaks a handle"
+            "Findings to fix:\nabc12345.R1.I1.1 Leaks a handle"
         ),
       summon[AgentInput[FixRequest]].serialize(request)
     )
@@ -99,6 +101,7 @@ class ReviewTypesTest extends munit.FunSuite:
     "the scope prompt puts the request and task above the findings to triage"
   ):
     val keyed = KeyedFinding.forAgent(
+      testRound(1),
       0,
       FindingOrigin.Reviewer,
       List(
@@ -121,7 +124,8 @@ class ReviewTypesTest extends munit.FunSuite:
           orca.gitref.CommitHash.from("abc1234").get
         ),
         recorded = Nil,
-        findings = keyed.map(k => IdentifiedFinding(FindingId("R1.I1.1"), k))
+        findings =
+          keyed.map(k => IdentifiedFinding(FindingId("abc12345.R1.I1.1"), k))
       )
     )
     assert(
@@ -132,7 +136,7 @@ class ReviewTypesTest extends munit.FunSuite:
           "Everything this run has changed since commit abc1234, committed " +
           "or not, including the fixer's latest edits:\n\n" +
           "```diff\n+val foo = 1\n```\n\n" +
-          "Findings to triage:\nI1.1 Add a cache\n    lookups repeat"
+          "Findings to triage:\nabc12345.R1.I1.1 Add a cache\n    lookups repeat"
       ),
       text
     )
@@ -170,7 +174,7 @@ class ReviewTypesTest extends munit.FunSuite:
     val original = OpenFindings(
       List(
         OpenFinding(
-          FindingId("R1.I1.1"),
+          FindingId("abc12345.R1.I1.1"),
           Title("Null check missing"),
           OpenReason.OutOfScope("the request is about the CLI flags"),
           None

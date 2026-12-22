@@ -1,6 +1,6 @@
 package orca.review
 
-import orca.testkit.Effects.given
+import orca.review.ReviewLoopFixture.given
 import orca.{Configured, FlowContext, InStage}
 import orca.effect.Host
 import orca.plan.Title
@@ -63,6 +63,34 @@ class ReviewCheckTest extends munit.FunSuite:
     assertEquals(result, OpenFindings.empty)
     assert(check.exhausted, "the check must run again after the fix")
 
+  test("a check failing in two rounds gets a key per round"):
+    // With no reviewer or lint gate, the check is all that marks the rounds.
+    val run = ReviewLoopFixture.run(new EventDispatcher(Nil))
+    import run.given
+    val slow = ReviewResult(List(finding("too slow")))
+    val fixed = FixOutcome(
+      fixed = List(Title("too slow")),
+      declined = Nil,
+      notAProblem = Nil
+    )
+    val coder = new FakeAgent("coder", outputs = List(fixed, fixed))
+    val _ = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(coder),
+      reviewers = Nil,
+      task = titled("speed it up"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      formatCommands = Configured.Off,
+      lint = Configured.Off,
+      checks =
+        List(new ScriptedCheck("bench", List(slow, slow, ReviewResult.empty)))
+    )
+    assertEquals(
+      coder.seenPrompts.map(p =>
+        List("abc12345.R1.I1.1", "abc12345.R2.I1.1").filter(p.contains)
+      ),
+      List(List("abc12345.R1.I1.1"), List("abc12345.R2.I1.1"))
+    )
+
   test("checks run after formatting and before the reviewers"):
     val run = ReviewLoopFixture.run(new EventDispatcher(Nil))
     import run.given
@@ -112,7 +140,11 @@ class ReviewCheckTest extends munit.FunSuite:
       "coder",
       outputs = List(
         FixOutcome(
-          fixed = List(Title("I1.1"), Title("I2.1"), Title("I3.1")),
+          fixed = List(
+            Title("abc12345.R1.I1.1"),
+            Title("abc12345.R1.I2.1"),
+            Title("abc12345.R1.I3.1")
+          ),
           declined = Nil,
           notAProblem = Nil
         )
@@ -130,8 +162,9 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     val fixPrompt =
       coder.seenPrompts.headOption.getOrElse(fail("the fix turn never ran"))
-    List("I1.1 rev", "I2.1 lnt", "I3.1 chk").foreach: keyed =>
-      assert(fixPrompt.contains(keyed), s"missing '$keyed' in: $fixPrompt")
+    List("abc12345.R1.I1.1 rev", "abc12345.R1.I2.1 lnt", "abc12345.R1.I3.1 chk")
+      .foreach: keyed =>
+        assert(fixPrompt.contains(keyed), s"missing '$keyed' in: $fixPrompt")
     assertEquals(result, OpenFindings.empty)
 
   test("reviewThenFix re-runs a check after its fix turn"):
@@ -204,8 +237,10 @@ class ReviewCheckTest extends munit.FunSuite:
     assertEquals(
       result.findings.map(f => (f.id, f.reason)),
       List(
-        FindingId("R3.I1.1") -> OpenReason.StillFailing(List(GateSource.Lint)),
-        FindingId("R3.I2.1") -> OpenReason.StillFailing(
+        FindingId("abc12345.R3.I1.1") -> OpenReason.StillFailing(
+          List(GateSource.Lint)
+        ),
+        FindingId("abc12345.R3.I2.1") -> OpenReason.StillFailing(
           List(GateSource.Check("bench"))
         )
       )
