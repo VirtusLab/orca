@@ -14,6 +14,9 @@ author: request bodies, user input, fetched content, and files or environment
 variables such a party can write. Name who controls the input; if only the
 operator or the author can, it is not a finding.
 
+Always report a weakness that lets such a party cause {{mandatoryCategories}},
+even where the plan chose the behaviour.
+
 ## Aspects
 
 - **Input validation**: untrusted strings used as paths, URLs, regex, SQL

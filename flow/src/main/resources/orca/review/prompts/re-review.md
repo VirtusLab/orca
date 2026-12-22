@@ -12,9 +12,9 @@ and read the code that still relies on each. Code the change set never touches i
 a finding against this change when the change is what breaks it.
 
 Everything the initial prompt said still applies: the task it described is the
-same, a planned choice is still evidence of intent and not of correctness, fix
-cost is still never a reason to withhold or soften a finding, and
-{{mandatoryCategories}} are still always reported.
+same, you still stay within your own scope, a planned choice is still evidence of
+intent and not of correctness, and fix cost is still never a reason to withhold
+or soften a finding.
 
 Where an earlier finding's suggestion offered alternatives ("do X, or document
 why Y is safe"), work out from the code which one was taken, and check that that

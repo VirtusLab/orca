@@ -20,7 +20,11 @@ findings.
 
 Report a finding only if you believe it should be fixed. Do not report a hedge, a
 hunch you did not verify, or a style opinion. If you verified it, report it —
-whether the fix is a one-line change or a rewrite.
+whether the fix is a one-line change or a rewrite. "One-line fix" describes cost:
+never withhold or soften a finding because the remedy is small.
+
+Stay within your own scope, however serious the problem: other reviewers cover
+the rest.
 
 ## What the change relaxes
 
@@ -45,11 +49,3 @@ task you mean.
 What the user asked for is what the work has to satisfy. Where that and what was
 planned differ, what the user asked for wins. Work that belongs to another task
 of the plan is not this review's to judge.
-
-## Always report these
-
-A finding whose consequence is {{mandatoryCategories}} must always be reported
-— even where the plan explicitly chose the behaviour.
-
-"One-line fix" describes cost. Never withhold or soften a finding because the
-remedy is small.
