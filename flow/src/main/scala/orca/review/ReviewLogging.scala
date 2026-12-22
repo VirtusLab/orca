@@ -52,7 +52,7 @@ private[review] object ReviewLogging:
     */
   def fix(request: FixRequest): Unit =
     log.debug(
-      s"fix prompt: findings=${request.findings.size} keys=${joined(request.findings.map(_.key))}\n${render(request)}"
+      s"fix prompt: findings=${request.findings.size} keys=${joined(request.findings.map(_.key.value))}\n${render(request)}"
     )
 
   /** The scope arbiter's call: which findings it was asked about, then the
@@ -60,7 +60,7 @@ private[review] object ReviewLogging:
     */
   def scope(request: ScopeRequest): Unit =
     log.debug(
-      s"scope arbiter prompt: findings=${joined(request.findings.map(_.keyed.key))}\n${render(request)}"
+      s"scope arbiter prompt: findings=${joined(request.findings.map(_.keyed.key.value))}\n${render(request)}"
     )
 
   /** What the scope arbiter took the project and its users to be. */

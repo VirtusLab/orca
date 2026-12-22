@@ -21,10 +21,8 @@ object FindingId:
   private[orca] def apply(s: String): FindingId = s
   extension (id: FindingId) def value: String = id
 
-  /** The id of a new finding: the key it was first reported under
-    * ([[KeyedFinding]]).
-    */
-  private[review] def reported(key: String): FindingId = key
+  /** The id of a new finding: the key it was first reported under. */
+  private[review] def reported(key: FindingKey): FindingId = key.value
 
   /** The id of the `n`-th (1-based) finding `loop` was seeded with. */
   private[review] def seed(loop: LoopTag, n: Int): FindingId =
@@ -47,3 +45,28 @@ object FindingId:
     def nullValue: FindingId = null
 
   given Schema[FindingId] = orca.json.JsonData.stringSchema[FindingId]
+
+/** Where one report of a finding appeared in a run, and the name the scope
+  * arbiter and the fixer echo for it. A finding reported again gets a new key
+  * but keeps its [[FindingId]].
+  */
+private[review] opaque type FindingKey = String
+
+private[review] object FindingKey:
+  def apply(s: String): FindingKey = s
+  extension (key: FindingKey) def value: String = key
+
+  /** The key of the `n`-th finding of a round's `agent`-th agent (both
+    * 1-based): `<loop tag>.R<round>.I<agent>.<n>`.
+    */
+  def reported(round: ReviewRound, agent: Int, n: Int): FindingKey =
+    s"${round.loop.value}.R${round.number}.I$agent.$n"
+
+  given JsonValueCodec[FindingKey] with
+    def decodeValue(in: JsonReader, default: FindingKey): FindingKey =
+      in.readString(default)
+    def encodeValue(value: FindingKey, out: JsonWriter): Unit =
+      out.writeVal(value)
+    def nullValue: FindingKey = null
+
+  given Schema[FindingKey] = orca.json.JsonData.stringSchema[FindingKey]

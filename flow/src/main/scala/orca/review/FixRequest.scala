@@ -16,7 +16,7 @@ private[review] case class FixRequest(
   * ("Duplicate of 4f9c2a.R1.I2.1") is what the reader saw on screen.
   */
 private[review] case class KeyedFinding(
-    key: String,
+    key: FindingKey,
     origin: FindingOrigin,
     finding: ReviewFinding
 ) derives JsonData
@@ -27,9 +27,8 @@ private[review] enum FindingOrigin derives JsonData:
   case Gate(source: GateSource)
 
 private[review] object KeyedFinding:
-  /** Mint the keys for one agent's findings in a round:
-    * `<loop tag>.R<round>.I<agent>.<n>`, naming one finding across the whole
-    * run ([[LoopTag]]).
+  /** Mint the keys for one agent's findings in a round. `agentIndex` is
+    * 0-based.
     *
     * The fixer copies a key exactly where it would paraphrase a title;
     * [[FixOutcome.reconcile]] resolves echoes against them. Numbering runs per
@@ -45,7 +44,7 @@ private[review] object KeyedFinding:
   ): List[KeyedFinding] =
     findings.zipWithIndex.map((finding, n) =>
       KeyedFinding(
-        s"${round.loop.value}.R${round.number}.I${agentIndex + 1}.${n + 1}",
+        FindingKey.reported(round, agent = agentIndex + 1, n = n + 1),
         origin,
         finding
       )
@@ -66,7 +65,7 @@ private[review] object FixRequest:
     * omits.
     */
   private[review] def renderFinding(
-      key: String,
+      key: FindingKey,
       finding: ReviewFinding
   ): String =
     // Exhaustive destructure: a new `ReviewFinding` field stops compiling here

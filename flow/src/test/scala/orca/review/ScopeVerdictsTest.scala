@@ -11,7 +11,7 @@ class ScopeVerdictsTest extends munit.FunSuite:
         FindingOrigin.Reviewer,
         List(finding("cache"), finding("retry"))
       )
-      .map(k => IdentifiedFinding(FindingId(k.key), k))
+      .map(k => IdentifiedFinding(FindingId.reported(k.key), k))
 
   private def ruling(title: String, reason: String): ScopeRuling =
     ScopeRuling(Title(title), reason)

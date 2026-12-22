@@ -252,6 +252,11 @@ private[review] object FixOutcome:
 
   // A key only matches when the echo doesn't continue it with another digit —
   // otherwise `I1.1` would claim a reply naming `I1.10` — or with a letter.
-  private[review] def startsWithKey(echo: String, key: String): Boolean =
-    echo.startsWith(key) &&
-      (echo.length == key.length || !echo.charAt(key.length).isLetterOrDigit)
+  private[review] def startsWithKey(
+      echo: String,
+      key: FindingKey
+  ): Boolean =
+    val prefix = key.value
+    echo.startsWith(prefix) &&
+    (echo.length == prefix.length ||
+      !echo.charAt(prefix.length).isLetterOrDigit)

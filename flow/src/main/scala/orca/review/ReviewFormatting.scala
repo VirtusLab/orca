@@ -34,7 +34,10 @@ private val WrapWidth: Int = 74
   * `description` is deliberately not rendered: the screen shows the short form,
   * and the fixer gets the long one from [[FixRequest]]'s own rendering.
   */
-private[review] def formatFinding(key: String, finding: ReviewFinding): String =
+private[review] def formatFinding(
+    key: FindingKey,
+    finding: ReviewFinding
+): String =
   val header = TextWrap.wrap(
     s"- $key ${finding.title}",
     maxWidth = WrapWidth,

@@ -12,7 +12,7 @@ class ReviewFormattingTest extends munit.FunSuite:
       suggestion = Some("stream batches instead of buffering"),
       reopens = None
     )
-    val rendered = formatFinding("abc123.R1.I1.1", real)
+    val rendered = formatFinding(FindingKey("abc123.R1.I1.1"), real)
     assert(
       rendered.startsWith(
         "- abc123.R1.I1.1 Unbounded growth in `processBatch`"
@@ -53,7 +53,7 @@ class ReviewFormattingTest extends munit.FunSuite:
       suggestion = None,
       reopens = None
     )
-    val rendered = formatFinding("abc123.R1.I1.1", fileOnly)
+    val rendered = formatFinding(FindingKey("abc123.R1.I1.1"), fileOnly)
     assert(
       rendered.contains("at src/main/Foo.scala") &&
         !rendered.contains("src/main/Foo.scala:"),
