@@ -94,7 +94,9 @@ kept when the loop reviews again: a reviewer reports it again if it is still
 real.
 
 The arbiter gets the user's request, the task, the run's change set, the
-follow-ups and open findings already recorded, and the new findings. A
+follow-ups and open findings already recorded, the findings rejected as not a
+problem, and the new findings. A reviewer can dispute a rejection by reporting
+the finding again, and the arbiter weighs its argument against the reason. A
 follow-up is an open finding, listed in its own section, with the
 arbiter's reason. A follow-up is final: a later report
 of it, by a reviewer or a gate, never reaches the fixer. Hand the result to the

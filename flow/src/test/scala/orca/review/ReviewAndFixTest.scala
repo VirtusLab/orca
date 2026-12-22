@@ -1902,6 +1902,41 @@ class ReviewAndFixTest extends munit.FunSuite:
       sent
     )
 
+  test("the scope arbiter is shown what it closed in an earlier round"):
+    val run = freshRun
+    import run.given
+    val scopeArbiter = arbiter(
+      triagedAs(followUps = Nil, dropped = List("I1.1 nit" -> "wrong")),
+      triagedAs(followUps = Nil, dropped = List("I1.1 nit" -> "still wrong"))
+    )
+    val _ = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent("coder", outputs = List(cacheFixed))
+      ),
+      reviewers = List(
+        asReviewer(
+          new FakeAgent(
+            "r",
+            outputs = List(
+              ReviewResult(List(finding("nit"), finding("cache"))),
+              ReviewResult(List(finding("nit")))
+            )
+          )
+        )
+      ),
+      task = titled("build the widget"),
+      scopeArbiter = Some(scopeArbiter.agent),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    val sent = scopeArbiter.seenPrompts.lift(1).getOrElse("")
+    assert(
+      sent.contains(
+        "Findings closed earlier, each with its reason:\n- nit: wrong\n\n"
+      ),
+      sent
+    )
+
   test("a re-report of an open finding is not triaged again"):
     val scopeArbiter = new FakeAgent("arbiter")
     val _ = oneFixTurnLoop(
