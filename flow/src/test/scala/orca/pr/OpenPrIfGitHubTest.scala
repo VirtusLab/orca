@@ -64,7 +64,8 @@ class OpenPrIfGitHubTest extends FunSuite:
         None
       )
     ),
-    skipped = None
+    skipped = None,
+    notAProblem = Nil
   )
 
   /** A base a test expects never to be resolved. */

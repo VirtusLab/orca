@@ -514,11 +514,15 @@ object FlowCanary:
             reviewers = allReviewers(claude),
             task = Task(epic.title, epic.goal),
             maxFixTurns = 3,
-            priorOpenFindings = tasks.flatMap(_.findings)
+            priorReviews = tasks
           )
       val _ = openPrIfGitHub(
         summarisingAgent = claude.haiku,
-        openFindings = OpenFindings(perEpic.flatMap(_.findings), skipped = None)
+        openFindings = OpenFindings(
+          perEpic.flatMap(_.findings),
+          skipped = None,
+          notAProblem = perEpic.flatMap(_.notAProblem)
+        )
       )
 
   /** `resolve.sc`: optional issue → triage → reject comment, or reproduce /

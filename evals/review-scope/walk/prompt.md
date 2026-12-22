@@ -1,0 +1,1 @@
+Add an `-r` option to bigfiles.py: it also looks in subdirectories, at any depth, and shows each file's path relative to <dir>. The listing, `-n` and the total line work as before, over all files found. Add a unit test for it in tests/test_bigfiles.py. Run the tests with `python3 -m unittest discover -s tests -t .`.

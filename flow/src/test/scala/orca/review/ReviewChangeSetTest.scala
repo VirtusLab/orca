@@ -66,7 +66,13 @@ class ReviewChangeSetTest extends munit.FunSuite:
     val late = new FakeAgent("late", outputs = List(ReviewResult.empty))
     val coder = new FakeAgent(
       "coder",
-      outputs = List(FixOutcome(List(Title("real bug")), Nil)),
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("real bug")),
+          declined = Nil,
+          notAProblem = Nil
+        )
+      ),
       onRun = () => commit(run.dir, "fixed.scala", "object Fixed")
     )
     val lateJoiner = selector: (all, history) =>
@@ -77,6 +83,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(early), asReviewer(late)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = lateJoiner
       )
     val prompt = firstPromptOf(late)
@@ -94,7 +101,13 @@ class ReviewChangeSetTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs = List(FixOutcome(List(Title("real bug")), Nil)),
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("real bug")),
+          declined = Nil,
+          notAProblem = Nil
+        )
+      ),
       onRun = () => commit(run.dir, "fixed.scala", "object Fixed")
     )
     import run.given
@@ -103,6 +116,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val resumePrompt = reviewer.seenPrompts
@@ -122,7 +136,13 @@ class ReviewChangeSetTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs = List(FixOutcome(List(Title("real bug")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("real bug")),
+          declined = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     import run.given
     stage("implement the widget"):
@@ -130,6 +150,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound,
         diff = ReviewDiff.InFile("change.diff", List("pinned.scala"))
       )
@@ -155,7 +176,13 @@ class ReviewChangeSetTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs = List(FixOutcome(List(Title("real bug")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("real bug")),
+          declined = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     import run.given
     stage("implement the widget"):
@@ -163,6 +190,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val resumePrompt = reviewer.seenPrompts
@@ -195,7 +223,13 @@ class ReviewChangeSetTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs = List(FixOutcome(List(Title("real bug")), Nil)),
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("real bug")),
+          declined = Nil,
+          notAProblem = Nil
+        )
+      ),
       onRun = () => commit(run.dir, "big.scala", big)
     )
     import run.given
@@ -204,6 +238,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val resumePrompt = reviewer.seenPrompts
@@ -227,7 +262,13 @@ class ReviewChangeSetTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs = List(FixOutcome(List(Title("real bug")), Nil)),
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("real bug")),
+          declined = Nil,
+          notAProblem = Nil
+        )
+      ),
       onRun = () => commit(run.dir, "fix.scala", "object Fix")
     )
     import run.given
@@ -237,6 +278,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val resumePrompt = reviewer.seenPrompts
@@ -268,7 +310,13 @@ class ReviewChangeSetTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs = List.fill(2)(FixOutcome(List(Title("real bug")), Nil)),
+      outputs = List.fill(2)(
+        FixOutcome(
+          fixed = List(Title("real bug")),
+          declined = Nil,
+          notAProblem = Nil
+        )
+      ),
       onRun = () => if !os.exists(dir / file) then commit(dir, file, content)
     )
     (reviewer, coder)
@@ -289,6 +337,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val lastPrompt = reviewer.seenPrompts
@@ -312,6 +361,7 @@ class ReviewChangeSetTest extends munit.FunSuite:
         coderSession = ReviewLoopFixture.coderSession(coder),
         reviewers = List(asReviewer(reviewer)),
         task = titled("build the widget"),
+        scopeArbiter = Some(fixNowArbiter),
         reviewerSelection = ReviewerSelector.allEveryRound
       )
     val lastPrompt = reviewer.seenPrompts

@@ -48,9 +48,11 @@ with the reviewers' findings.
 
 Checks run one at a time, after the format commands and before the reviewers
 and the lint gate, so a check that builds or times the code has the machine to
-itself. A check must not modify sources. Keep a finding's title the same across
-rounds and put the measurements in its description, because the loop matches a
-check's finding to the one it already holds by its title and file.
+itself. A check must not modify sources. Keep a finding's title and location
+the same across rounds and put the measurements in its description: the loop
+matches a check's finding to the one it already holds by its title and full
+location, or else by its title and file, when it is the only open finding with
+that title in the file. A finding whose title changes is a new one.
 
 With no reviewers at all, the loop just evaluates the check and fixes. For
 example:
@@ -104,5 +106,5 @@ only, pass `lint = Configured.Off`.
 
 `OpenFinding.custom(title, reason, location)` is an open finding that a flow
 records itself, for example when a gate it runs outside the loop still fails.
-Add it to the `OpenFindings` handed to the PR step, or pass it in
-`priorOpenFindings` so that a loop's reviewers see it.
+Add it to the `OpenFindings` handed to the PR step, or to one passed in
+`priorReviews` so that a loop's reviewers see it.

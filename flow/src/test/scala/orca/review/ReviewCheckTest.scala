@@ -43,7 +43,13 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs = List(FixOutcome(List(Title("too slow")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("too slow")),
+          declined = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val result = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -104,8 +110,13 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs =
-        List(FixOutcome(List(Title("I1.1"), Title("I2.1"), Title("I3.1")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("I1.1"), Title("I2.1"), Title("I3.1")),
+          declined = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val result = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -135,7 +146,13 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     val coder = new FakeAgent(
       "coder",
-      outputs = List(FixOutcome(List(Title("too slow")), Nil))
+      outputs = List(
+        FixOutcome(
+          fixed = List(Title("too slow")),
+          declined = Nil,
+          notAProblem = Nil
+        )
+      )
     )
     val result = reviewThenFix(
       coderSession = ReviewLoopFixture.coderSession(coder),
@@ -164,8 +181,16 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(List(Title("too slow")), Nil),
-        FixOutcome(List(Title("too slow"), Title("lint broke")), Nil)
+        FixOutcome(
+          fixed = List(Title("too slow")),
+          declined = Nil,
+          notAProblem = Nil
+        ),
+        FixOutcome(
+          fixed = List(Title("too slow"), Title("lint broke")),
+          declined = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewThenFix(
@@ -179,8 +204,10 @@ class ReviewCheckTest extends munit.FunSuite:
     assertEquals(
       result.findings.map(f => (f.id, f.reason)),
       List(
-        FindingId("R2.I1.1") -> OpenReason.StillFailing(List("lint")),
-        FindingId("R2.I2.1") -> OpenReason.StillFailing(List("bench"))
+        FindingId("R3.I1.1") -> OpenReason.StillFailing(List(GateSource.Lint)),
+        FindingId("R3.I2.1") -> OpenReason.StillFailing(
+          List(GateSource.Check("bench"))
+        )
       )
     )
     assert(check.exhausted, "the check must run in the round and twice after")
@@ -198,8 +225,16 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(List(Title("broke")), Nil),
-        FixOutcome(List(Title("broke")), Nil)
+        FixOutcome(
+          fixed = List(Title("broke")),
+          declined = Nil,
+          notAProblem = Nil
+        ),
+        FixOutcome(
+          fixed = List(Title("broke")),
+          declined = Nil,
+          notAProblem = Nil
+        )
       )
     )
     val result = reviewThenFix(
@@ -212,5 +247,9 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     assertEquals(
       result.findings.map(_.reason),
-      List(OpenReason.StillFailing(List("lint", "bench")))
+      List(
+        OpenReason.StillFailing(
+          List(GateSource.Lint, GateSource.Check("bench"))
+        )
+      )
     )

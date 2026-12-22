@@ -1,7 +1,5 @@
 package orca.review
 
-import orca.plan.Title
-
 /** A round's finding with the [[FindingId]] the loop tracks it under across
   * rounds, alongside the key its fix turn names it by.
   */
@@ -18,34 +16,65 @@ private[review] case class IdentifiedFinding(
 private[review] object IdentifiedFinding:
   /** `prior` given ids of this loop's own, one per defect: each loop mints ids
     * from round one, so what two loops left open can share an id, and a defect
-    * two loops left open — same title and location — is one entry, with the
-    * latest reason.
+    * two loops left open — same title and location — is one entry, its records
+    * folded in order ([[refreshedEntry]]).
     */
   def withSeedIds(prior: List[OpenFinding]): List[OpenFinding] =
-    val latest = prior.map(f => defect(f.title, f.location) -> f).toMap
+    val byDefect = prior.groupBy(_.defect)
     prior
-      .map(f => defect(f.title, f.location))
+      .map(_.defect)
       .distinct
       .zipWithIndex
-      .map((d, i) => latest(d).copy(id = FindingId.seed(i + 1)))
+      .map((d, i) =>
+        byDefect(d)
+          .reduceLeft((earlier, latest) =>
+            refreshedEntry(earlier = earlier, latest = latest)
+          )
+          .copy(id = FindingId.seed(i + 1))
+      )
 
   /** Give each of one round's findings its id.
     *
     * A finding takes the id of the open entry it reopens: the one its `reopens`
-    * names, or else the sole open entry with the same title in the same file,
-    * for a reviewer that re-reports without naming the id — unless findings of
-    * different defects in the round all claim that entry; then none takes it by
-    * title. Findings with the same title and location are one defect and share
-    * an id: the entry any of them reopens, or else a new one.
+    * names, or else the sole open entry that is the same defect — unless a
+    * finding of a different defect names that entry. A gated finding also takes
+    * the sole open entry with its title in its file, so it keeps its id when a
+    * fix moves its line — unless a finding of a different defect claims that
+    * entry too. A reviewed finding at another location takes an open id only
+    * through `reopens`: it may re-report a rejected finding, which must not
+    * take the id of an unrelated entry with the same title. Findings with the
+    * same title and location are one defect and share an id: the entry any of
+    * them reopens, or else a new one.
     */
   def identify(
       round: Int,
       open: List[OpenFinding],
-      keyed: List[KeyedFinding]
+      findings: List[KeyedFinding]
   ): List[IdentifiedFinding] =
-    val idOfDefect = keyed
-      .map(k => k -> reopened(open, keyed.map(_.finding), k.finding))
-      .groupBy((k, _) => defectOf(k.finding))
+    def named(k: KeyedFinding): Option[FindingId] =
+      k.finding.reopens.filter(id => open.exists(_.id == id))
+    def sameDefect(k: KeyedFinding): Option[FindingId] =
+      soleEntryOfDefect(open, k.finding)
+    def inFile(k: KeyedFinding): Option[FindingId] =
+      k.origin match
+        case FindingOrigin.Gate(_)  => soleEntryWithTitleInFile(open, k.finding)
+        case FindingOrigin.Reviewer => None
+    def anyClaim(k: KeyedFinding): List[FindingId] =
+      (named(k) ++ sameDefect(k) ++ inFile(k)).toList
+    def claimedByAnotherDefect(
+        k: KeyedFinding,
+        claims: KeyedFinding => Iterable[FindingId]
+    )(id: FindingId): Boolean =
+      findings.exists(o =>
+        o.finding.defect != k.finding.defect && claims(o).exists(_ == id)
+      )
+    def reopened(k: KeyedFinding): Option[FindingId] =
+      named(k)
+        .orElse(sameDefect(k).filterNot(claimedByAnotherDefect(k, named)))
+        .orElse(inFile(k).filterNot(claimedByAnotherDefect(k, anyClaim)))
+    val idOfDefect = findings
+      .map(k => k -> reopened(k))
+      .groupBy((k, _) => k.finding.defect)
       .view
       .mapValues: copies =>
         // A new id is minted from the first copy's key.
@@ -55,30 +84,15 @@ private[review] object IdentifiedFinding:
             val (first, _) = copies.head
             FindingId.reported(round, first.key)
       .toMap
-    keyed.map(k => IdentifiedFinding(idOfDefect(defectOf(k.finding)), k))
+    findings.map(k => IdentifiedFinding(idOfDefect(k.finding.defect), k))
 
-  /** The open entry `finding` reopens; `roundFindings` decide whether a title
-    * match is contested.
-    */
-  private def reopened(
+  private def soleEntryOfDefect(
       open: List[OpenFinding],
-      roundFindings: List[ReviewFinding],
       finding: ReviewFinding
   ): Option[FindingId] =
-    def named(f: ReviewFinding): Option[FindingId] =
-      f.reopens.filter(id => open.exists(_.id == id))
-    def uncontested(id: FindingId): Boolean =
-      roundFindings
-        .filter(f =>
-          named(f).contains(id) ||
-            soleEntryWithTitleInFile(open, f).contains(id)
-        )
-        .map(defectOf)
-        .distinct
-        .size == 1
-    named(finding).orElse(
-      soleEntryWithTitleInFile(open, finding).filter(uncontested)
-    )
+    open.filter(o => o.defect == finding.defect) match
+      case List(only) => Some(only.id)
+      case _          => None
 
   private def soleEntryWithTitleInFile(
       open: List[OpenFinding],
@@ -90,13 +104,3 @@ private[review] object IdentifiedFinding:
     ) match
       case List(only) => Some(only.id)
       case _          => None
-
-  private def defectOf(f: ReviewFinding): (String, Option[Location]) =
-    defect(f.title, f.location)
-
-  /** What makes two findings one defect. */
-  private def defect(
-      title: Title,
-      location: Option[Location]
-  ): (String, Option[Location]) =
-    (normalisedTitle(title.value), location)

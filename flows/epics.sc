@@ -21,7 +21,7 @@ flow(OrcaArgs(args)):
       fail("The planner produced no epics; re-run to plan again, or reword the prompt")
     planned
 
-  val epicOpenFindings =
+  val epicReviews =
     for epic <- roadmap.epics yield
       stage(s"Epic: ${epic.title}"):
         val plan = stage("Plan"):
@@ -31,7 +31,7 @@ flow(OrcaArgs(args)):
             .value
         val seed = s"${roadmap.brief}\n\n---\n\n${plan.brief}"
 
-        val taskOpenFindings =
+        val taskReviews =
           for task <- plan.tasks yield
             stage(s"Task: ${task.title}"):
               val session = codingAgent.session("implementer", seed = seed)
@@ -49,7 +49,7 @@ flow(OrcaArgs(args)):
           reviewers = allReviewers(reviewAgent),
           task = Task(epic.title, epic.goal),
           maxFixTurns = 3,
-          priorOpenFindings = taskOpenFindings.flatMap(_.findings)
+          priorReviews = taskReviews
         )
 
   stage("Update documentation"):
@@ -69,7 +69,7 @@ flow(OrcaArgs(args)):
       task = Task(Title("The whole planned change"), roadmap.description),
       diff = ReviewDiff.WholeRun,
       maxFixTurns = 5,
-      priorOpenFindings = epicOpenFindings.flatMap(_.findings)
+      priorReviews = epicReviews
     )
 
   openPrIfGitHub(

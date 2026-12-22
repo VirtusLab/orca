@@ -206,6 +206,37 @@ class BuiltInFlowsTest extends munit.FunSuite:
       assert(text.contains("openFindings = openFindings"), name)
       assert(text.contains("val openFindings = stage("), name)
 
+  /** Each loop that gets an earlier review's results: the flow, the text its
+    * `reviewAndFixLoop(...)` call follows, and the results it is handed.
+    */
+  private val reviewHandoffs: List[(String, String, String)] = List(
+    ("implement.sc", "\"Final review\"", "taskReviews"),
+    ("resolve.sc", "\"Final review\"", "taskReviews"),
+    ("epics.sc", "\"epic-fixer\"", "taskReviews"),
+    ("epics.sc", "\"Final review\"", "epicReviews")
+  )
+
+  /** Whether `call` passes `priorReviews = value` on a line of its own, so a
+    * commented-out argument does not count.
+    */
+  private def passesPriorReviews(call: String, value: String): Boolean =
+    call.linesIterator.exists(
+      _.trim.stripSuffix(",") == s"priorReviews = $value"
+    )
+
+  reviewHandoffs.foreach: (name, anchor, results) =>
+    test(s"$name's loop after $anchor gets the earlier reviews"):
+      val text = resourceText(name)
+      val at = text.indexOf(anchor)
+      assert(at >= 0, s"$name has no $anchor")
+      val open = text.indexOf("reviewAndFixLoop(", at)
+      assert(open >= 0, s"$name has no reviewAndFixLoop after $anchor")
+      val call = callAt(text, open)
+      assert(
+        passesPriorReviews(call = call, value = results),
+        s"expected `priorReviews = $results` in $call"
+      )
+
   private def withTempHome(body: os.Path => Unit): Unit =
     val home = os.temp.dir(prefix = "orca-built-in-flows-test")
     try body(home)

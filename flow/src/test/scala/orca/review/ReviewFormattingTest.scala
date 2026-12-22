@@ -31,7 +31,11 @@ class ReviewFormattingTest extends munit.FunSuite:
     // findings are I2.n — that is what the fixer echoes back.
     val rendered = formatReviewerOutcome(
       "second",
-      KeyedFinding.forAgent(1, List(finding("x"), finding("y")))
+      KeyedFinding.forAgent(
+        1,
+        FindingOrigin.Reviewer,
+        List(finding("x"), finding("y"))
+      )
     )
     assert(rendered.contains("- I2.1 x"), rendered)
     assert(rendered.contains("- I2.2 y"), rendered)
@@ -52,3 +56,47 @@ class ReviewFormattingTest extends munit.FunSuite:
         !rendered.contains("src/main/Foo.scala:"),
       s"expected a file-only location with no line; got: $rendered"
     )
+
+  test("formatOpenFindings splits open, follow-ups and not-a-problem"):
+    val rendered = formatOpenFindings(
+      open = List(
+        OpenFinding(
+          FindingId("R1.I1.1"),
+          Title("Cache the parser"),
+          OpenReason.OutOfScope("not part of the request"),
+          None
+        ),
+        OpenFinding(
+          FindingId("R1.I1.2"),
+          Title("Null check missing"),
+          OpenReason.NoFixes,
+          Some(Location("src/main/Foo.scala", Some(42)))
+        )
+      ),
+      notAProblem = List(
+        RejectedFinding(
+          Title("Rename foo"),
+          Some(Location("src/main/Bar.scala", Some(7))),
+          "foo is the public name"
+        )
+      )
+    )
+    assertEquals(
+      rendered,
+      Some(
+        s"""Findings still open (1):
+           |  - Null check missing
+           |    at src/main/Foo.scala:42
+           |    ${OpenReason.NoFixes.describe}
+           |Follow-ups (1):
+           |  - Cache the parser
+           |    not part of the request
+           |Rejected as not a problem (1):
+           |  - Rename foo
+           |    at src/main/Bar.scala:7
+           |    foo is the public name""".stripMargin
+      )
+    )
+
+  test("formatOpenFindings has no block for an empty exit"):
+    assertEquals(formatOpenFindings(open = Nil, notAProblem = Nil), None)

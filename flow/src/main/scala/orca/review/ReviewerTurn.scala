@@ -36,9 +36,10 @@ private[review] object ReviewerTurn:
     * [[SessionEntry]] to pass as `stored` next round. Touches no shared state,
     * so many can run in parallel.
     *
-    * `open` is every finding still open, with its reason; a reviewer joining
-    * after round one gets them too. `round` labels the trace only. The run
-    * carries the `reviewer` cost role ([[ReviewerPrompts.Role]]).
+    * `open` is every finding still open, with its reason, and `notAProblem`
+    * every finding rejected as not a problem; a reviewer joining after round
+    * one gets both too. `round` labels the trace only. The run carries the
+    * `reviewer` cost role ([[ReviewerPrompts.Role]]).
     */
   def run(
       e: RosterEntry,
@@ -46,6 +47,7 @@ private[review] object ReviewerTurn:
       current: DiffSample,
       framing: ReviewFraming,
       open: List[OpenFinding],
+      notAProblem: List[RejectedFinding],
       round: Int
   )(using InStage, Host): (ReviewResult, SessionEntry) =
     val (chat, delivery) = stored match
@@ -55,7 +57,7 @@ private[review] object ReviewerTurn:
           e.agent.withRole(ReviewerPrompts.Role).chat(),
           DiffDelivery.first(current)
         )
-    val prompt = promptFor(delivery.message, framing, open)
+    val prompt = promptFor(delivery.message, framing, open, notAProblem)
     ReviewLogging.review(e.name.value, round, delivery.message, prompt)
     val result =
       chat.resultAs[ReviewResult].autonomous.run(prompt, PromptEvent.Suppress)
@@ -64,7 +66,8 @@ private[review] object ReviewerTurn:
   private def promptFor(
       message: DiffMessage,
       framing: ReviewFraming,
-      open: List[OpenFinding]
+      open: List[OpenFinding],
+      notAProblem: List[RejectedFinding]
   ): String =
     message match
       case DiffMessage.Initial(sample) =>
@@ -73,7 +76,8 @@ private[review] object ReviewerTurn:
           userRequest = framing.userRequest,
           diff = sample.text,
           coverage = framing.coverage,
-          open = open
+          open = open,
+          notAProblem = notAProblem
         )
       case DiffMessage.ReReview(changes) =>
-        ReviewLoopPrompts.reReview(changes, open)
+        ReviewLoopPrompts.reReview(changes, open, notAProblem)

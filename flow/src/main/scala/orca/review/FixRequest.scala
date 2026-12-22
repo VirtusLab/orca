@@ -15,8 +15,16 @@ private[review] case class FixRequest(
   * and the fix prompt, so what the fixer names in its prose ("Fix I2.1") is
   * what the reader saw on screen.
   */
-private[review] case class KeyedFinding(key: String, finding: ReviewFinding)
-    derives JsonData
+private[review] case class KeyedFinding(
+    key: String,
+    origin: FindingOrigin,
+    finding: ReviewFinding
+) derives JsonData
+
+/** Who reported a finding: a reviewer, or a gate. */
+private[review] enum FindingOrigin derives JsonData:
+  case Reviewer
+  case Gate(source: GateSource)
 
 private[review] object KeyedFinding:
   /** Mint the keys for one agent's findings in a round.
@@ -29,10 +37,11 @@ private[review] object KeyedFinding:
     */
   def forAgent(
       agentIndex: Int,
+      origin: FindingOrigin,
       findings: List[ReviewFinding]
   ): List[KeyedFinding] =
     findings.zipWithIndex.map((finding, n) =>
-      KeyedFinding(s"I${agentIndex + 1}.${n + 1}", finding)
+      KeyedFinding(s"I${agentIndex + 1}.${n + 1}", origin, finding)
     )
 
 private[review] object FixRequest:
@@ -49,7 +58,10 @@ private[review] object FixRequest:
     * display rendering: the fixer needs the description, which the screen form
     * omits.
     */
-  private def renderFinding(key: String, finding: ReviewFinding): String =
+  private[review] def renderFinding(
+      key: String,
+      finding: ReviewFinding
+  ): String =
     // Exhaustive destructure: a new `ReviewFinding` field stops compiling here
     // until this prompt decides what to do with it.
     val ReviewFinding(title, description, location, suggestion, _) = finding

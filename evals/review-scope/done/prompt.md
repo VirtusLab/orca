@@ -1,0 +1,1 @@
+Add a `done <n>` command to the to-do CLI in todo.py: it marks item number n (as shown by `list`) as done and saves the list. Add a unit test for it in tests/test_todo.py. Run the tests with `python3 -m unittest discover -s tests -t .`.

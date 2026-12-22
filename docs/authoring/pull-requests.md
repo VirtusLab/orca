@@ -51,8 +51,10 @@ already open for the branch is reused with its state unchanged.
 `openFindings` is the final review's
 [`OpenFindings`](review.md#what-comes-back). The PR body lists each entry under
 "Open review findings": its title, its location if it has one, and the reason
-it is open. If the review was skipped, a line says so. The same section also
-goes to the run output, including when the PR fails.
+it is open. If the review was skipped, a line says so. Follow-ups go under
+"Follow-ups" instead, in the same shape. The rejections in `notAProblem` are
+not in the PR. Both sections also go to the run output, including when the PR
+fails.
 
 `title` and `body` are functions `PrSummary => String` that rewrite the
 generated text. `context` defaults to the run's prompt, and with that default
@@ -80,9 +82,9 @@ A flow that opens or updates its PR with bare `gh` calls can still report the
 open findings in the same way, using three helpers:
 
 - `bodyWithOpenFindings(body, open)` returns `body` with the "Open review
-  findings" section appended, or unchanged when nothing is open and the review
-  ran.
-- `reportOpenFindings(open)` prints that section to the run output. Call it
+  findings" and "Follow-ups" sections appended, or unchanged when nothing is
+  open and the review ran.
+- `reportOpenFindings(open)` prints those sections to the run output. Call it
   before your PR step.
 - `recordOpenedPr(pr)` records the PR URL as the run's published work, so that
   the checkout returns to the starting branch and the closing summary names

@@ -1,8 +1,9 @@
-Fixes have been applied based on your earlier review. Re-review the current
-state — focus on whether your earlier findings were addressed and on any new
-problems the fix introduced. Do not survey unrelated files, but unchanged code
-is in scope precisely when the change alters what it can be handed. If nothing
-in your scope still applies, report no findings.
+You wrote review comments on this change. Some have since been fixed; the rest
+are listed below with what was decided. Review this next revision: check in the
+code which of your earlier findings still stand, and look for problems the new
+changes introduced. Do not survey unrelated files,
+but unchanged code is in scope precisely when the change alters what it can be
+handed. If nothing in your scope still applies, report no findings.
 
 {{changes}}{{openFindings}}
 

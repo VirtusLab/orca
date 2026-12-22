@@ -6,9 +6,11 @@ it in one of two ways.
 **The role agents: `planningAgent`, `codingAgent`, `reviewAgent`.** These are
 harness agnostic. Each is resolved from [settings](../using/settings.md) and
 defaults to claude. Use `planningAgent` for `Plan.*` calls, `codingAgent` for
-the implementer's session, and `reviewAgent` for `allReviewers(...)`; the
-review helpers default to it. When you change the settings, the whole flow
-follows. The shipped flows use only role agents.
+the implementer's session, and `reviewAgent` for `allReviewers(...)`.
+`planningAgent` is also the review loops' default scope arbiter. The reviewer
+picker and the lint summariser default to `reviewAgent`'s cheap tier. When you
+change the settings, the whole flow follows. The shipped flows use only role
+agents.
 
 `codingAgent` is also the run's primary agent: its cheap tier names the
 branch, discovers the stack settings and writes the default commit messages.

@@ -71,6 +71,72 @@ zero-fixed halt already bound re-litigation; a damping rule would reintroduce
 silent dropping to solve a cost problem we have not measured. Revisit if real
 runs show the token waste.
 
+> **Amendment (2026-12-17).** The fixer refuses a finding with one of three
+> verdicts, each with a reason: declined (real and in scope, but not fixable
+> here), out of scope (real, but outside the user's request) and not a problem
+> (the finding is wrong). Declined and out-of-scope findings stay open; an
+> out-of-scope one reaches the PR as a follow-up, in its own section. A
+> not-a-problem finding is resolved unless a reviewer reports it again: it
+> leaves the open set, is listed for later reviewers without an id and never
+> reaches the PR. A re-report is a new finding, or reuses the id of a separate
+> open entry or follow-up for the same defect. A fix turn that fixes nothing no
+> longer always halts: a converging loop (`reviewAndFixLoop`) reviews again when
+> the turn rejected a reviewer's finding as not a problem, so the reviewers see
+> the rejection; a single pass still stops. Rejections of what only the lint
+> gate or a check reported don't by themselves trigger another round — lint is
+> summarised afresh every round, and a check repeats its failure on unchanged
+> code, so either would report them again. A persistent disagreement is bounded by the round cap
+> alone, and its last re-report is recorded as `CapReached`.
+> `LoopShape.afterFix` owns the rule.
+
+> **Amendment (2026-12-18).** A reviewer's finding takes an open entry's id
+> without `reopens` only when it is the same defect (title and location); a
+> report at another location needs `reopens`. This narrows the same-file title
+> fallback of the 2026-09-23 amendment for reviewers: with rejected findings
+> re-reported as new, that fallback let a re-report take the id of an
+> unrelated follow-up with the same title, and a fix to the re-report then
+> dropped the follow-up. A finding of the lint gate or a check keeps the
+> fallback: it doesn't set `reopens`, so without it a gate's report whose line a
+> fix moved would never match its open entry. Findings of different defects
+> claiming one entry still contest it, so neither takes it by title.
+> A rejected gate finding stays open, with the fixer's reason, until a later
+> gate run clears it: on a fix turn that ends the review, no gate runs after
+> it. A follow-up keeps its reason until the fixer judges it again: reaching
+> the cap, a halt or a still-failing gate leaves it a follow-up.
+> `IdentifiedFinding.identify`, `ReviewFixLoop.drive` and `recordOpen` own the
+> rules.
+
+> **Amendment (2026-12-21).** The fixer is not shown the user's request, and its
+> out-of-scope verdict is a proposal. After a fix turn with any, one read-only
+> call to a scope arbiter (`scopeArbiter`, the flow's `reviewAgent` by default)
+> rules on all of them, given the user's request, the task, the run's change
+> set, each finding and the fixer's reason. A finding it confirms becomes a
+> follow-up with its reason; one it rules in scope goes straight back to the
+> fixer in the same session, within the same fix turn, which then may only fix,
+> decline or reject it — an out-of-scope answer there counts as declined. A
+> follow-up is final: reviewers are told not to report it again, and a later
+> finding identified to one is dropped before the fixer sees it. This replaces
+> the 2026-12-17 rules that a re-report could reuse a follow-up's id and that a
+> reviewer re-reports a follow-up with a reason for the fixer to revisit (part
+> 3), and the 2026-12-18 rule that a follow-up keeps its reason only until the
+> fixer judges it again. `ScopeArbiter.rule` and `ReviewFixLoop.fixTurn` own it.
+
+> **Amendment (2026-12-22).** The scope arbiter triages before the fix turn,
+> not after it, and only a round's new reviewer findings: a gate's findings and
+> re-reports of open entries skip it. It rules each one fix now, follow-up, or
+> not a problem (closed: a duplicate, wrong, or not worth a follow-up); a finding
+> it gives no ruling on goes to the fixer. The fixer has no out-of-scope verdict
+> and nothing is sent back to it: it answers fixed, declined or not a problem.
+> The arbiter first describes the project and its users, then judges as the
+> project's maintainer. That short role framing replaces lists of scope rules:
+> the lists were applied literally, and each clause added to fix one case made
+> a new failure (the cases are in `evals/review-scope/`). The default arbiter is
+> `planningAgent`: triage is a scope decision, and the reviewer role reports
+> problems. Its turn keeps the agent's own cost role (`planning` for the
+> default planning agent) and shows as `scope-arbiter` in per-agent costs. The
+> plan-choice rule (part 3) lives only in the reviewer prompts.
+> `ScopeArbiter.rule` and `ReviewFixLoop.fixTurn` own it.
+
 No existing ADR specified the gate, so part 1 amends nothing.
 
 ### 2. Review shape: one pass per task, one verification pass per run
@@ -134,6 +200,25 @@ Reviewer prompts gain:
 > **must always be reported**, and **fix cost is never a reason to withhold or
 > soften a finding**. The intent is unchanged — only the vocabulary, since
 > there is no longer a label to lower.
+
+> **Amendment (2026-12-17).** With three refusals (see part 1's amendment of
+> the same date), the plan-choice rule covers every refusal of a
+> mandatory-category finding, not only a decline, and such a finding can't be
+> out of scope: it counts as within the request, so one the fixer can't fix is
+> declined, with the actual blocker. Neither can a defect in code the run
+> added or changed. A reviewer re-reports a follow-up only with a reason the
+> recorded scope call is wrong; the fixer then revisits that call. The fixer's
+> instruction is `flow/src/main/resources/orca/review/prompts/fix.md`.
+
+> **Amendment (2026-12-22).** A mandatory-category finding is no longer within
+> the request by category alone: it is judged against the request like any other
+> finding. In live runs, a race the old code already had was reported as data
+> loss in the new code, so the fixer had to fix it, and every finding against
+> that fix was in scope too: a one-line command grew file locking, then Windows
+> locks, FIFO checks and hard-link handling. Every finding was real; none was
+> worth its cost to the request. Scope is now judged by the arbiter's
+> maintainer framing, with no category or defect class exempt by rule (part 1's
+> amendment of the same date). The plan-choice rule stands.
 
 ### 4. Reviewer-picker inclusion checklists
 

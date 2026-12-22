@@ -45,9 +45,10 @@ class ReviewTypesTest extends munit.FunSuite:
     // `FixRequest`'s renderer keeps a suggestion's own line breaks and indents,
     // so a quoted margin block reaches the prompt as a `|` line.
     val request = FixRequest(
-      "fix these",
-      KeyedFinding.forAgent(
+      instructions = "fix these",
+      findings = KeyedFinding.forAgent(
         0,
+        FindingOrigin.Reviewer,
         List(
           ReviewFinding(
             title = Title("Mangled quote"),
@@ -69,9 +70,10 @@ class ReviewTypesTest extends munit.FunSuite:
     // Every fix turn arrives in this shape; the label is what separates the
     // caller's instructions from the findings under them.
     val request = FixRequest(
-      "fix these",
-      KeyedFinding.forAgent(
+      instructions = "fix these",
+      findings = KeyedFinding.forAgent(
         0,
+        FindingOrigin.Reviewer,
         List(
           ReviewFinding(
             title = Title("Leaks a handle"),
@@ -92,6 +94,62 @@ class ReviewTypesTest extends munit.FunSuite:
         ),
       summon[AgentInput[FixRequest]].serialize(request)
     )
+
+  test(
+    "the scope prompt puts the request and task above the findings to triage"
+  ):
+    val keyed = KeyedFinding.forAgent(
+      0,
+      FindingOrigin.Reviewer,
+      List(
+        ReviewFinding(
+          title = Title("Add a cache"),
+          description = "lookups repeat",
+          location = None,
+          suggestion = None,
+          reopens = None
+        )
+      )
+    )
+    val text = summon[AgentInput[ScopeRequest]].serialize(
+      ScopeRequest(
+        instructions = "rule these",
+        userRequest = "add a widget",
+        task = orca.plan.Task(Title("Widget"), "build it in Foo"),
+        changeSet = orca.review.diff.DiffText.Inline("+val foo = 1"),
+        coverage = orca.review.diff.DiffCoverage.Since(
+          orca.gitref.CommitHash.from("abc1234").get
+        ),
+        recorded = Nil,
+        findings = keyed.map(k => IdentifiedFinding(FindingId("R1.I1.1"), k))
+      )
+    )
+    assert(
+      text.endsWith(
+        "The user's request for this run:\nadd a widget\n\n" +
+          "The task under review (what this run decided, not what the user " +
+          "asked for):\nWidget\nbuild it in Foo\n\n" +
+          "Everything this run has changed since commit abc1234, committed " +
+          "or not, including the fixer's latest edits:\n\n" +
+          "```diff\n+val foo = 1\n```\n\n" +
+          "Findings to triage:\nI1.1 Add a cache\n    lookups repeat"
+      ),
+      text
+    )
+
+  test("the scope prompt leaves out a task that only repeats the request"):
+    val text = summon[AgentInput[ScopeRequest]].serialize(
+      ScopeRequest(
+        instructions = "rule these",
+        userRequest = "add a widget",
+        task = orca.plan.Task(Title("add a widget"), ""),
+        changeSet = orca.review.diff.DiffText.Inline(""),
+        coverage = orca.review.diff.DiffCoverage.Fixed,
+        recorded = Nil,
+        findings = Nil
+      )
+    )
+    assert(!text.contains("The task under review"), text)
 
   test("the picker prompt keeps an instruction line that starts with `|`"):
     val request = ReviewerSelectionRequest(
@@ -114,11 +172,18 @@ class ReviewTypesTest extends munit.FunSuite:
         OpenFinding(
           FindingId("R1.I1.1"),
           Title("Null check missing"),
-          OpenReason.CapReached(3),
+          OpenReason.OutOfScope("the request is about the CLI flags"),
           None
         )
       ),
-      skipped = Some(SkippedReview.NoStartingCommit)
+      skipped = Some(SkippedReview.NoStartingCommit),
+      notAProblem = List(
+        RejectedFinding(
+          Title("Rename foo"),
+          Some(Location("src/main/Foo.scala", Some(3))),
+          "foo is the public name"
+        )
+      )
     )
     assertEquals(
       readFromString[OpenFindings](writeToString(original)),

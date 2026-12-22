@@ -52,9 +52,7 @@ def planningAgent(using ctx: FlowContext): Agent[?] = ctx.planningAgent
   */
 def codingAgent(using ctx: FlowContext): Agent[?] = ctx.codingAgent
 
-/** The review-role agent: `allReviewers(reviewAgent)`, the reviewer-picker and
-  * the lint summariser default to its tiers.
-  */
+/** The review-role agent; see [[FlowContext.reviewAgent]]. */
 def reviewAgent(using ctx: FlowContext): Agent[?] = ctx.reviewAgent
 
 /** The reviewer definitions this run works from — the shipped set with any

@@ -2,7 +2,13 @@ package orca.review
 
 import orca.testkit.Effects.given
 import orca.testkit.ScriptedBackend
-import orca.agents.{AgentConfig, BackendTag, AgentCall, DefaultPrompts}
+import orca.agents.{
+  AgentCall,
+  AgentConfig,
+  Announce,
+  BackendTag,
+  DefaultPrompts
+}
 import orca.backend.{AgentResult, Interaction, ObservedTurn, TurnRequest}
 import orca.events.{Announcement, OrcaEvent, OrcaListener}
 import orca.plan.Title
@@ -39,7 +45,7 @@ class FixOutcomeAnnounceTest extends munit.FunSuite:
     "the fix turn's StructuredResult is Silent, not the raw-JSON fallback"
   ):
     val backend = new CannedBackend(
-      """{"fixed":["Fix the thing"],"declined":[]}"""
+      """{"fixed":["Fix the thing"],"declined":[],"notAProblem":[]}"""
     )
     val seen = AtomicReference[List[OrcaEvent]](Nil)
     val call = new AgentCall[BackendTag.Pi.type, FixOutcome](
@@ -52,10 +58,32 @@ class FixOutcomeAnnounceTest extends munit.FunSuite:
     )
     supervised:
       val outcome = call.autonomous.run(
-        FixRequest("fix it", Nil)
+        FixRequest(
+          instructions = "fix it",
+          findings = Nil
+        )
       )
-      assertEquals(outcome, FixOutcome(List(Title("Fix the thing")), Nil))
+      assertEquals(
+        outcome,
+        FixOutcome(
+          fixed = List(Title("Fix the thing")),
+          declined = Nil,
+          notAProblem = Nil
+        )
+      )
       val announcements = seen.get().collect {
         case r: OrcaEvent.StructuredResult => r.announcement
       }
       assertEquals(announcements, List(Announcement.Silent))
+
+  test("the scope arbiter's rulings are Silent"):
+    val rulings = ScopeRulings(
+      project = "a project",
+      followUp = List(ScopeRuling(Title("nit"), "not asked for")),
+      fixNow = Nil,
+      drop = Nil
+    )
+    assertEquals(
+      Announce.announcement(summon[Announce[ScopeRulings]], rulings),
+      Announcement.Silent
+    )

@@ -8,6 +8,7 @@ import orca.review.{
   OpenFinding,
   OpenFindings,
   OpenReason,
+  RejectedFinding,
   SkippedReview
 }
 
@@ -32,7 +33,8 @@ class BodyWithOpenFindingsTest extends FunSuite:
           None
         )
       ),
-      skipped = None
+      skipped = None,
+      notAProblem = Nil
     )
     val rendered = bodyWithOpenFindings("Body", open)
     assert(rendered.startsWith("Body\n\n## Open review findings\n"), rendered)
@@ -60,7 +62,8 @@ class BodyWithOpenFindingsTest extends FunSuite:
           Some(Location("src/main/Foo.scala", Some(42)))
         )
       ),
-      skipped = None
+      skipped = None,
+      notAProblem = Nil
     )
     val rendered = bodyWithOpenFindings("Body", open)
     assert(
@@ -77,19 +80,85 @@ class BodyWithOpenFindingsTest extends FunSuite:
         OpenFinding(
           FindingId("R1.I1.1"),
           Title("Rename\n  foo"),
-          OpenReason.Declined("out of\n  scope:\nsee plan"),
+          OpenReason.OutOfScope("out of\n  scope:\nsee plan"),
           None
         )
       ),
-      skipped = None
+      skipped = None,
+      notAProblem = Nil
     )
     val rendered = bodyWithOpenFindings("Body", open)
     assert(rendered.endsWith("- Rename foo — out of scope: see plan"), rendered)
 
   test("a skipped review is said, so the PR does not read as reviewed clean"):
-    val open = OpenFindings(Nil, skipped = Some(SkippedReview.NoStartingCommit))
+    val open = OpenFindings(
+      Nil,
+      skipped = Some(SkippedReview.NoStartingCommit),
+      notAProblem = Nil
+    )
     assertEquals(
       bodyWithOpenFindings("Body", open),
       "Body\n\n## Open review findings\n\n" +
         s"The review did not run: ${SkippedReview.NoStartingCommit.describe}."
     )
+
+  private val followUp = OpenFinding(
+    FindingId("R1.I1.1"),
+    Title("Cache the parser"),
+    OpenReason.OutOfScope("the request is about the CLI flags"),
+    None
+  )
+
+  test("an out-of-scope finding is listed only under the Follow-ups heading"):
+    val inScope = OpenFinding(
+      FindingId("R1.I1.2"),
+      Title("Null check missing"),
+      OpenReason.NoFixes,
+      None
+    )
+    val open = OpenFindings(
+      List(followUp, inScope),
+      skipped = None,
+      notAProblem = Nil
+    )
+    val rendered = bodyWithOpenFindings("Body", open)
+    val (openPart, followUpPart) =
+      rendered.splitAt(rendered.indexOf("## Follow-ups"))
+    assert(!openPart.contains("Cache the parser"), rendered)
+    assert(openPart.contains("Null check missing"), rendered)
+    assert(!followUpPart.contains("Null check missing"), rendered)
+    assert(
+      followUpPart.endsWith(
+        "- Cache the parser — the request is about the CLI flags"
+      ),
+      rendered
+    )
+
+  test("only follow-ups leaves out the Open review findings section"):
+    val open = OpenFindings(List(followUp), skipped = None, notAProblem = Nil)
+    val rendered = bodyWithOpenFindings("Body", open)
+    assert(rendered.startsWith("Body\n\n## Follow-ups\n"), rendered)
+    assert(!rendered.contains("## Open review findings"), rendered)
+
+  test("a not-a-problem finding leaves the body unchanged"):
+    val open = OpenFindings(
+      Nil,
+      skipped = None,
+      notAProblem = List(
+        RejectedFinding(Title("Rename foo"), None, "foo is the public name")
+      )
+    )
+    assertEquals(bodyWithOpenFindings("Body", open), "Body")
+
+  test("a not-a-problem finding stays out of a rendered section"):
+    val open = OpenFindings(
+      List(followUp),
+      skipped = None,
+      notAProblem = List(
+        RejectedFinding(Title("Rename foo"), None, "foo is the public name")
+      )
+    )
+    val rendered = bodyWithOpenFindings("Body", open)
+    assert(rendered.contains("Cache the parser"), rendered)
+    assert(!rendered.contains("Rename foo"), rendered)
+    assert(!rendered.contains("foo is the public name"), rendered)

@@ -27,10 +27,23 @@ case class ReviewFinding(
     location: Option[Location],
     suggestion: Option[String],
     reopens: Option[FindingId]
-) derives JsonData
+) derives JsonData:
+  private[review] def defect: Defect = Defect.of(title, location)
 
 /** A title, or a fixer's echo of one, in the form compared case- and
   * whitespace-insensitively.
   */
 private[review] def normalisedTitle(text: String): String =
   text.trim.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ")
+
+/** What makes two findings one defect: the title, compared case- and
+  * whitespace-insensitively, and the location.
+  */
+private[review] case class Defect private (
+    normalisedTitle: String,
+    location: Option[Location]
+)
+
+private[review] object Defect:
+  def of(title: Title, location: Option[Location]): Defect =
+    new Defect(orca.review.normalisedTitle(title.value), location)

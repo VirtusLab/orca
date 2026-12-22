@@ -14,10 +14,15 @@ map to the code.
 - **finding** — A finding is a `ReviewFinding`, found in
   `ReviewResult.findings`. Note that `issue` is not a synonym: in this codebase
   it means a GitHub issue (`orca.tools.Issue`, `IssueHandle`).
-- **declined** — A declined finding is a `DeclinedFinding`, found in
-  `FixOutcome.declined`; it is one of several reasons a finding stays open.
-  This is the wire shape the fixing agent fills, so it carries a title and a
-  reason and nothing else.
+- **declined** — A declined finding is in `FixOutcome.declined` and stays
+  open as `OpenReason.Declined`; it is one of several reasons a finding stays
+  open.
+- **out of scope** / **follow-up** — A finding `ScopeArbiter` puts in the
+  backlog (`ScopeRulings.followUp`); it stays open as `OpenReason.OutOfScope`.
+- **not a problem** — A not-a-problem finding is in `FixOutcome.notAProblem`
+  (the fixer's) or `ScopeRulings.drop` (the scope arbiter's) and is returned as
+  a `RejectedFinding` in `OpenFindings.notAProblem`, not as an `OpenFinding`,
+  except where `OpenReason.NotAProblemButFailing` applies.
 - **open finding** — An open finding is an `OpenFinding`, found in
   `OpenFindings` and paired with an `OpenReason`. It is identified by its
   `FindingId`, never by its title. A review that could not run at all is
@@ -50,7 +55,7 @@ no file of its own.
 These are the words for talking to a coding agent, from the outside in.
 
 - **call** — A call is one `agent.run`, `session.run` or `chat.run`. A retry
-  stays inside the call. The review loop's fix turn is a call.
+  stays inside the call. The review loop's fix turn is one call.
 - **turn** — A turn is one exchange that reaches the model: a prompt sent,
   events streamed back, one outcome. A retry that reaches the model is a new
   turn. `AgentBackend.open` returns one as a `LiveTurn`, the in-flight turn.

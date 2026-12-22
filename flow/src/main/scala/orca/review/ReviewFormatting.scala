@@ -4,6 +4,19 @@ import orca.util.TextUtil
 
 // Rendering of review outcomes into `Step`-body text for the event log.
 
+/** `text` on one line: model-written titles and reasons can carry their own
+  * line breaks, which would split a bullet.
+  */
+private[review] def oneLine(text: String): String =
+  TextUtil.collapseWhitespace(text.trim)
+
+/** One entry of a list of earlier findings, each part on one line. */
+private[review] case class EntryLine(
+    title: String,
+    location: Option[Location],
+    reason: String
+)
+
 /** Wrap width shared by every renderer here, so one run's output lines up. */
 private val WrapWidth: Int = 74
 
@@ -60,31 +73,56 @@ private[review] def formatReviewerOutcome(
       findings.map(k => formatFinding(k.key, k.finding)).mkString("\n")
     s"$header\n$bullets"
 
-/** The block a review loop prints when it stops with findings still open: one
-  * `- title` line per finding, then where it points ([[locationLine]]) and the
-  * reason it is still open. `None` when nothing is open.
+/** The block a review loop prints when it stops: "Findings still open" and
+  * "Follow-ups" ([[OpenReason.OutOfScope]]) partition `open`, then "Rejected as
+  * not a problem" lists `notAProblem`. Each entry is a `- title` line, where it
+  * points ([[locationLine]]) and its reason; a section with no entries is left
+  * out, and `None` when all are.
   *
   * No [[FixRequest]] keys here: a key numbers one round's fix list, and this
   * block spans rounds — an entry from round one carries no key the last round
   * minted.
   */
 private[review] def formatOpenFindings(
-    open: List[OpenFinding]
+    open: List[OpenFinding],
+    notAProblem: List[RejectedFinding]
 ): Option[String] =
-  Option.when(open.nonEmpty):
-    val lines = open.flatMap: f =>
-      val reason = f.reasonLine
+  val (followUps, otherOpenFindings) = open.partition(_.reason.isFollowUp)
+  val sections = List(
+    exitSection(
+      "Findings still open",
+      otherOpenFindings.map(_.entryLine)
+    ),
+    exitSection(
+      "Follow-ups",
+      followUps.map(_.entryLine)
+    ),
+    exitSection(
+      "Rejected as not a problem",
+      notAProblem.map(_.entryLine)
+    )
+  ).flatten
+  Option.when(sections.nonEmpty)(sections.mkString("\n"))
+
+/** One section of [[formatOpenFindings]], or `None` when `entries` is empty.
+  */
+private def exitSection(
+    heading: String,
+    entries: List[EntryLine]
+): Option[String] =
+  Option.when(entries.nonEmpty):
+    val lines = entries.flatMap: entry =>
       val bullet = TextWrap.wrap(
-        s"  - ${f.titleLine}",
+        s"  - ${entry.title}",
         maxWidth = WrapWidth,
         continuation = "    "
       )
-      val why = Option.when(reason.nonEmpty)(
+      val why = Option.when(entry.reason.nonEmpty)(
         TextWrap.wrap(
-          s"    $reason",
+          s"    ${entry.reason}",
           maxWidth = WrapWidth,
           continuation = "    "
         )
       )
-      List(Some(bullet), locationLine(f.location), why).flatten
-    (s"Findings still open (${open.size}):" :: lines).mkString("\n")
+      List(Some(bullet), locationLine(entry.location), why).flatten
+    (s"$heading (${entries.size}):" :: lines).mkString("\n")

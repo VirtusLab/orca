@@ -16,19 +16,13 @@ import orca.util.PromptResource
   *   reviewers = allReviewers(claude),
   *   task = task,
   *   fixInstructions = ReviewLoopPrompts.Fix +
-  *     "\n\nIf you delete a test, mention it in the declined reason."
+  *     "\n\nIf you delete a test, mention it in the reason."
   * )
   * }}}
   *
   * Source text lives in `src/main/resources/orca/review/prompts/`.
   */
 object ReviewLoopPrompts:
-
-  /** Used by [[reviewAndFixLoop]]'s fix step: when to fix a finding and when to
-    * decline it.
-    */
-  val Fix: String =
-    PromptResource.load("/orca/review/prompts/fix.md")
 
   /** Used by [[ReviewerSelector.agentDriven]] to decide which reviewers to run
     * for a given task.
@@ -43,13 +37,33 @@ object ReviewLoopPrompts:
   val SummariseLint: String =
     PromptResource.load("/orca/review/prompts/summarise-lint.md")
 
-  /** The always-report categories, worded once. Substituted into both review
-    * templates at init; [[openFindingsBlock]] back-references the copy those
-    * templates render below it.
+  /** The always-report categories, worded once and substituted into both review
+    * templates at init.
     */
   private[review] val MandatoryCategories: String =
     "user data loss, silent inversion of what the user asked for, or a " +
       "blocked or hung process"
+
+  /** How a reply names a finding it answers, worded once for the fixer and the
+    * scope arbiter.
+    */
+  private[review] val EchoByKey: String =
+    "Identify each finding by the key that starts its line (`I1.1`, `I1.2`, " +
+      "…),\nfollowed by its title: `I2.1 The widget leaks a file handle`. The " +
+      "key is how the\nfinding is matched back, so copy it exactly."
+
+  /** Used by [[reviewAndFixLoop]]'s fix step: fix every finding, and which of
+    * the two refusals — declined, not a problem — fits one it won't fix.
+    */
+  val Fix: String =
+    PromptResource.load("/orca/review/prompts/fix.md")
+
+  /** Used by the scope arbiter that triages each round's new reviewer findings
+    * into fix now, follow-up or not a problem ([[reviewAndFixLoop]]'s
+    * `scopeArbiter`).
+    */
+  val Scope: String =
+    PromptResource.load("/orca/review/prompts/scope.md")
 
   private val InitialReviewTemplate: String =
     PromptResource
@@ -68,7 +82,8 @@ object ReviewLoopPrompts:
     * never instead of it: it only lets a reviewer read the repo at that commit,
     * and a reviewer with no way to do so is unaffected.
     *
-    * `open` matters for a reviewer first activated after round one — see
+    * `open` and `notAProblem` matter for a reviewer first activated after round
+    * one, and for a loop handed an earlier review's record — see
     * [[reviewAndFixLoop]].
     */
   private[review] def initialReview(
@@ -76,7 +91,8 @@ object ReviewLoopPrompts:
       userRequest: String,
       diff: DiffText,
       coverage: DiffCoverage,
-      open: List[OpenFinding]
+      open: List[OpenFinding],
+      notAProblem: List[RejectedFinding]
   ): String =
     PromptResource.render(
       InitialReviewTemplate,
@@ -85,7 +101,7 @@ object ReviewLoopPrompts:
       "diffIntro" -> diffIntro(coverage),
       "diffBlock" -> diffBlock(diff),
       "baseNote" -> baseNote(coverage.base),
-      "openFindings" -> openFindingsBlock(open)
+      "openFindings" -> openFindingsBlock(open, notAProblem)
     )
 
   /** The sentence introducing the initial diff: what the change set covers. A
@@ -114,14 +130,19 @@ object ReviewLoopPrompts:
     * no planning stage has neither to add.
     */
   private def taskContext(task: Task, userRequest: String): String =
-    val title = task.title.value.trim
     List(
-      "The user's request for this run" -> userRequest.trim,
-      "The planner's description of this task" -> task.description.trim
-    ).collect:
-      case (label, text) if text.nonEmpty && text != title =>
-        s"\n\n$label:\n\n$text"
-    .mkString
+      "The user's request for this run" -> userRequest,
+      "The planner's description of this task" -> task.description
+    ).flatMap((label, text) =>
+      addedText(text = text, shown = task.title.value)
+        .map(t => s"\n\n$label:\n\n$t")
+    ).mkString
+
+  /** `text` trimmed, or `None` when it is blank or repeats `shown`, which the
+    * prompt already holds.
+    */
+  private[review] def addedText(text: String, shown: String): Option[String] =
+    Option(text.trim).filter(t => t.nonEmpty && t != shown.trim)
 
   /** The base commit as a paragraph after the diff, carrying its own leading
     * blank line so the section disappears without a trace when there is no base
@@ -147,53 +168,79 @@ object ReviewLoopPrompts:
     * including the base commit, which the initial prompt named and this one
     * therefore doesn't repeat.
     *
-    * `open` is every finding still open, each with the reason recorded for it —
-    * see [[reviewAndFixLoop]].
+    * `open` is every finding still open, each with the reason recorded for it,
+    * and `notAProblem` every finding rejected as not a problem — see
+    * [[reviewAndFixLoop]].
     */
   private[review] def reReview(
       changes: ReReviewChanges,
-      open: List[OpenFinding]
+      open: List[OpenFinding],
+      notAProblem: List[RejectedFinding]
   ): String =
     PromptResource.render(
       ReReviewTemplate,
       "changes" -> changesBlock(changes),
-      "openFindings" -> openFindingsBlock(open)
+      "openFindings" -> openFindingsBlock(open, notAProblem)
     )
 
-  /** The findings still open as a paragraph after the change set, carrying its
-    * own leading blank line for the same reason as [[baseNote]].
+  /** What earlier rounds left behind, as paragraphs after the change set,
+    * carrying their own leading blank line for the same reason as [[baseNote]]:
+    * the findings still open, the follow-ups (open findings decided out of
+    * scope), and the findings rejected as not a problem, by the fixer or at
+    * triage — each part omitted when empty.
     *
-    * Worded as a record of what happened rather than a verdict on the finding.
-    * A reviewer told "this was settled" would stop checking, which is the
-    * failure this block exists to avoid — the point is to save a round on
-    * findings that were already answered, not to withdraw them.
+    * Worded as a record of what happened rather than a verdict on the finding:
+    * showing the recorded reasoning lets a reviewer reassess each earlier
+    * finding and challenge one that still matters — except a follow-up, which
+    * is final.
     *
-    * Each entry leads with its [[FindingId]], the only place ids are shown: a
-    * reviewer names it in `reopens` so a re-report is matched to the entry
-    * however it is worded.
+    * Open entries lead with their [[FindingId]]: a reviewer names it in
+    * `reopens` so a re-report is matched to the entry however it is worded.
+    * Not-a-problem entries have no id.
     */
-  private def openFindingsBlock(open: List[OpenFinding]): String =
-    if open.isEmpty then ""
-    else
-      "\n\nThese findings were reported earlier and are still open. This is " +
-        s"the reason recorded for each:\n\n${openFindingLines(open)}" +
-        "\n\nIf you report one of them again, however you word it, set " +
-        "`reopens` to its id (the text in its brackets)." +
-        "\n\nThat is a record of what happened, not a ruling. If you still " +
-        "think a finding is real, report it again and say why the reason is " +
-        "wrong. \"The plan chose this\" is not on its own a sufficient " +
-        "answer for a finding in the always-report categories below — " +
-        "re-report such a finding."
+  private def openFindingsBlock(
+      open: List[OpenFinding],
+      notAProblem: List[RejectedFinding]
+  ): String =
+    val (followUps, otherOpenFindings) = open.partition(_.reason.isFollowUp)
+    List(
+      Option.when(otherOpenFindings.nonEmpty)(
+        otherOpenFindingsPart(otherOpenFindings)
+      ),
+      Option.when(followUps.nonEmpty)(followUpsPart(followUps)),
+      Option.when(notAProblem.nonEmpty)(notAProblemPart(notAProblem))
+    ).flatten.map("\n\n" + _).mkString
+
+  private def otherOpenFindingsPart(open: List[OpenFinding]): String =
+    "These findings from earlier rounds are still open, each with the reason " +
+      s"recorded for it:\n\n${openFindingLines(open)}" +
+      "\n\nIf you still think one is real, report it again, say why the " +
+      "reason is wrong, and set `reopens` to its id (the text in its brackets)."
+
+  private def followUpsPart(followUps: List[OpenFinding]): String =
+    "The maintainer put these findings in the backlog as follow-ups, each " +
+      s"with the reason:\n\n${openFindingLines(followUps)}" +
+      "\n\nThat decision is final: don't report them again."
+
+  private def notAProblemPart(notAProblem: List[RejectedFinding]): String =
+    "These findings were closed, each with its reason:\n\n" +
+      notAProblem.map(r => s"- ${entry(r.entryLine)}").mkString("\n") +
+      "\n\nIf a reason is wrong, " +
+      "report the finding again and say why: under the id of an " +
+      "open entry above if it is the same defect, otherwise as a new finding."
 
   /** One bullet per entry: id, title, where it points, reason — each on one
     * line.
     */
-  private def openFindingLines(open: List[OpenFinding]): String =
+  private[review] def openFindingLines(open: List[OpenFinding]): String =
     open
       .map: f =>
-        val where = f.location.fold("")(l => s" (at ${l.text})")
-        s"- [${f.id.value}] ${f.titleLine}$where: ${f.reasonLine}"
+        s"- [${f.id.value}] ${entry(f.entryLine)}"
       .mkString("\n")
+
+  private def entry(line: EntryLine): String =
+    val where = line.location.fold("")(l => s" (at ${l.text})")
+    s"${line.title}$where: ${line.reason}"
 
   private def changesBlock(changes: ReReviewChanges): String =
     changes match
@@ -235,7 +282,7 @@ object ReviewLoopPrompts:
           "whether your earlier findings still stand."
 
   /** The diff, or a pointer to the file holding it. */
-  private def diffBlock(text: DiffText): String =
+  private[review] def diffBlock(text: DiffText): String =
     text match
       case DiffText.Inline(diff) => inlineDiffBlock(diff)
       case DiffText.InFile(path) =>

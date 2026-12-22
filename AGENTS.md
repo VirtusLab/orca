@@ -533,25 +533,42 @@ with a test pinning the observed wire shape.
 
 ### Review vocabulary
 
-Three words for the review loop, used the same way in identifiers, prompt text,
+Words for the review loop, used the same way in identifiers, prompt text,
 screen output and the PR body:
 
 - **finding** (`ReviewFinding`, `ReviewResult.findings`) — one problem a
   reviewer, the lint gate or a `ReviewCheck` reported. `issue` is not a
   synonym: in this codebase it means a GitHub issue (`orca.tools.Issue`,
   `IssueHandle`).
-- **declined** (`DeclinedFinding`, in `FixOutcome.declined`) — the fixer
-  considered a finding and refused it, giving a reason. It names one way a
-  finding stays open, not the set of everything that does. The wire shape the
-  fixing agent fills, so it carries title and reason and nothing else.
+- **declined** (`FixOutcome.declined`, `OpenReason.Declined`) — the fixer
+  refused a finding that is real but that it can't fix here, giving a
+  reason. It names one way a finding stays open, not the set of
+  everything that does.
+- **out of scope** / **follow-up** (`ScopeRulings.followUp`,
+  `OpenReason.OutOfScope`) — the scope arbiter (`ScopeArbiter`), triaging a
+  round's new reviewer findings before the fix turn as the project's
+  maintainer, put a finding in the backlog instead of fixing it before merge.
+  An open finding, final: never handed to the fixer, and listed in its own
+  "Follow-ups" PR section.
+- **not a problem** (`FixOutcome.notAProblem`, `ScopeRulings.drop`,
+  `RejectedFinding`, `OpenFindings.notAProblem`) — the fixer judged a finding
+  wrong, or the scope arbiter closed it before the fixer saw it: a duplicate,
+  wrong, or not worth a follow-up. Resolved, so not an open finding and never in
+  the PR; later rounds' reviewers are shown it and may report it again. It has
+  no id of its own: a re-report is a new finding, or reuses the id of a
+  separate open entry for the same defect. A lint or check finding rejected on
+  the fix turn that ends the review stays open
+  (`OpenReason.NotAProblemButFailing`): no gate run since has cleared it.
 - **open finding** (`OpenFinding`, `OpenFindings`) — a finding the run ends
-  without resolving, paired with an `OpenReason`: declined, never reported on
-  by the fixer, past the round cap, still failing lint or a check after its fix
-  turn, or recorded by a flow itself (`OpenFinding.custom`). Identified by its
-  `FindingId`, never by its title. This is what `reviewThenFix` and
-  `reviewAndFixLoop` return, what later rounds' reviewers are shown, and what
-  the PR body and the run output list under "Open review findings". A review
-  that could not run at all is `OpenFindings.skipped`, not an open finding.
+  without resolving, paired with an `OpenReason`: declined, out of scope, never
+  reported on by the fixer, past the round cap, still failing lint or a check
+  after its fix turn, failing lint or a check the fixer judged not a problem,
+  or recorded by a flow itself (`OpenFinding.custom`).
+  Identified by its `FindingId`, never by its title. This is what
+  `reviewThenFix` and `reviewAndFixLoop` return, what later rounds' reviewers
+  are shown, and what the PR body and the run output list under "Open review
+  findings" and "Follow-ups". A review that could not run at all is
+  `OpenFindings.skipped`, not an open finding.
 
 Don't name the open set after one of its reasons: any such name misreports the
 others. `OpenReason` is where the distinction lives — its `describe` is the only
@@ -592,7 +609,8 @@ The user's input text is the **prompt**, and a stack command (`format`, `lint`,
 Words for talking to a coding agent, from the outside in:
 
 - **call** — one `agent.run` / `session.run` / `chat.run`. A retry stays inside
-  the call. The review loop's "fix turn" (`maxFixTurns`) is a call.
+  the call. The review loop's "fix turn" (`maxFixTurns` counts them) is the
+  coder's pass over one round's findings: one call.
 - **turn** — one exchange with the agent that reaches the model: a prompt sent,
   events streamed back, one outcome. A retry that reaches the model is a new
   turn (`UnpricedTurn.turn` counts them). `AgentBackend.open` returns one as a

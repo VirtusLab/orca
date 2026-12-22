@@ -31,12 +31,12 @@ import orca.prelude.orThrow
   * body = s => s"${s.body}\n\nCloses #42."
   * ```
   *
-  * `openFindings` is what the run's review loop returned still open; it goes
-  * into the body after `body`'s text as its own section
-  * ([[bodyWithOpenFindings]]), never through the summariser. Required, not
-  * defaulted: a flow that forgets it would open a PR that says nothing about
-  * findings it left unfixed. The same section is printed to the run output,
-  * also when opening the PR fails.
+  * `openFindings` is what the run's review loop returned; it goes into the body
+  * after `body`'s text as the sections [[bodyWithOpenFindings]] renders, never
+  * through the summariser. Required, not defaulted: a flow that forgets it
+  * would open a PR that says nothing about findings it left unfixed. The same
+  * sections are printed to the run output ([[reportOpenFindings]]), also when
+  * opening the PR fails.
   *
   * `readiness` says whether the PR opens as a draft; when omitted, the run's
   * `--draft` decides.
