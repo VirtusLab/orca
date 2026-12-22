@@ -9,10 +9,9 @@ import orca.effect.Random
 private[review] opaque type LoopTag = String
 
 private[review] object LoopTag:
-  // A UUID's first group, 32 random bits. Short because agents copy the tag into
-  // their replies; two of a run's 1000 reviews share one with odds of about 1 in
-  // 10,000.
-  private val Length: Int = 8
+  // 24 random bits. Short because agents copy the tag into their replies; in a
+  // run of 30 reviews, the odds of two sharing one are about 1 in 40,000.
+  private val Length: Int = 6
 
   def fresh()(using random: Random): LoopTag = random.uuid().take(Length)
 

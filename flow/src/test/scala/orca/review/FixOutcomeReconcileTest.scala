@@ -20,7 +20,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     )
 
   /** The id [[handed]] gives the `n`-th (1-based) finding. */
-  private def idOf(n: Int): FindingId = FindingId(s"abc12345.R1.I1.$n")
+  private def idOf(n: Int): FindingId = FindingId(s"abc123.R1.I1.$n")
 
   test("a key claims only its own finding, never one whose key it prefixes"):
     // `I1.1` prefixes `I1.10`; the echo names the tenth finding, so the first
@@ -29,7 +29,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val reconciled = FixOutcome.reconcile(
       findings,
       FixOutcome(
-        fixed = List(Title("abc12345.R1.I1.10 finding 10")),
+        fixed = List(Title("abc123.R1.I1.10 finding 10")),
         declined = Nil,
         notAProblem = Nil
       )
@@ -43,14 +43,14 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = Nil,
         declined =
-          List(RefusedFinding(Title("abc12345.R1.I1.2C bus timing"), "no")),
+          List(RefusedFinding(Title("abc123.R1.I1.2C bus timing"), "no")),
         notAProblem = Nil
       )
     )
     assertEquals(reconciled.declined, Nil)
     assertEquals(
       reconciled.unresolvedEchoes,
-      List("abc12345.R1.I1.2C bus timing")
+      List("abc123.R1.I1.2C bus timing")
     )
 
   test("a title differing only in case and spacing still resolves"):
@@ -81,7 +81,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       FixOutcome(
         fixed = List(
           Title(
-            "abc12345.R1.I1.1 leaks a handle — closed it in a finally block"
+            "abc123.R1.I1.1 leaks a handle — closed it in a finally block"
           )
         ),
         declined = Nil,
@@ -122,7 +122,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val reconciled = FixOutcome.reconcile(
       handed("real bug"),
       FixOutcome(
-        fixed = List(Title("abc12345.R1.I1.1 real bug"), Title("real bug")),
+        fixed = List(Title("abc123.R1.I1.1 real bug"), Title("real bug")),
         declined = Nil,
         notAProblem = Nil
       )

@@ -32,13 +32,13 @@ import scala.util.matching.Regex
   */
 object ReviewLoopFixture:
 
-  /** Live capabilities, with every review's [[LoopTag]] being `abc12345` — for
-    * a suite that names findings by id. Its uuids are otherwise random.
+  /** Live capabilities, with every review's [[LoopTag]] being `abc123` — for a
+    * suite that names findings by id. Its uuids are otherwise random.
     */
   given fixedTagHost: Host = Host.live(
     Terminal.live,
     Random.scripted(() =>
-      "abc12345" + java.util.UUID.randomUUID().toString.drop(8)
+      "abc123" + java.util.UUID.randomUUID().toString.drop(6)
     )
   )
 
@@ -123,7 +123,7 @@ private[review] def titled(title: String): Task = Task(Title(title), "")
 
 /** Round `number` of the review [[ReviewLoopFixture.fixedTagHost]] tags. */
 private[review] def testRound(number: Int): ReviewRound =
-  ReviewRound(LoopTag("abc12345"), number)
+  ReviewRound(LoopTag("abc123"), number)
 
 /** One structured reply a [[FakeAgent]] answers with — any `JsonData` value
   * converts to one, so a script can mix result types.

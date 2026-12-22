@@ -86,9 +86,9 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     assertEquals(
       coder.seenPrompts.map(p =>
-        List("abc12345.R1.I1.1", "abc12345.R2.I1.1").filter(p.contains)
+        List("abc123.R1.I1.1", "abc123.R2.I1.1").filter(p.contains)
       ),
-      List(List("abc12345.R1.I1.1"), List("abc12345.R2.I1.1"))
+      List(List("abc123.R1.I1.1"), List("abc123.R2.I1.1"))
     )
 
   test("checks run after formatting and before the reviewers"):
@@ -141,9 +141,9 @@ class ReviewCheckTest extends munit.FunSuite:
       outputs = List(
         FixOutcome(
           fixed = List(
-            Title("abc12345.R1.I1.1"),
-            Title("abc12345.R1.I2.1"),
-            Title("abc12345.R1.I3.1")
+            Title("abc123.R1.I1.1"),
+            Title("abc123.R1.I2.1"),
+            Title("abc123.R1.I3.1")
           ),
           declined = Nil,
           notAProblem = Nil
@@ -162,7 +162,7 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     val fixPrompt =
       coder.seenPrompts.headOption.getOrElse(fail("the fix turn never ran"))
-    List("abc12345.R1.I1.1 rev", "abc12345.R1.I2.1 lnt", "abc12345.R1.I3.1 chk")
+    List("abc123.R1.I1.1 rev", "abc123.R1.I2.1 lnt", "abc123.R1.I3.1 chk")
       .foreach: keyed =>
         assert(fixPrompt.contains(keyed), s"missing '$keyed' in: $fixPrompt")
     assertEquals(result, OpenFindings.empty)
@@ -237,10 +237,10 @@ class ReviewCheckTest extends munit.FunSuite:
     assertEquals(
       result.findings.map(f => (f.id, f.reason)),
       List(
-        FindingId("abc12345.R3.I1.1") -> OpenReason.StillFailing(
+        FindingId("abc123.R3.I1.1") -> OpenReason.StillFailing(
           List(GateSource.Lint)
         ),
-        FindingId("abc12345.R3.I2.1") -> OpenReason.StillFailing(
+        FindingId("abc123.R3.I2.1") -> OpenReason.StillFailing(
           List(GateSource.Check("bench"))
         )
       )

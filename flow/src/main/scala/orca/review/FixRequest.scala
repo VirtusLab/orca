@@ -13,7 +13,7 @@ private[review] case class FixRequest(
 /** A finding paired with the key the scope arbiter and the fixer are asked to
   * echo for it. Minted per agent when a round's findings are collected, then
   * used by both the display and the prompts, so what they name in their prose
-  * ("Duplicate of 4f9c2a1b.R1.I2.1") is what the reader saw on screen.
+  * ("Duplicate of 4f9c2a.R1.I2.1") is what the reader saw on screen.
   */
 private[review] case class KeyedFinding(
     key: String,

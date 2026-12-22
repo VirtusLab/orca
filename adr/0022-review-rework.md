@@ -139,7 +139,7 @@ runs show the token waste.
 
 > **Amendment (2026-12-22).** A finding id names one finding across the whole
 > run, not just one loop or round: each review prefixes its ids with a random
-> `LoopTag` (`4f9c2a1b.R1.I2.1`). A round's report is shown, and handed to the
+> `LoopTag` (`4f9c2a.R1.I2.1`). A round's report is shown, and handed to the
 > arbiter and the fixer, under a key of that round. A new finding's key becomes
 > its `FindingId`; a re-report of an open finding gets a new key but keeps the
 > id, which is what is recorded and what `reopens` names. So one finding can go

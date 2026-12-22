@@ -12,10 +12,10 @@ class ReviewFormattingTest extends munit.FunSuite:
       suggestion = Some("stream batches instead of buffering"),
       reopens = None
     )
-    val rendered = formatFinding("abc12345.R1.I1.1", real)
+    val rendered = formatFinding("abc123.R1.I1.1", real)
     assert(
       rendered.startsWith(
-        "- abc12345.R1.I1.1 Unbounded growth in `processBatch`"
+        "- abc123.R1.I1.1 Unbounded growth in `processBatch`"
       ),
       rendered
     )
@@ -40,8 +40,8 @@ class ReviewFormattingTest extends munit.FunSuite:
         List(finding("x"), finding("y"))
       )
     )
-    assert(rendered.contains("- abc12345.R1.I2.1 x"), rendered)
-    assert(rendered.contains("- abc12345.R1.I2.2 y"), rendered)
+    assert(rendered.contains("- abc123.R1.I2.1 x"), rendered)
+    assert(rendered.contains("- abc123.R1.I2.2 y"), rendered)
 
   test("formatFinding renders a file-only location with no trailing line"):
     // A line without a file is unrepresentable (Location pairs them); this
@@ -53,7 +53,7 @@ class ReviewFormattingTest extends munit.FunSuite:
       suggestion = None,
       reopens = None
     )
-    val rendered = formatFinding("abc12345.R1.I1.1", fileOnly)
+    val rendered = formatFinding("abc123.R1.I1.1", fileOnly)
     assert(
       rendered.contains("at src/main/Foo.scala") &&
         !rendered.contains("src/main/Foo.scala:"),
@@ -64,13 +64,13 @@ class ReviewFormattingTest extends munit.FunSuite:
     val rendered = formatOpenFindings(
       open = List(
         OpenFinding(
-          FindingId("abc12345.R1.I1.1"),
+          FindingId("abc123.R1.I1.1"),
           Title("Cache the parser"),
           OpenReason.OutOfScope("not part of the request"),
           None
         ),
         OpenFinding(
-          FindingId("abc12345.R1.I1.2"),
+          FindingId("abc123.R1.I1.2"),
           Title("Null check missing"),
           OpenReason.NoFixes,
           Some(Location("src/main/Foo.scala", Some(42)))

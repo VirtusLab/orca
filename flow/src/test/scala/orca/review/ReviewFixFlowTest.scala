@@ -66,13 +66,13 @@ class ReviewFixFlowTest extends munit.FunSuite:
       s"missing Step(Review & fix); got: $events"
     )
 
-  /** Live capabilities drawing uuids that differ in their first group. */
+  /** Live capabilities giving every review a different [[LoopTag]]. */
   private def countingHost(): Host =
     val drawn = new AtomicInteger
     Host.live(
       Terminal.live,
       Random.scripted(() =>
-        f"${drawn.incrementAndGet()}%08x-0000-0000-0000-000000000000"
+        f"${drawn.incrementAndGet()}%06x00-0000-0000-0000-000000000000"
       )
     )
 

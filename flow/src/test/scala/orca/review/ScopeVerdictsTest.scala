@@ -21,14 +21,14 @@ class ScopeVerdictsTest extends munit.FunSuite:
       asked.take(1),
       ScopeRulings(
         project = "a project",
-        followUp = List(ruling("abc12345.R1.I1.1 cache", "not asked for")),
-        fixNow = List(ruling("abc12345.R1.I1.1 cache", "the request needs it")),
+        followUp = List(ruling("abc123.R1.I1.1 cache", "not asked for")),
+        fixNow = List(ruling("abc123.R1.I1.1 cache", "the request needs it")),
         drop = Nil
       )
     )
     assertEquals(
       (verdicts.followUps, verdicts.fixNow),
-      (Nil, Set(FindingId("abc12345.R1.I1.1")))
+      (Nil, Set(FindingId("abc123.R1.I1.1")))
     )
 
   test("a finding the arbiter gives no ruling on is fixed now"):
@@ -36,14 +36,14 @@ class ScopeVerdictsTest extends munit.FunSuite:
       asked,
       ScopeRulings(
         project = "a project",
-        followUp = List(ruling("abc12345.R1.I1.1 cache", "not asked for")),
+        followUp = List(ruling("abc123.R1.I1.1 cache", "not asked for")),
         fixNow = Nil,
         drop = Nil
       )
     )
     assertEquals(
       (verdicts.fixNow, verdicts.unruled),
-      (Set(FindingId("abc12345.R1.I1.2")), List("retry"))
+      (Set(FindingId("abc123.R1.I1.2")), List("retry"))
     )
 
   test("a finding ruled a follow-up is open with the arbiter's reason"):
@@ -51,15 +51,15 @@ class ScopeVerdictsTest extends munit.FunSuite:
       asked,
       ScopeRulings(
         project = "a project",
-        followUp = List(ruling("abc12345.R1.I1.1 cache", "not asked for")),
-        fixNow = List(ruling("abc12345.R1.I1.2 retry", "asked for")),
+        followUp = List(ruling("abc123.R1.I1.1 cache", "not asked for")),
+        fixNow = List(ruling("abc123.R1.I1.2 retry", "asked for")),
         drop = Nil
       )
     )
     assertEquals(
       verdicts.followUps.map(f => (f.id, f.reason)),
       List(
-        (FindingId("abc12345.R1.I1.1"), OpenReason.OutOfScope("not asked for"))
+        (FindingId("abc123.R1.I1.1"), OpenReason.OutOfScope("not asked for"))
       )
     )
 
@@ -69,8 +69,8 @@ class ScopeVerdictsTest extends munit.FunSuite:
       ScopeRulings(
         project = "a project",
         followUp = List(
-          ruling("abc12345.R1.I1.1 cache", "not asked for"),
-          ruling("abc12345.R1.I9.9 ghost", "no idea")
+          ruling("abc123.R1.I1.1 cache", "not asked for"),
+          ruling("abc123.R1.I9.9 ghost", "no idea")
         ),
         fixNow = Nil,
         drop = Nil
@@ -79,7 +79,7 @@ class ScopeVerdictsTest extends munit.FunSuite:
     assertEquals(
       verdicts.summary,
       "Scope arbiter: 1 to fix now, 1 follow-ups, 0 not a problem; " +
-        "gave no ruling on retry; named abc12345.R1.I9.9 ghost, which matched no " +
+        "gave no ruling on retry; named abc123.R1.I9.9 ghost, which matched no " +
         "finding it was asked about"
     )
 
@@ -89,8 +89,8 @@ class ScopeVerdictsTest extends munit.FunSuite:
       ScopeRulings(
         project = "a project",
         followUp = Nil,
-        fixNow = List(ruling("abc12345.R1.I1.2 retry", "asked for")),
-        drop = List(ruling("abc12345.R1.I1.1 cache", "duplicate of retry"))
+        fixNow = List(ruling("abc123.R1.I1.2 retry", "asked for")),
+        drop = List(ruling("abc123.R1.I1.1 cache", "duplicate of retry"))
       )
     )
     assertEquals(
@@ -103,7 +103,7 @@ class ScopeVerdictsTest extends munit.FunSuite:
             "duplicate of retry"
           )
         ),
-        Set(FindingId("abc12345.R1.I1.2"))
+        Set(FindingId("abc123.R1.I1.2"))
       )
     )
 
@@ -112,12 +112,12 @@ class ScopeVerdictsTest extends munit.FunSuite:
       asked.take(1),
       ScopeRulings(
         project = "a project",
-        followUp = List(ruling("abc12345.R1.I1.1 cache", "not asked for")),
+        followUp = List(ruling("abc123.R1.I1.1 cache", "not asked for")),
         fixNow = Nil,
-        drop = List(ruling("abc12345.R1.I1.1 cache", "not worth a follow-up"))
+        drop = List(ruling("abc123.R1.I1.1 cache", "not worth a follow-up"))
       )
     )
     assertEquals(
       (verdicts.followUps.map(_.id), verdicts.dropped),
-      (List(FindingId("abc12345.R1.I1.1")), Nil)
+      (List(FindingId("abc123.R1.I1.1")), Nil)
     )
