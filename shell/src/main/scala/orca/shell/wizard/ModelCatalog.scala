@@ -37,7 +37,7 @@ private[shell] object ModelCatalog:
           "gpt-6-luna" -> "fast"
         )
       case BackendTag.Opencode | BackendTag.Pi | BackendTag.Gemini |
-          BackendTag.Antigravity =>
+          BackendTag.Grok | BackendTag.Antigravity =>
         Nil
 
   /** The row a curated model picker starts on: the matching curated row if
@@ -64,7 +64,9 @@ private[shell] object ModelCatalog:
         " (provider/model, e.g. anthropic/claude-sonnet-5-6)"
       case BackendTag.Pi => " (name or pattern, `:thinking` suffix allowed)"
       case BackendTag.Antigravity => " (e.g. gemini-4-hydrogen-high)"
-      case BackendTag.ClaudeCode | BackendTag.Codex | BackendTag.Gemini => ""
+      case BackendTag.ClaudeCode | BackendTag.Codex | BackendTag.Gemini |
+          BackendTag.Grok =>
+        ""
 
   /** The clear-pin affordance appended to a free-text model prompt, only when
     * there's a `current` pin to clear: with a pin prefilled as the input's

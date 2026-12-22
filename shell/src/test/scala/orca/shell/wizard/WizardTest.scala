@@ -681,6 +681,7 @@ class WizardTest extends munit.FunSuite:
     assertEquals(ModelCatalog.curated(BackendTag.Opencode), Nil)
     assertEquals(ModelCatalog.curated(BackendTag.Pi), Nil)
     assertEquals(ModelCatalog.curated(BackendTag.Gemini), Nil)
+    assertEquals(ModelCatalog.curated(BackendTag.Grok), Nil)
     assertEquals(ModelCatalog.curated(BackendTag.Antigravity), Nil)
     assertEquals(
       ModelCatalog.curated(BackendTag.Codex).map(_._1),
@@ -742,6 +743,7 @@ class WizardTest extends munit.FunSuite:
         .contains("gemini-4-hydrogen-high")
     )
     assertEquals(ModelCatalog.freeTextHint(BackendTag.Gemini), "")
+    assertEquals(ModelCatalog.freeTextHint(BackendTag.Grok), "")
 
   test(
     "resolveModelInput treats blank or '-' as no pin, anything else as the model"
