@@ -38,10 +38,11 @@ private[review] object RecordedFindings:
   val empty: RecordedFindings = RecordedFindings(Nil, Nil)
 
 private[review] object IdentifiedFinding:
-  /** What one agent or check reported (`gate` as on [[IdentifiedFinding]]),
-    * each finding under the id of the entry of `recorded` its `reopens` names,
-    * or else under a new one. Doesn't wait for the rest of the round, so an
-    * agent's findings can be shown as soon as it finishes.
+  /** What one agent or check reported (`gate` as on [[IdentifiedFinding]]). A
+    * reviewer's finding gets the id of the entry of `recorded` its `reopens`
+    * names, or else a new one; a gate's always gets a new one. Doesn't wait for
+    * the rest of the round, so an agent's findings can be shown as soon as it
+    * finishes.
     */
   def reported(
       counter: FindingCounter,
@@ -50,11 +51,12 @@ private[review] object IdentifiedFinding:
       findings: List[ReviewFinding]
   ): List[IdentifiedFinding] =
     findings.map: f =>
-      IdentifiedFinding(
-        f.reopens.filter(recorded.contains).getOrElse(FindingId.next(counter)),
-        gate,
-        f
-      )
+      // The lint summariser's reply has the field too, though a gate isn't
+      // shown any ids. Under a reviewer's id, its finding would replace the
+      // reviewer's.
+      val reopened =
+        if gate.isDefined then None else f.reopens.filter(recorded.contains)
+      IdentifiedFinding(reopened.getOrElse(FindingId.next(counter)), gate, f)
 
   /** What earlier reviews recorded, as what a review starts from.
     *

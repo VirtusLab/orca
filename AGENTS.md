@@ -568,8 +568,8 @@ screen output and the PR body:
   `FindingCounter`), never by its title. This is what `reviewThenFix` and
   `reviewAndFixLoop` leave open, what later rounds' reviewers are shown (except
   the findings of gates that run again), and what the PR body and the run output
-  list under "Open review findings" and "Follow-ups". A review that could not run at all is
-  `ReviewOutcome.skipped`, not an open finding.
+  list under "Open review findings" and "Follow-ups". A review that could not
+  run at all is `ReviewOutcome.skipped`, not an open finding.
 - **review outcome** (`ReviewOutcome`) — what `reviewThenFix` and
   `reviewAndFixLoop` return: the open findings, the not-a-problem ones, and
   whether the review was skipped. A value of this type is named after the

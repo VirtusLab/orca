@@ -758,7 +758,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       (List(OpenReason.StillFailing), Nil)
     )
 
-  test("a finding the gate-scoped fix turn declines keeps its id"):
+  test("a finding the last re-check reports gets a new id"):
     val typo = List(titledAt("typo", 4))
     val result = lintPass(
       lintReports = List(Nil, typo, typo),

@@ -19,7 +19,8 @@ case class Location(file: String, line: Option[Int]) derives JsonData:
   * flow scripts handling findings and tasks share field names.
   *
   * `reopens` names the open or rejected finding this one reports again, by the
-  * id the reviewer was shown for it; `None` for a new finding.
+  * id the reviewer was shown for it; `None` for a new finding. Ignored on a
+  * finding of the lint gate or a check.
   */
 case class ReviewFinding(
     title: Title,

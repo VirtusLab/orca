@@ -1585,6 +1585,26 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     assertEquals(result.openFindings.map(_.id), List(FindingId("F2")))
 
+  test("a lint finding naming a reviewer's declined one leaves it open"):
+    val declined = declinedNit("F1", "deliberate")
+    val lintBroke =
+      finding("lint broke").copy(reopens = Some(FindingId("F1")))
+    val result = seededLintLoop(
+      declined,
+      lintReports = List(
+        ReviewResult(List(lintBroke, finding("typo"))),
+        ReviewResult.empty
+      ),
+      fixTurns = List(
+        FixReply(
+          fixed = List("typo"),
+          declined = List("lint broke" -> "no access"),
+          notAProblem = Nil
+        )
+      )
+    )
+    assertEquals(result.openFindings, List(declined))
+
   test("a seeded check failure stays when only lint runs"):
     val seed = seededLintFailure.copy(gate = Some(GateSource.Check("bench")))
     val result = seededLintLoop(
