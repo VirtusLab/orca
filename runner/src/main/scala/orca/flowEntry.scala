@@ -489,6 +489,7 @@ private def runInContext(
     val control = new DefaultFlowControl(
       progressStore = store,
       sessionStore = runLog,
+      findingCounter = runLog,
       startingCommit = flowSetup.startingCommit
     )
     FlowLifecycle.run(ctx, control, flowSetup, debug = debug)(body)

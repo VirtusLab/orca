@@ -16,13 +16,16 @@ import orca.prelude.NonFatal
 
 /** The attempt's writer of its run's event log,
   * `.orca/cache/runs/<key>/events.jsonl` (ADR 0025), and the run's
-  * durable-session records read back from it.
+  * durable-session records and finding numbers read back from it.
   *
   * Every call waits until the in-memory projection is updated; appending to the
   * file happens in the background, in call order. No call throws: a failed
   * append is logged and dropped, and so is anything recorded after [[finish]].
   */
-private[orca] trait RunEventLog extends OrcaListener, SessionStore:
+private[orca] trait RunEventLog
+    extends OrcaListener,
+      SessionStore,
+      FindingCounter:
   /** Records the run's success on `branch`, with the published PR/MR reference;
     * [[records]] is empty afterwards.
     */
@@ -35,10 +38,11 @@ private[orca] trait RunEventLog extends OrcaListener, SessionStore:
 
 private[orca] object RunEventLog:
 
-  /** Prunes the run cache ([[RunPruning]]), loads the session records from the
-    * run's event log and appends the attempt's [[RunEvent.AttemptStarted]]. The
-    * projection's actor and the file's appender actor live in the enclosing
-    * scope, which must span every call up to [[RunEventLog.finish]].
+  /** Prunes the run cache ([[RunPruning]]), loads the session records and the
+    * last finding number from the run's event log and appends the attempt's
+    * [[RunEvent.AttemptStarted]]. The projection's actor and the file's
+    * appender actor live in the enclosing scope, which must span every call up
+    * to [[RunEventLog.finish]].
     *
     * `flowName` is the launched script's filename; `tracePath` the attempt's
     * trace log, if it has one.
@@ -58,11 +62,16 @@ private[orca] object RunEventLog:
   ): RunEventLog^{clock, fs} =
     val eventLog = OrcaDir.ensureEventLog(workDir, runKey)
     prune(workDir, runKey)
-    val loaded = SessionProjection.records(RunEventReader.read(eventLog))
+    val earlier = RunEventReader.read(eventLog)
+    val loaded = Projection(
+      SessionProjection.records(earlier),
+      FindingCounter.last(earlier),
+      openStages = Nil
+    )
     endTornLine(eventLog)
     val appender = concurrency.actor(Appender(eventLog, fs))
     val owner = concurrency.actor(
-      ProjectionOwner(Projection(loaded, Nil), attemptId, clock, appender)
+      ProjectionOwner(loaded, attemptId, clock, appender)
     )
     owner.ask(
       _.started(
@@ -104,18 +113,21 @@ private class ActorRunEventLog(owner: ActorRef[ProjectionOwner]^)
   def onEvent(event: OrcaEvent): Unit = owner.ask(_.observed(event))
   def records(): List[SessionRecord] = owner.ask(_.records)
   def upsert(record: SessionRecord): Unit = owner.ask(_.upserted(record))
+  def nextFinding(): Int = owner.ask(_.numbered())
+  def skipTo(last: Int): Unit = owner.ask(_.skippedTo(last))
 
   def runSucceeded(branch: BranchName, published: Option[String]): Unit =
     owner.ask(_.succeeded(branch, published))
 
   def finish(outcome: AttemptOutcome): Unit = owner.ask(_.finished(outcome))
 
-/** What the attempt knows of its run: the session records, and the open stages
-  * innermost first. Each transition returns the next projection with the events
-  * that record it.
+/** What the attempt knows of its run: the session records, the last finding
+  * number taken, and the open stages innermost first. Each transition returns
+  * the next projection with the events that record it.
   */
 private case class Projection(
     records: List[SessionRecord],
+    lastFinding: Int,
     openStages: List[StagePath.Stage]
 ):
   /** The projection after `event`, with the events it maps to, stamped with
@@ -127,7 +139,7 @@ private case class Projection(
       attempt: AttemptId
   ): (Projection, List[RunEvent]) =
     val events = eventsOf(event, at, attempt)
-    (withRecordsAfter(events).withStagesAfter(event), events)
+    (withEvents(events).withStagesAfter(event), events)
 
   /** The projection after upserting `record` by its key, with the events that
     * record it: a new key mints; a known key whose record differs only by a
@@ -143,10 +155,13 @@ private case class Projection(
 
   /** The projection after `events`, with `events`. */
   def recording(events: List[RunEvent]): (Projection, List[RunEvent]) =
-    (withRecordsAfter(events), events)
+    (withEvents(events), events)
 
-  private def withRecordsAfter(events: List[RunEvent]): Projection =
-    copy(records = events.foldLeft(records)(SessionProjection.applied))
+  private def withEvents(events: List[RunEvent]): Projection =
+    copy(
+      records = events.foldLeft(records)(SessionProjection.applied),
+      lastFinding = events.foldLeft(lastFinding)(FindingCounter.applied)
+    )
 
   private def withStagesAfter(event: OrcaEvent): Projection = event match
     case OrcaEvent.StageStarted(path) => copy(openStages = path :: openStages)
@@ -265,6 +280,20 @@ private class ProjectionOwner(
   def upserted(record: SessionRecord): Unit =
     guarded("recording a session"):
       advance(state.get.upsert(record, clock.now(), attempt))
+
+  def numbered(): Int =
+    val number = state.get.lastFinding + 1
+    skippedTo(number)
+    number
+
+  def skippedTo(last: Int): Unit =
+    if last > state.get.lastFinding then
+      guarded("numbering findings"):
+        advance(
+          state.get.recording(
+            List(RunEvent.FindingsNumbered(clock.now(), attempt, upTo = last))
+          )
+        )
 
   def succeeded(branch: BranchName, published: Option[String]): Unit =
     guarded("recording the run's success"):

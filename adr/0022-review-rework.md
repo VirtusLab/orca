@@ -142,6 +142,20 @@ runs show the token waste.
 > starts a fresh session each round: in an eval run it judged each re-report as
 > new, and once ruled differently without saying why.
 
+> **Amendment (2026-12-23).** A finding has one id, `F<n>`, counted across the
+> whole run; there is no separate per-round key. The screen, the arbiter, the
+> fixer and the reviewers all use it. Before, each review numbered from the
+> start, so one run could show two findings under one id (#323). The count lives
+> in the run's event log, not the progress log: a failed stage's reset would undo
+> it there, while the coder's conversation still remembers the ids. If the event
+> log is lost, the count restarts, and a review skips past the ids of the
+> findings it is seeded with. Numbers follow the order in which reviewers finish.
+> A re-report that names no id in `reopens` may be shown under a new number
+> before the round is matched against the open findings; it is then handled under
+> its original id. Rejected: a random prefix per review, which agents can drop
+> or miscopy; a counter per reviewer with a one-letter prefix, since several
+> reviewers share a first letter.
+
 No existing ADR specified the gate, so part 1 amends nothing.
 
 ### 2. Review shape: one pass per task, one verification pass per run

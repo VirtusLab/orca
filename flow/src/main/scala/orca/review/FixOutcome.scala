@@ -8,7 +8,7 @@ import orca.util.PromptResource
 /** What the fixing agent reports back per fix turn: the findings it fixed in
   * the code, and the findings it refused, each refusal with a reason — declined
   * (real, but not fixed here) or not a problem (the finding is wrong). Each is
-  * named by the per-turn key [[FixRequest]] gave it, followed by its title.
+  * named by its id, followed by its title.
   *
   * The prompt requires every input finding to land in exactly one list, but a
   * fallible agent forgets or paraphrases, so the raw reply is never read
@@ -122,7 +122,7 @@ private[review] object FixOutcome:
   val ReplyFormat: String =
     PromptResource
       .load("/orca/review/prompts/fix-reply.md")
-      .replace("{{echoByKey}}", ReviewLoopPrompts.EchoByKey)
+      .replace("{{echoById}}", ReviewLoopPrompts.EchoById)
 
   /** Resolve `outcome`'s echoed entries back to the findings in `handed`.
     *
@@ -173,10 +173,10 @@ private[review] object FixOutcome:
         fixed.unresolved ++ declined.unresolved ++ notAProblem.unresolved
     )
 
-  /** The findings of `handed` that `echo` names: by the [[FixRequest]] key it
-    * starts with, then by exact title, then by a title matched case- and
+  /** The findings of `handed` that `echo` names: by the id it starts with, then
+    * by exact title, then by a title matched case- and
     * whitespace-insensitively, and last by the sole title the echo extends past
-    * a non-alphanumeric separator. A key names one finding; a title names every
+    * a non-alphanumeric separator. An id names one finding; a title names every
     * handed finding with it.
     */
   private[review] def matchEcho(
@@ -203,7 +203,7 @@ private[review] object FixOutcome:
 
     // The first rule that matches anything decides.
     val text = echo.trim
-    (handed.find(h => startsWithKey(text, h.keyed.key)).toList
+    (handed.find(h => startsWithId(text, h.id)).toList
       #:: handed.filter(_.finding.title.value == text)
       #:: titled(normalisedTitle(text))
       #:: bySuffixedTitle(text)
@@ -250,8 +250,10 @@ private[review] object FixOutcome:
   ):
     def ids: Set[FindingId] = entries.map((h, _) => h.id).toSet
 
-  // A key only matches when the echo doesn't continue it with another digit —
-  // otherwise `I1.1` would claim a reply naming `I1.10` — or with a letter.
-  private[review] def startsWithKey(echo: String, key: String): Boolean =
-    echo.startsWith(key) &&
-      (echo.length == key.length || !echo.charAt(key.length).isLetterOrDigit)
+  // An id only matches when the echo doesn't continue it with another digit —
+  // otherwise `F1` would claim a reply naming `F10` — or with a letter.
+  private[review] def startsWithId(echo: String, id: FindingId): Boolean =
+    val prefix = id.value
+    echo.startsWith(prefix) &&
+    (echo.length == prefix.length ||
+      !echo.charAt(prefix.length).isLetterOrDigit)

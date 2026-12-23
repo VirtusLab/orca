@@ -307,6 +307,29 @@ class RunEventLogTest extends munit.FunSuite:
       log.upsert(later)
     withLog(dir)(log => assertEquals(log.records(), List(later)))
 
+  test("a later attempt goes on numbering findings where the last stopped"):
+    val dir = TempDirs.dir()
+    withLog(dir): log =>
+      assertEquals(List.fill(2)(log.nextFinding()), List(1, 2))
+    withLog(dir)(log => assertEquals(log.nextFinding(), 3))
+
+  test("a run after a success numbers findings from 1 again"):
+    val dir = TempDirs.dir()
+    withLog(dir): log =>
+      val _ = log.nextFinding()
+      log.runSucceeded(branch("feature/x"), None)
+    withLog(dir)(log => assertEquals(log.nextFinding(), 1))
+
+  test("skipping to a lower finding number changes nothing"):
+    val events = logged(TempDirs.dir()): log =>
+      log.skipTo(4)
+      log.skipTo(2)
+      assertEquals(log.nextFinding(), 5)
+    assertEquals(
+      events,
+      List(4, 5).map(RunEvent.FindingsNumbered(at, attempt, _))
+    )
+
   test("the file is complete when finish returns"):
     val dir = TempDirs.dir()
     supervised:

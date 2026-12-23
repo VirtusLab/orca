@@ -40,10 +40,10 @@ object ReviewLoopPrompts:
   /** How a reply names a finding it answers, worded once for the fixer and the
     * scope arbiter.
     */
-  private[review] val EchoByKey: String =
-    "Identify each finding by the key that starts its line (`I1.1`, `I1.2`, " +
-      "…),\nfollowed by its title: `I2.1 The widget leaks a file handle`. The " +
-      "key is how the\nfinding is matched back, so copy it exactly."
+  private[review] val EchoById: String =
+    "Identify each finding by the id that starts its line (`F1`, `F2`, …), " +
+      "followed\nby its title: `F2 The widget leaks a file handle`. The id is " +
+      "how the finding is\nmatched back, so copy it exactly."
 
   /** Used by [[reviewAndFixLoop]]'s fix step: fix every finding, and which of
     * the two refusals — declined, not a problem — fits one it won't fix.

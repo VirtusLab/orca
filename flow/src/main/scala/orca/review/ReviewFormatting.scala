@@ -22,20 +22,21 @@ private val WrapWidth: Int = 74
 
 /** Format a single finding as the body lines of a `Step`.
   *
-  * Shape: `- I1.1 title ...wrapped...`, optionally followed by ` at file:line`
+  * Shape: `- F1 title ...wrapped...`, optionally followed by ` at file:line`
   * and a ` suggestion: …` line. The leading `- ` makes the finding a bullet
   * within a multi-finding body; outer indentation is added by the caller
   * (typically [[formatReviewerOutcome]]).
   *
-  * `key` is the [[FixRequest]] key the fixer is asked to echo for this finding,
-  * shown so its "Fix I1.1/I1.2" narration names findings the reader can see.
+  * The id is shown so that what the scope arbiter and the fixer name in their
+  * prose ("Duplicate of F1") is a finding the reader can see.
   *
   * `description` is deliberately not rendered: the screen shows the short form,
   * and the fixer gets the long one from [[FixRequest]]'s own rendering.
   */
-private[review] def formatFinding(key: String, finding: ReviewFinding): String =
+private[review] def formatFinding(identified: IdentifiedFinding): String =
+  val finding = identified.finding
   val header = TextWrap.wrap(
-    s"- $key ${finding.title}",
+    s"- ${identified.id.value} ${finding.title}",
     maxWidth = WrapWidth,
     continuation = "  "
   )
@@ -57,20 +58,17 @@ private[review] def locationLine(location: Option[Location]): Option[String] =
 /** Format a reviewer's outcome as a `▶`-step body — heading line names the
   * reviewer + finding count, then bulleted finding details indented under it.
   * Clean reviews collapse to a single "<name>: 0 findings" line.
-  *
-  * `findings` already carry the keys the fix turn will use
-  * ([[KeyedFinding.forAgent]]).
   */
 private[review] def formatReviewerOutcome(
     reviewerName: String,
-    findings: List[KeyedFinding]
+    findings: List[IdentifiedFinding]
 ): String =
   if findings.isEmpty then s"$reviewerName: 0 findings"
   else
     val header =
       s"$reviewerName: ${TextUtil.pluralize(findings.size, "finding")}"
     val bullets =
-      findings.map(k => formatFinding(k.key, k.finding)).mkString("\n")
+      findings.map(formatFinding).mkString("\n")
     s"$header\n$bullets"
 
 /** The block a review loop prints when it stops: "Findings still open" and

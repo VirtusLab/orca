@@ -4,7 +4,7 @@ import orca.plan.Title
 
 class ReviewFormattingTest extends munit.FunSuite:
 
-  test("formatFinding renders the key, title, location, and suggestion"):
+  test("formatFinding renders the id, title, location, and suggestion"):
     val real = ReviewFinding(
       title = Title("Unbounded growth in `processBatch`"),
       description = "Unbounded growth in `processBatch`",
@@ -12,9 +12,9 @@ class ReviewFormattingTest extends munit.FunSuite:
       suggestion = Some("stream batches instead of buffering"),
       reopens = None
     )
-    val rendered = formatFinding("I1.1", real)
+    val rendered = formatFinding(reported(List(real)).head)
     assert(
-      rendered.startsWith("- I1.1 Unbounded growth in `processBatch`"),
+      rendered.startsWith("- F1 Unbounded growth in `processBatch`"),
       rendered
     )
     assert(
@@ -26,19 +26,12 @@ class ReviewFormattingTest extends munit.FunSuite:
       s"missing suggestion: $rendered"
     )
 
-  test("formatReviewerOutcome bullets carry the agent's own key index"):
-    // Keys name the agent that reported the finding, so the second agent's
-    // findings are I2.n — that is what the fixer echoes back.
+  test("formatReviewerOutcome lists each finding under its id"):
     val rendered = formatReviewerOutcome(
       "second",
-      KeyedFinding.forAgent(
-        1,
-        FindingOrigin.Reviewer,
-        List(finding("x"), finding("y"))
-      )
+      reported(List(finding("x"), finding("y")))
     )
-    assert(rendered.contains("- I2.1 x"), rendered)
-    assert(rendered.contains("- I2.2 y"), rendered)
+    assertEquals(rendered, "second: 2 findings\n- F1 x\n- F2 y")
 
   test("formatFinding renders a file-only location with no trailing line"):
     // A line without a file is unrepresentable (Location pairs them); this
@@ -50,7 +43,7 @@ class ReviewFormattingTest extends munit.FunSuite:
       suggestion = None,
       reopens = None
     )
-    val rendered = formatFinding("I1.1", fileOnly)
+    val rendered = formatFinding(reported(List(fileOnly)).head)
     assert(
       rendered.contains("at src/main/Foo.scala") &&
         !rendered.contains("src/main/Foo.scala:"),
@@ -61,13 +54,13 @@ class ReviewFormattingTest extends munit.FunSuite:
     val rendered = formatOpenFindings(
       open = List(
         OpenFinding(
-          FindingId("R1.I1.1"),
+          FindingId("F1"),
           Title("Cache the parser"),
           OpenReason.OutOfScope("not part of the request"),
           None
         ),
         OpenFinding(
-          FindingId("R1.I1.2"),
+          FindingId("F2"),
           Title("Null check missing"),
           OpenReason.NoFixes,
           Some(Location("src/main/Foo.scala", Some(42)))

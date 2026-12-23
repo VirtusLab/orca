@@ -58,7 +58,7 @@ class OpenPrIfGitHubTest extends FunSuite:
   private val oneOpen = OpenFindings(
     List(
       OpenFinding(
-        FindingId("R1.I1.1"),
+        FindingId("F1"),
         Title("Null check missing"),
         OpenReason.CapReached(3),
         None

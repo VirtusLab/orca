@@ -2,6 +2,7 @@ package orca
 
 import orca.gitref.CommitHash
 import orca.progress.ProgressStore
+import orca.runlog.{FindingCounter, TestFindingCounter}
 import orca.sessions.SessionStore
 
 /** A `FlowControl` over real stores, for exercising the `stage` runtime (commit
@@ -15,6 +16,7 @@ import orca.sessions.SessionStore
 class TestFlowControl(
     val progressStore: ProgressStore,
     val sessionStore: SessionStore,
-    private[orca] val startingCommit: Option[CommitHash] = None
+    private[orca] val startingCommit: Option[CommitHash] = None,
+    private[orca] val findingCounter: FindingCounter = new TestFindingCounter
 ) extends FlowControl,
       StageFrames

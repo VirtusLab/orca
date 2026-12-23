@@ -35,7 +35,7 @@ class ReviewOnceTest extends munit.FunSuite:
       )
     )
 
-  test("each reviewer's findings are shown keyed by its pick position"):
+  test("each reviewer's findings are shown under ids of their own"):
     val steps = new ReviewLoopFixture.StepCapture
     val run = ReviewLoopFixture.run(steps.dispatcher)
     import run.given
@@ -47,14 +47,11 @@ class ReviewOnceTest extends munit.FunSuite:
       diff,
       reviewerSelection = ReviewerSelector.allEveryRound
     )
-    assert(
-      steps.messages.contains("alpha: 1 finding\n- I1.1 A1"),
-      steps.messages.mkString("\n")
-    )
-    assert(
-      steps.messages.contains("beta: 1 finding\n- I2.1 B1"),
-      steps.messages.mkString("\n")
-    )
+    // Which reviewer finishes first decides the numbers.
+    val ids = steps.messages.collect:
+      case s"alpha: 1 finding\n- $id A1" => id
+      case s"beta: 1 finding\n- $id B1"  => id
+    assertEquals(ids.sorted, List("F1", "F2"), steps.messages.mkString("\n"))
 
   test("a whole-run review with no starting commit fails the flow"):
     val steps = new ReviewLoopFixture.StepCapture

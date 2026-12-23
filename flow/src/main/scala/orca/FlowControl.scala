@@ -5,6 +5,7 @@ import language.experimental.captureChecking
 import orca.agents.SessionKey
 import orca.gitref.CommitHash
 import orca.progress.ProgressStore
+import orca.runlog.FindingCounter
 import orca.sessions.SessionStore
 
 import scala.annotation.implicitNotFound
@@ -48,6 +49,9 @@ trait FlowControl extends caps.ExclusiveCapability:
     * run's event log in `.orca/cache/` (see [[orca.sessions.SessionStore]]).
     */
   def sessionStore: SessionStore
+
+  /** What numbers this run's review findings, kept beside [[sessionStore]]. */
+  private[orca] def findingCounter: FindingCounter
 
   /** Run `f` with a stage named `name` open, passing its path — see
     * [[StageFrames.withStage]].

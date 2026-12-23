@@ -91,8 +91,8 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     assertEquals(order.asScala.toList, List("check", "reviewer"))
 
-  test("a reviewer, the lint gate and a check reporting together get own keys"):
-    // Each finding is named by its key in the fix turn; a shared key would make
+  test("a reviewer, the lint gate and a check reporting together get own ids"):
+    // Each finding is named by its id in the fix turn; a shared id would make
     // the fixer's echo resolve to the wrong finding.
     val run = ReviewLoopFixture.run(new EventDispatcher(Nil))
     import run.given
@@ -112,7 +112,7 @@ class ReviewCheckTest extends munit.FunSuite:
       "coder",
       outputs = List(
         FixOutcome(
-          fixed = List(Title("I1.1"), Title("I2.1"), Title("I3.1")),
+          fixed = List(Title("F1"), Title("F2"), Title("F3")),
           declined = Nil,
           notAProblem = Nil
         )
@@ -130,8 +130,9 @@ class ReviewCheckTest extends munit.FunSuite:
     )
     val fixPrompt =
       coder.seenPrompts.headOption.getOrElse(fail("the fix turn never ran"))
-    List("I1.1 rev", "I2.1 lnt", "I3.1 chk").foreach: keyed =>
-      assert(fixPrompt.contains(keyed), s"missing '$keyed' in: $fixPrompt")
+    val ids = fixPrompt.linesIterator
+      .collect { case s"$id ${"rev" | "lnt" | "chk"}" => id }
+    assertEquals(ids.toList.sorted, List("F1", "F2", "F3"), fixPrompt)
     assertEquals(result, OpenFindings.empty)
 
   test("reviewThenFix re-runs a check after its fix turn"):
@@ -204,8 +205,8 @@ class ReviewCheckTest extends munit.FunSuite:
     assertEquals(
       result.findings.map(f => (f.id, f.reason)),
       List(
-        FindingId("R3.I1.1") -> OpenReason.StillFailing(List(GateSource.Lint)),
-        FindingId("R3.I2.1") -> OpenReason.StillFailing(
+        FindingId("F5") -> OpenReason.StillFailing(List(GateSource.Lint)),
+        FindingId("F4") -> OpenReason.StillFailing(
           List(GateSource.Check("bench"))
         )
       )
