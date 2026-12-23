@@ -67,7 +67,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: sbt/setup-sbt@v1
-      - uses: softwaremill/github-actions-workflows/.github/actions/install-scala-cli@install-scala-cli
+      - uses: softwaremill/github-actions-workflows/.github/actions/install-scala-cli@main
       - name: Restore dependencies cache
         uses: softwaremill/github-actions-workflows/.github/actions/deps-cache@main
       - run: |
