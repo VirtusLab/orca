@@ -87,8 +87,8 @@ Two handles represent a conversation with an agent.
 
 - **`orca.review.ReviewFinding`** is one problem a reviewer reported. It has a
   `title`, which is shown, a long `description`, which is sent to the fixer, an
-  optional `location`, and `reopens`: the `FindingId` of the still-open finding
-  it reports again, if any.
+  optional `location`, and `reopens`: the `FindingId` of the open or
+  rejected finding it reports again, if any.
 - **`orca.review.ReviewResult(findings)`** is what one reviewer, the lint gate
   or a check returns: a list of findings. `ReviewResult.empty` is a clean
   result.

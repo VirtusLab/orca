@@ -41,8 +41,8 @@ object ReviewLoopPrompts:
     * scope arbiter.
     */
   private[review] val NameById: String =
-    "In each entry's `id` or list item, put only the id that starts the " +
-      "finding's line\n(`F1`, `F2`, …), without its title."
+    "Copy each id exactly as it starts\nthe finding's line (`F1`, `F2`, …), " +
+      "without the title."
 
   /** Used by [[reviewAndFixLoop]]'s fix step: fix every finding, and which of
     * the two refusals — declined, not a problem — fits one it won't fix.

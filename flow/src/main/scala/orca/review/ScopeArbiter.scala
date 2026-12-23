@@ -21,7 +21,7 @@ private[review] case class ScopeRequest(
     task: Task,
     changeSet: DiffText,
     coverage: DiffCoverage,
-    recorded: List[OpenFinding],
+    open: List[OpenFinding],
     notAProblem: List[RejectedFinding],
     findings: List[IdentifiedFinding]
 )
@@ -48,15 +48,15 @@ private[review] object ScopeRequest:
         s"The user's request for this run:\n${r.userRequest}\n\n" + task +
         s"${changeSetHeading(r.coverage)}\n\n" +
         s"${ReviewLoopPrompts.diffBlock(r.changeSet)}\n\n" +
-        recordedBlock(r.recorded) +
+        openBlock(r.open) +
         notAProblemBlock(r.notAProblem) +
         s"Findings to triage:\n$findings"
 
-  /** The recorded findings by id, follow-ups apart, each part followed by a
-    * blank line and left out when empty.
+  /** The open findings by id, follow-ups apart, each part followed by a blank
+    * line and left out when empty.
     */
-  private def recordedBlock(recorded: List[OpenFinding]): String =
-    val (followUps, open) = recorded.partition(_.reason.isFollowUp)
+  private def openBlock(all: List[OpenFinding]): String =
+    val (followUps, open) = all.partition(_.reason.isFollowUp)
     List(
       "Follow-ups already in the backlog, by id, each with its reason:" ->
         followUps,

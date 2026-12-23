@@ -1,5 +1,6 @@
 package orca.review
 
+import orca.plan.Title
 import orca.testkit.Effects.given
 import orca.{Configured, FlowContext, InStage}
 import orca.effect.Host
@@ -132,6 +133,37 @@ class ReviewCheckTest extends munit.FunSuite:
     val ids = fixPrompt.linesIterator
       .collect { case s"$id ${"rev" | "lnt" | "chk"}" => id }
     assertEquals(ids.toList.sorted, List("F1", "F2", "F3"), fixPrompt)
+    assertEquals(result, OpenFindings.empty)
+
+  test("a check failure two reviews rejected leaves the record once fixed"):
+    val run = ReviewLoopFixture.run(new EventDispatcher(Nil))
+    import run.given
+    def rejected(id: String): OpenFindings =
+      OpenFindings.empty.copy(notAProblem =
+        List(
+          RejectedFinding(FindingId(id), Title("too slow"), None, "a fluke")
+        )
+      )
+    val result = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent(
+          "coder",
+          outputs = List(FixReply(List("too slow"), Nil, Nil))
+        )
+      ),
+      reviewers = Nil,
+      task = titled("speed it up"),
+      formatCommands = Configured.Off,
+      lint = Configured.Off,
+      checks = List(
+        new ScriptedCheck(
+          "bench",
+          List(ReviewResult(List(finding("too slow"))), ReviewResult.empty)
+        )
+      ),
+      diff = ReviewDiff.InFile("change.diff", Nil),
+      priorReviews = List(rejected("F1"), rejected("F2"))
+    )
     assertEquals(result, OpenFindings.empty)
 
   test("reviewThenFix re-runs a check after its fix turn"):

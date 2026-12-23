@@ -1949,6 +1949,21 @@ class ReviewAndFixTest extends munit.FunSuite:
       sent
     )
 
+  test("a disputed rejection is triaged again, and the new ruling replaces it"):
+    val (result, _) = triagedLoop(
+      reported = List(finding("nit"), finding("cache")),
+      fixReplies = List(cacheFixed),
+      scopeArbiter = arbiter(
+        triagedAs(followUps = Nil, dropped = List("nit" -> "wrong")),
+        triagedAs(followUps = Nil, dropped = List("nit" -> "still wrong"))
+      ),
+      reReported = List(finding("nit").copy(reopens = Some(FindingId("F1"))))
+    )
+    assertEquals(
+      result.notAProblem,
+      List(RejectedFinding(FindingId("F1"), Title("nit"), None, "still wrong"))
+    )
+
   test("a re-report of an open finding is not triaged again"):
     val scopeArbiter = new FakeAgent("arbiter")
     val _ = oneFixTurnLoop(
@@ -2160,7 +2175,12 @@ class ReviewAndFixTest extends munit.FunSuite:
       name = "loud",
       outputs = List(
         ReviewResult(List(finding("nit"), finding("bug"))),
-        ReviewResult(List(finding("nit"), finding("typo"))),
+        ReviewResult(
+          List(
+            finding("nit").copy(reopens = Some(FindingId("F1"))),
+            finding("typo")
+          )
+        ),
         ReviewResult.empty
       )
     )
@@ -2220,17 +2240,14 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     assertEquals(result.notAProblem, Nil)
 
-  test("a rejection stays beside a re-report at another line"):
+  test(
+    "a reviewer's re-report that doesn't name the rejection is a new finding"
+  ):
     val run = freshRun
     import run.given
-    def nitAt(line: Int): ReviewFinding =
-      finding("nit").copy(location = Some(Location("A.scala", Some(line))))
     val reviewer = new FakeAgent(
       name = "loud",
-      outputs = List(
-        ReviewResult(List(nitAt(3))),
-        ReviewResult(List(nitAt(9)))
-      )
+      outputs = List.fill(2)(ReviewResult(List(finding("nit"))))
     )
     val result = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(
@@ -2259,14 +2276,14 @@ class ReviewAndFixTest extends munit.FunSuite:
             FindingId("F2"),
             Title("nit"),
             OpenReason.Declined("no access"),
-            Some(Location("A.scala", Some(9)))
+            None
           )
         ),
         List(
           RejectedFinding(
             FindingId("F1"),
             Title("nit"),
-            Some(Location("A.scala", Some(3))),
+            None,
             "a false alarm"
           )
         )

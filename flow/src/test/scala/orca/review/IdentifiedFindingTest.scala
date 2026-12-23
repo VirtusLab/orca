@@ -88,7 +88,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
       List(FindingId("F11"))
     )
 
-  test("a finding naming an id that isn't open is new"):
+  test("a finding naming an id that isn't recorded is new"):
     assertEquals(
       idsOf(
         List(open("F2", "leaks a handle", at("A.scala", 80))),
@@ -315,10 +315,32 @@ class IdentifiedFindingTest extends munit.FunSuite:
     assertEquals(
       lintIdAgainst(
         RecordedFindings(
+          List(open("F1", "unused import", at("A.scala", 7))),
+          List(rejected("F2", "unused import", at("A.scala", 7)))
+        )
+      ),
+      List(FindingId("F1"))
+    )
+
+  test("a gate's finding repeats a rejected one at its place, not an open one"):
+    assertEquals(
+      lintIdAgainst(
+        RecordedFindings(
           List(open("F1", "unused import", at("A.scala", 3))),
           List(rejected("F2", "unused import", at("A.scala", 7)))
         )
       ),
+      List(FindingId("F2"))
+    )
+
+  test("a rejection two prior reviews carry is seeded once"):
+    val prior =
+      OpenFindings.empty.copy(notAProblem = List(rejected("F1", "typo", None)))
+    assertEquals(
+      IdentifiedFinding
+        .seeds(new TestFindingCounter, List(prior, prior))
+        .notAProblem
+        .map(_.id),
       List(FindingId("F1"))
     )
 

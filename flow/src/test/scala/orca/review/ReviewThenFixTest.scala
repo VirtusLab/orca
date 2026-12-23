@@ -723,6 +723,30 @@ class ReviewThenFixTest extends munit.FunSuite:
       )
     )
 
+  test("a failure rejected on both fix turns that still fails is only open"):
+    val at10 = List(titledAt("lint broke", 10))
+    val rejectsLint =
+      noVerdicts.copy(notAProblem = List("lint broke" -> "a false alarm"))
+    val result = lintPass(
+      lintReports = List(at10, at10, at10),
+      fixTurns = List(rejectsLint.copy(fixed = List("a")), rejectsLint)
+    )
+    assertEquals(
+      (result.findings.map(_.reason), result.notAProblem),
+      (List(OpenReason.StillFailing(List(GateSource.Lint))), Nil)
+    )
+
+  test("a finding the gate-scoped fix turn declines keeps its id"):
+    val typo = List(titledAt("typo", 4))
+    val result = lintPass(
+      lintReports = List(Nil, typo, typo),
+      fixTurns = List(
+        noVerdicts.copy(fixed = List("a")),
+        noVerdicts.copy(declined = List("typo" -> "no access"))
+      )
+    )
+    assertEquals(result.findings.map(_.id), List(FindingId("F2")))
+
   test("the last re-check overrides a gate-scoped rejection"):
     val result = lintPass(
       lintReports = List(

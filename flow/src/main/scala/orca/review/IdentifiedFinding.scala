@@ -120,7 +120,8 @@ private[review] object IdentifiedFinding:
     * and checks aren't shown the entries, so theirs also repeat the sole entry
     * with their title at their location, or else the sole one with it in their
     * file, as a fix can move the line — unless another gate finding has that
-    * title in that file too. Open entries are tried before rejected ones.
+    * title in that file too. Each step tries the open entries before the
+    * rejected ones.
     */
   def identify(
       recorded: RecordedFindings,
@@ -130,17 +131,7 @@ private[review] object IdentifiedFinding:
     val settled = findings.map: k =>
       val repeated = reopenedByName(recorded, k.finding).orElse:
         if k.gates.isEmpty then None
-        else
-          repeatedByGate(
-            recorded.open.map(o => (o.id, o.defect)),
-            k.finding,
-            gated
-          ).orElse:
-            repeatedByGate(
-              recorded.notAProblem.map(r => (r.id, r.defect)),
-              k.finding,
-              gated
-            )
+        else repeatedByGate(recorded, k.finding, gated)
       repeated.fold(k)(id => k.copy(id = id))
     val byId = settled.groupBy(_.id)
     settled.map(_.id).distinct.map(id => merged(byId(id)))
@@ -173,22 +164,33 @@ private[review] object IdentifiedFinding:
     ).flatten.mkString("\n")
 
   private def repeatedByGate(
-      entries: List[(FindingId, Defect)],
+      recorded: RecordedFindings,
       finding: ReviewFinding,
       gated: List[ReviewFinding]
   ): Option[FindingId] =
+    val open = recorded.open.map(o => (o.id, o.defect))
+    val rejected = recorded.notAProblem.map(r => (r.id, r.defect))
+
+    def sole(
+        entries: List[(FindingId, Defect)],
+        matches: Defect => Boolean
+    ): Option[FindingId] =
+      entries.filter((_, d) => matches(d)) match
+        case List((only, _)) => Some(only)
+        case _               => None
+
+    def exact(d: Defect): Boolean = d == finding.defect
     def inFile(d: Defect): Boolean =
       d.normalisedTitle == finding.defect.normalisedTitle &&
         d.location.map(_.file) == finding.location.map(_.file)
-    val candidates = entries.filter((_, d) => inFile(d))
-    candidates.filter((_, d) => d == finding.defect) match
-      case List((exact, _)) => Some(exact)
-      case _                =>
-        val contested =
-          gated.exists(o => o.defect != finding.defect && inFile(o.defect))
-        candidates match
-          case List((only, _)) if !contested => Some(only)
-          case _                             => None
+    def contested: Boolean =
+      gated.exists(o => !exact(o.defect) && inFile(o.defect))
+
+    sole(open, exact)
+      .orElse(sole(rejected, exact))
+      .orElse:
+        if contested then None
+        else sole(open, inFile).orElse(sole(rejected, inFile))
 
   private def reopenedByName(
       recorded: RecordedFindings,
