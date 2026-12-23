@@ -1521,6 +1521,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       os.read(OrcaDir.settingsPath(workDir)),
       """# orca settings — edit freely, commit with the project.
         |# format/lint/test: one shell command per key; `off` disables the gate. Delete the stack lines (or the whole file) to re-run auto-discovery.
+        |# cleanup: a shell command run once when a run ends, e.g. to stop a build server.
         |# planningAgent/codingAgent/reviewAgent (harness[:model][@effort]): override the global settings file; a flow's own code overrides both.
         |# seed.txt; seeded fixture
         |format = echo fmt
@@ -1765,6 +1766,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       content,
       """# orca settings — edit freely, commit with the project.
         |# format/lint/test: one shell command per key; `off` disables the gate. Delete the stack lines (or the whole file) to re-run auto-discovery.
+        |# cleanup: a shell command run once when a run ends, e.g. to stop a build server.
         |# planningAgent/codingAgent/reviewAgent (harness[:model][@effort]): override the global settings file; a flow's own code overrides both.
         |# no formatter config found
         |format = off

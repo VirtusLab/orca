@@ -40,7 +40,13 @@ import orca.runner.{
   SetupOptions,
   WiredAgents
 }
-import orca.lifecycle.{FlowLifecycle, RoleAgents, RoleOverrides, WorktreeRun}
+import orca.lifecycle.{
+  FlowLifecycle,
+  RoleAgents,
+  RoleOverrides,
+  RunCleanup,
+  WorktreeRun
+}
 import orca.runlog.{AttemptOutcome, RunEventLog}
 import orca.runner.terminal.TerminalInteraction
 import orca.subprocess.{OsProcCliRunner, PathProbe}
@@ -50,7 +56,7 @@ import orca.tools.RuntimeGit
 import orca.tools.GitHubTool
 import orca.tools.{OsFsTool, OsGitHubTool, OsGitTool}
 import orca.util.{OrcaDebug, TextUtil}
-import ox.{Ox, resourceScope, supervised}
+import ox.{Ox, releaseAfterScope, resourceScope, supervised}
 
 import scala.util.control.NonFatal
 
@@ -388,7 +394,8 @@ private def runLogged(request: RunRequest, runLog: RunEventLog)(
   *
   * Owns closing the agents: the wired ones and any FOREIGN role (an override
   * from a separate backend) are closed when this returns, on success or
-  * failure. git/gh/fs hold no closeable resources.
+  * failure, after running the project's `cleanup` commands. git/gh/fs hold no
+  * closeable resources.
   */
 private def runInContext(
     args: OrcaArgs,
@@ -432,6 +439,10 @@ private def runInContext(
         dispatcher.onEvent(OrcaEvent.Step(warning))
       dispatcher.onEvent(OrcaEvent.Step(resolution.announcement))
       (resolution.roles, read)
+    // Registered before setup, so a run that fails there is cleaned up too:
+    // setup drives an agent, which can start a build server.
+    releaseAfterScope:
+      RunCleanup.run(settingsRead.cleanup, workDir, dispatcher.onEvent)
     // The run's reviewer definitions, resolved once and frozen. Inside
     // `surfaced` and before setup for the same reason as the settings above: a
     // malformed reviewer file aborts before any tree mutation.

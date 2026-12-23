@@ -458,3 +458,11 @@ Precedence, end to end: `reviewAndFixLoop(formatCommands = Use(...)/Off)` >
 > — leaves the file untracked, and the next run does not re-discover: its
 > pre-stash read resolves the stack from that file, which then never gets its
 > dedicated commit.
+
+> **Amendment (2026-12-23, cleanup).** The project file accepts a `cleanup`
+> key: commands run once at the end of every attempt, successful or failed, to
+> stop what it left running (e.g. `cleanup = sbt shutdown`). It is not a stack
+> key: it is no gate, discovery neither proposes it nor counts it as
+> configured, and a `stackSettings` override leaves it in force. The per-turn
+> `ORCA_SWEEP_KILL` sweep does not fit this job: it would kill a build server
+> between turns, and it never sees one started by a gate command.

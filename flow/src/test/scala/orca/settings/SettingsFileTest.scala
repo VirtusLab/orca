@@ -156,7 +156,8 @@ class SettingsFileTest extends FunSuite:
       Right(
         ParsedSettings(
           None,
-          AgentSettings(coding = Some(AgentSpec(BackendTag.Codex, None)))
+          AgentSettings(coding = Some(AgentSpec(BackendTag.Codex, None))),
+          Nil
         )
       )
     )
@@ -170,7 +171,8 @@ class SettingsFileTest extends FunSuite:
           None,
           AgentSettings(planning =
             Some(AgentSpec(BackendTag.ClaudeCode, Some("opus")))
-          )
+          ),
+          Nil
         )
       )
     )
@@ -191,7 +193,8 @@ class SettingsFileTest extends FunSuite:
                 Some("anthropic/claude-sonnet-4-5")
               )
             )
-          )
+          ),
+          Nil
         )
       )
     )
@@ -225,7 +228,7 @@ class SettingsFileTest extends FunSuite:
   test("parse treats an empty agent value as absent, like stack keys"):
     assertEquals(
       SettingsFile.parse("codingAgent =\n", SettingsScope.Project),
-      Right(ParsedSettings(None, AgentSettings.empty))
+      Right(ParsedSettings(None, AgentSettings.empty, Nil))
     )
 
   test("parse in UserGlobal scope rejects stack keys, even with no value"):
@@ -247,7 +250,8 @@ class SettingsFileTest extends FunSuite:
       Right(
         ParsedSettings(
           None,
-          AgentSettings(coding = Some(AgentSpec(BackendTag.Codex, None)))
+          AgentSettings(coding = Some(AgentSpec(BackendTag.Codex, None))),
+          Nil
         )
       )
     )
@@ -265,7 +269,8 @@ class SettingsFileTest extends FunSuite:
               List("cargo fmt", "pnpm exec prettier --write .")
             )
           ),
-          AgentSettings(coding = Some(AgentSpec(BackendTag.Codex, None)))
+          AgentSettings(coding = Some(AgentSpec(BackendTag.Codex, None))),
+          Nil
         )
       )
     )
@@ -303,6 +308,42 @@ class SettingsFileTest extends FunSuite:
     )
     assertEquals(SettingsFile.stripStackLines(line), "")
 
+  test("parse collects cleanup commands without configuring the stack"):
+    assertEquals(
+      SettingsFile.parse(
+        "cleanup = sbt shutdown\ncleanup = docker compose down\n",
+        SettingsScope.Project
+      ),
+      Right(
+        ParsedSettings(
+          None,
+          AgentSettings.empty,
+          List(command("sbt shutdown"), command("docker compose down"))
+        )
+      )
+    )
+
+  test("parse treats a cleanup value of `off` as no command"):
+    assertEquals(
+      SettingsFile
+        .parse("cleanup = off\n", SettingsScope.Project)
+        .map(_.cleanup),
+      Right(Nil)
+    )
+
+  test("parse in UserGlobal scope rejects cleanup"):
+    assertEquals(
+      SettingsFile.parse("cleanup = sbt shutdown\n", SettingsScope.UserGlobal),
+      Left(SettingsError.NotAllowedInGlobal(1, "cleanup"))
+    )
+
+  test("stripStackLines keeps cleanup lines"):
+    assertEquals(
+      SettingsFile
+        .stripStackLines("lint = sbt compile\ncleanup = sbt shutdown\n"),
+      "cleanup = sbt shutdown\n"
+    )
+
   test("render pins the file format: header, own-line comments, unset"):
     val entries = List(
       SettingsEntry.Command(
@@ -321,6 +362,7 @@ class SettingsFileTest extends FunSuite:
       SettingsFile.render(entries),
       """# orca settings — edit freely, commit with the project.
         |# format/lint/test: one shell command per key; `off` disables the gate. Delete the stack lines (or the whole file) to re-run auto-discovery.
+        |# cleanup: a shell command run once when a run ends, e.g. to stop a build server.
         |# planningAgent/codingAgent/reviewAgent (harness[:model][@effort]): override the global settings file; a flow's own code overrides both.
         |# Cargo.toml (rustfmt ships with the toolchain)
         |format = cargo fmt

@@ -26,7 +26,7 @@ private[orca] enum SettingsError:
         SettingKey.values.map(_.raw).sorted.mkString(", ")
     case CommentedValue(line, key) =>
       s"line $line: the value of `$key` starts with `#` — under `bash -c` " +
-        "that runs nothing and exits 0, silently disabling the gate; " +
+        "that runs nothing and exits 0, silently disabling it; " +
         "comment out the whole line instead"
     case DuplicateKey(line, key) =>
       s"line $line: `$key` appears twice — agent keys are single-valued"
@@ -34,31 +34,32 @@ private[orca] enum SettingsError:
       s"line $line: $key: $problem"
     case NotAllowedInGlobal(line, key) =>
       s"line $line: `$key` is not valid in the user-global settings file — " +
-        s"stack commands (${StackKey.values.map(_.raw).mkString(", ")}) " +
+        s"commands (${(StackKey.values :+ CleanupKey).map(_.raw).mkString(", ")}) " +
         "are per-project; valid keys here: " +
         AgentKey.values.map(_.raw).mkString(", ")
 
 /** Which settings file is being parsed: the per-project file accepts every key;
-  * the user-global file accepts only agent keys (stack commands are per-project
-  * by nature).
+  * the user-global file accepts only agent keys (commands are per-project by
+  * nature).
   */
 private[orca] enum SettingsScope:
   case Project, UserGlobal
 
-/** The result of parsing one settings file: the stack commands and the agent
-  * role assignments it names. `stack` is `None` when no stack key is configured
-  * — the auto-discovery trigger (ADR 0019 amendment 2026-09-23); an explicit
-  * `key = off` configures that key with no commands.
+/** The result of parsing one settings file: the stack commands, the agent role
+  * assignments and the cleanup commands it names. `stack` is `None` when no
+  * stack key is configured — the auto-discovery trigger (ADR 0019 amendment
+  * 2026-09-23); an explicit `key = off` configures that key with no commands.
   */
 private[orca] case class ParsedSettings(
     stack: Option[StackSettings],
-    agents: AgentSettings
+    agents: AgentSettings,
+    cleanup: List[StackCommand]
 )
 
 /** Strict line format for `.orca/settings.properties`: `#` comments (first
   * non-space char is `#`), `key = value` with the value taken verbatim
   * (trimmed) after the first `=` — no comment stripping, so a `#` inside the
-  * value is command text. Repeated stack keys append in file order, repeated
+  * value is command text. Repeated command keys append in file order, repeated
   * agent keys are rejected, an empty value is equivalent to omitting the key. A
   * stack key's value may also be the literal `off`, which explicitly disables
   * that gate (same runtime effect as omitting the key, but it counts as
@@ -69,15 +70,15 @@ private[orca] case class ParsedSettings(
 private[orca] object SettingsFile:
 
   /** Left = a [[SettingsError]] naming the offending line (and, for an unknown
-    * key, the valid keys). `scope` gates the stack keys (`format`/`lint`/
-    * `test`), which are project-only.
+    * key, the valid keys). `scope` gates the command keys (`format`/`lint`/
+    * `test`/`cleanup`), which are project-only.
     */
   def parse(
       content: String,
       scope: SettingsScope
   ): Either[SettingsError, ParsedSettings] =
     content.linesIterator.zipWithIndex.foldLeft(
-      Right(ParsedSettings(None, AgentSettings.empty)): Either[
+      Right(ParsedSettings(None, AgentSettings.empty, Nil)): Either[
         SettingsError,
         ParsedSettings
       ]
@@ -98,10 +99,11 @@ private[orca] object SettingsFile:
       case Line.Assignment(rawKey, value) =>
         SettingKey.fromRaw(rawKey) match
           case None => Left(SettingsError.UnknownKey(number, rawKey))
-          case Some(key: StackKey) =>
-            if scope == SettingsScope.UserGlobal then
-              Left(SettingsError.NotAllowedInGlobal(number, rawKey))
-            else parseStackKey(acc, key, value, number)
+          case Some(_: (StackKey | CleanupKey.type))
+              if scope == SettingsScope.UserGlobal =>
+            Left(SettingsError.NotAllowedInGlobal(number, rawKey))
+          case Some(key: StackKey) => parseStackKey(acc, key, value, number)
+          case Some(CleanupKey)    => parseCleanupKey(acc, value, number)
           case Some(key: AgentKey) =>
             parseAgentKey(acc, key, value, number)
 
@@ -119,6 +121,18 @@ private[orca] object SettingsFile:
       case StackValue.Empty        => Right(acc)
       case StackValue.CommentedOut =>
         Left(SettingsError.CommentedValue(number, key.raw))
+
+  private def parseCleanupKey(
+      acc: ParsedSettings,
+      value: String,
+      number: Int
+  ): Either[SettingsError, ParsedSettings] =
+    StackValue.parse(value) match
+      case StackValue.Run(command) =>
+        Right(acc.copy(cleanup = acc.cleanup :+ command))
+      case StackValue.Off | StackValue.Empty => Right(acc)
+      case StackValue.CommentedOut           =>
+        Left(SettingsError.CommentedValue(number, CleanupKey.raw))
 
   private def parseAgentKey(
       acc: ParsedSettings,
@@ -150,6 +164,8 @@ private[orca] object SettingsFile:
       "# format/lint/test: one shell command per key; `off` disables the " +
       "gate. Delete the stack lines (or the whole file) to re-run " +
       "auto-discovery.\n" +
+      "# cleanup: a shell command run once when a run ends, e.g. to stop a " +
+      "build server.\n" +
       s"# planningAgent/codingAgent/reviewAgent (${AgentSpec.ValueForm}): override " +
       "the global settings file; a flow's own code overrides both."
 

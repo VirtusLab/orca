@@ -53,7 +53,7 @@ class SettingsFileWriteTest extends ScalaCheckSuite:
     )
     assertEquals(
       SettingsFile.parse(rendered, SettingsScope.UserGlobal),
-      Right(ParsedSettings(None, AgentSettings.empty))
+      Right(ParsedSettings(None, AgentSettings.empty, Nil))
     )
 
   test("renderGlobal renders one key = harness:model line per set role"):
