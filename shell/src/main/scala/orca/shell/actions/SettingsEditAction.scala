@@ -29,6 +29,9 @@ private[shell] object SettingsEditAction:
       "# lint = cargo check --tests\n" +
       "# test = cargo test\n" +
       "\n" +
+      "# Cleanup — run once when a run ends.\n" +
+      "# cleanup = docker compose down\n" +
+      "\n" +
       s"# Role agents — ${AgentSpec.ValueForm}; harness: ${BackendTag.values.map(_.harnessName).mkString("|")}.\n" +
       "# planningAgent = claude:fable\n" +
       "# codingAgent = claude:opus\n" +

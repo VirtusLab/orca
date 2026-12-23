@@ -32,7 +32,7 @@ import orca.progress.{
   ThrowawayBranch,
   NotASlugRefused
 }
-import orca.settings.{AgentSettings, SettingsFile, SettingsScope}
+import orca.settings.{AgentSettings, SettingsFile, SettingsScope, StackCommand}
 import orca.tools.{PrReadiness, RuntimeGit, UntrackedFiles}
 import orca.logging.Logger
 import orca.prelude.{NonFatal, orThrow}
@@ -607,17 +607,19 @@ private[orca] object FlowLifecycle:
     case NeedsDiscovery(existingContent: Option[String])
 
   /** The parsed outcome of both settings files (ADR 0020 §6): the stack
-    * resolution, plus the project- and user-global agent keys kept separate so
-    * `runFlow` can track each role's source for the announcement `Step`.
+    * resolution, the project- and user-global agent keys kept separate so
+    * `runFlow` can track each role's source for the announcement `Step`, and
+    * the project's cleanup commands.
     */
   private[orca] case class SettingsRead(
       stack: SettingsResolution,
       projectAgents: AgentSettings,
-      globalAgents: AgentSettings
+      globalAgents: AgentSettings,
+      cleanup: List[StackCommand]
   )
 
   /** Read + parse both settings files once, before any tree mutation (ADR 0020
-    * §6). The project file carries both families; the user-global file carries
+    * §6). The project file carries every key; the user-global file carries
     * agent keys only. An unreadable or malformed file — project or global — is
     * a hard abort ([[OrcaFlowException]]); the caller sequences this ahead of
     * `ensureClean`, so a malformed file aborts with no stash and no branch
@@ -625,10 +627,10 @@ private[orca] object FlowLifecycle:
     *
     * A stack override (`flow(stackSettings = Some(...))`) fixes the stack
     * resolution and skips discovery, but the project file is still read and
-    * parsed — its agent keys are honoured and a malformed file still aborts.
-    * Absent that override, the stack resolution follows the stack-aware
-    * discovery trigger (ADR 0019 amendment 2026-09-23): a present file
-    * configuring a stack key ([[orca.settings.ParsedSettings]]`.stack`)
+    * parsed — its agent and cleanup keys are honoured and a malformed file
+    * still aborts. Absent that override, the stack resolution follows the
+    * stack-aware discovery trigger (ADR 0019 amendment 2026-09-23): a present
+    * file configuring a stack key ([[orca.settings.ParsedSettings]]`.stack`)
     * resolves; an absent, blank, or stack-silent file needs discovery.
     */
   private[orca] def readSettings(
@@ -668,7 +670,12 @@ private[orca] object FlowLifecycle:
               SettingsResolution.NeedsDiscovery(
                 projectContent.filterNot(_.isBlank)
               )
-    SettingsRead(stack, projectAgents, globalAgents)
+    SettingsRead(
+      stack,
+      projectAgents,
+      globalAgents,
+      cleanup = projectParsed.fold(Nil)(_.cleanup)
+    )
 
   private def readOrAbort(path: os.Path)(using fs: FileSystem): String =
     try fs.read(path)

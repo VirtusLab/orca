@@ -2,9 +2,9 @@ package orca.settings
 
 import orca.util.TextUtil
 
-/** One `format`/`lint`/`test` command as it appears on a settings line:
-  * single-line, trimmed, non-blank, not starting with `#`, and not `off`. Only
-  * [[StackValue.parse]] creates one.
+/** One `format`/`lint`/`test`/`cleanup` command as it appears on a settings
+  * line: single-line, trimmed, non-blank, not starting with `#`, and not `off`.
+  * Only [[StackValue.parse]] creates one.
   */
 private[orca] opaque type StackCommand = String
 
@@ -16,13 +16,13 @@ private[orca] object StackCommand:
   */
 private def unchecked(line: String): StackCommand = line
 
-/** A stack key's value, as written after `key =`. */
+/** The value of a stack key or `cleanup`, as written after `key =`. */
 private[orca] enum StackValue:
   case Run(command: StackCommand)
 
-  /** `off`: the gate is explicitly disabled, but the key counts as configured.
-    * A project that genuinely has a command named `off` is not a concern (ADR
-    * 0019 amendment 2026-07-26).
+  /** `off`: no command to run, but a stack key counts as configured. A project
+    * that genuinely has a command named `off` is not a concern (ADR 0019
+    * amendment 2026-07-26).
     */
   case Off
 

@@ -5,16 +5,17 @@ plain `key = value` files, parsed once per
 [attempt](../glossary/users.md#flows-and-runs), before Orca changes anything in
 the repository:
 
-- `.orca/settings.properties` in the project holds the stack commands and, per
-  role, which agent to use. It is committed with the project.
+- `.orca/settings.properties` in the project holds the stack commands, the
+  [cleanup](#cleanup) commands and, per role, which agent to use. It is
+  committed with the project.
 - `~/.config/orca/settings.properties` (or `$XDG_CONFIG_HOME/orca/`; the same
   location is used on macOS) holds agent keys only. It is per user and not
   committed.
 
 A missing global file is fine. However, a file that exists but cannot be read
 or parsed, in either place, aborts the run before Orca changes anything in the
-repository. Note that a stack key (`format`, `lint`, `test`) in the global file
-is also an error: stack commands belong to the project.
+repository. Note that a command key (`format`, `lint`, `test`, `cleanup`) in the
+global file is also an error: commands belong to the project.
 
 ## Stack commands
 
@@ -38,6 +39,7 @@ For example, this is what a typical file written by
 ```properties
 # orca settings — edit freely, commit with the project.
 # format/lint/test: one shell command per key; `off` disables the gate. Delete the stack lines (or the whole file) to re-run auto-discovery.
+# cleanup: a shell command run once when a run ends, e.g. to stop a build server.
 # planningAgent/codingAgent/reviewAgent (harness[:model][@effort]): override the global settings file; a flow's own code overrides both.
 # Cargo.toml; via rustfmt
 format = cargo fmt
@@ -52,6 +54,28 @@ The [review loop](../authoring/review.md) runs `format` before each round and
 stays cheap. A flow can read all three commands as
 `summon[FlowContext].stackSettings` and run the tests in a stage of its own;
 see [Gates and checks](../authoring/gates-and-checks.md).
+
+## Cleanup
+
+The key `cleanup` holds a command that stops what a run leaves running, such as
+a build server:
+
+```properties
+cleanup = sbt shutdown
+```
+
+Orca runs it with `bash -c` in the run's directory (the worktree, with
+`--worktree`) when the run ends, whether it succeeded or failed. If it fails,
+Orca prints a warning and the result of the run stays the same. Repeating the
+key adds another command.
+
+Two things to keep in mind:
+
+- The command does not run when Orca itself is killed, for example with Ctrl-C.
+- `sbt shutdown` also stops a server you started yourself in that directory.
+
+Auto-discovery never writes this key, and `flow(stackSettings = Some(...))` does
+not override it.
 
 ## Agent keys
 
