@@ -186,6 +186,15 @@ runs show the token waste.
 > whether or not the loop goes on. Dropping it relied on a reviewer reporting it
 > again.
 
+> **Amendment (2026-12-23).** A single pass (`reviewThenFix`) is the same loop as
+> `reviewAndFixLoop`, with reviewers in round 1 only and at most two fix turns.
+> Its own re-check of the gates was a second fix loop with different rules. A
+> second fix turn that reports no fix ends the pass without another gate run, so
+> a gate's finding keeps the fixer's reason. What the last gate run still reports
+> is `CapReached`; there is no separate reason for a gate. `LoopShape` and
+> `ReviewFixLoop.drive` own the rule, in place of `LoopShape.afterFix` (the
+> amendment of 2026-12-17).
+
 No existing ADR specified the gate, so part 1 amends nothing.
 
 ### 2. Review shape: one pass per task, one verification pass per run

@@ -561,9 +561,9 @@ screen output and the PR body:
   run replaces what the gate reported before.
 - **open finding** (`OpenFinding`, `ReviewOutcome.openFindings`) — a finding
   the run ends without resolving, paired with an `OpenReason`: declined, out of
-  scope, never reported on by the fixer, past the round cap, still failing lint
-  or a check after its fix turn, failing lint or a check the fixer judged not a
-  problem, or recorded by a flow itself (`OpenFinding.custom`).
+  scope, never reported on by the fixer, still reported after the last allowed
+  fix turn, failing lint or a check the fixer judged not a problem, or recorded
+  by a flow itself (`OpenFinding.custom`).
   Identified by its `FindingId` (`F<n>`, counted across the whole run by
   `FindingCounter`), never by its title. This is what `reviewThenFix` and
   `reviewAndFixLoop` leave open, what later rounds' reviewers are shown (except

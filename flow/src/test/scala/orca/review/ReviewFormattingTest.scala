@@ -100,7 +100,7 @@ class ReviewFormattingTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F1"),
           Title("Unused import"),
-          OpenReason.StillFailing,
+          OpenReason.CapReached(2),
           None,
           gate = Some(GateSource.Lint)
         )
@@ -108,7 +108,7 @@ class ReviewFormattingTest extends munit.FunSuite:
       notAProblem = Nil
     ).getOrElse("")
     assert(
-      rendered.contains(s"lint: ${OpenReason.StillFailing.describe}"),
+      rendered.contains(s"lint: ${OpenReason.CapReached(2).describe}"),
       rendered
     )
 

@@ -47,9 +47,9 @@ lint = cargo check --tests
 test = off
 ```
 
-The [review loop](../authoring/review.md) runs `format` before each round and
-`lint` together with the reviewers. It never runs `test`, so that the loop
-stays cheap. A flow can read all three commands as
+The [review loop](../authoring/review.md) runs `format` before the first round
+and after each fix turn, and `lint` together with the reviewers. It never runs
+`test`, so that the loop stays cheap. A flow can read all three commands as
 `summon[FlowContext].stackSettings` and run the tests in a stage of its own;
 see [Gates and checks](../authoring/gates-and-checks.md).
 

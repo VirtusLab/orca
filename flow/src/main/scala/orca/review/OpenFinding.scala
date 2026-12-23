@@ -2,6 +2,7 @@ package orca.review
 
 import orca.json.{JsonData, given}
 import orca.plan.Title
+import orca.util.TextUtil
 
 /** Why a finding is still open when the run ends — one case per way the loops
   * leave one behind, plus [[OpenReason.Custom]] for what a flow records itself.
@@ -24,12 +25,8 @@ enum OpenReason derives JsonData:
   /** The fixer neither fixed nor refused it. */
   case Unaccounted
 
-  /** The loop used up its `max` fix turns with the finding still reported.
-    */
+  /** A round after the last of `max` fix turns still reported it. */
   case CapReached(max: Int)
-
-  /** A gate still reports it after the fix turn scoped to what failed. */
-  case StillFailing
 
   /** A gate reported it, and the fixer judged it not a problem, in `text`, its
     * own words. Open until the gate runs again.
@@ -47,11 +44,11 @@ enum OpenReason derives JsonData:
     case _             => false
 
   def describe: String = this match
-    case Declined(text)              => text
-    case OutOfScope(text)            => text
-    case Unaccounted                 => "fixer did not report on it"
-    case CapReached(max)             => s"max fix turns ($max) reached"
-    case StillFailing                => "still failing after the fix turn"
+    case Declined(text)   => text
+    case OutOfScope(text) => text
+    case Unaccounted      => "fixer did not report on it"
+    case CapReached(max)  =>
+      s"still reported after ${TextUtil.pluralize(max, "fix turn")}"
     case NotAProblemButFailing(text) =>
       s"still failing; the fixer judged it not a problem: $text"
     case Custom(text) => text

@@ -6,8 +6,9 @@ page describes each of them, and how to turn the gates on and off.
 
 ## Format
 
-The `formatCommands` run before each review round, in the flow's working
-directory. This way the reviewers never see formatting noise in the change set.
+The `formatCommands` run before the first round and after each fix turn, in the
+flow's working directory. This way the reviewers never see formatting noise in
+the change set.
 
 ## Lint
 
@@ -77,8 +78,8 @@ stage("Speed up"):
 
 `InStage` is the capability every agent run takes, see
 [Capabilities](capabilities.md). Note that in one `reviewThenFix` call a check
-can run up to three times: before the review, after the fix, and after the
-second fix.
+can run up to three times: before the review, and after each of the two fix
+turns.
 
 ## Turning gates on and off
 

@@ -3456,7 +3456,11 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
-    assertEquals(os.read.lines(fmtLog).toList, List("first", "second"))
+    // Before the first round and after the one fix turn.
+    assertEquals(
+      os.read.lines(fmtLog).toList,
+      List("first", "second", "first", "second")
+    )
     assertEquals(
       result.openFindings,
       List(

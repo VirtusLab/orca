@@ -35,6 +35,10 @@ own:
 - Whatever the formatter rewrote is swept into the enclosing stage's commit
   by the stage's `add -A`. There is no separate format commit.
 
+> **Amendment (2026-12-23).** The commands run once before the first round and
+> after every fix turn, not at the start of each round. A round still starts
+> from a formatted tree, and the tree is no longer formatted twice in a row.
+
 ## Alternatives considered
 
 - **Format once after coding, before review, as its own stage.** The pre-PR-#9
