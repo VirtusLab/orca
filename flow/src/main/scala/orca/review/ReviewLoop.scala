@@ -1230,10 +1230,9 @@ private[review] class ReviewFixLoop(
     * commit and break the tree later tasks build on. A failure other than a
     * follow-up gets ONE fix turn scoped to what failed and one last run of
     * every source, since a fix for one can break another; a run that reports
-    * only follow-ups gets no fix turn. What still fails is returned — under a
-    * warning Step — as open findings recording which sources still report each
-    * ([[OpenReason.StillFailing]]) and where each points, alongside what that
-    * turn judged and rejected. Reviewer findings stay single-pass.
+    * only follow-ups gets no fix turn. What still fails is returned, announced
+    * under a warning Step, alongside what stands of `recorded` after that
+    * turn's verdicts ([[RecheckOutcome]]). Reviewer findings stay single-pass.
     *
     * `lintChat` is the round's resumable lint conversation, if any. `recorded`
     * is what the fix turn refused or left open; one of those that still fails

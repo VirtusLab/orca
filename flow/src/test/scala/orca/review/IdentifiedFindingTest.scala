@@ -333,6 +333,17 @@ class IdentifiedFindingTest extends munit.FunSuite:
       List(FindingId("F2"))
     )
 
+  test("a gate's moved finding repeats an open entry before a rejected one"):
+    assertEquals(
+      lintIdAgainst(
+        RecordedFindings(
+          List(open("F1", "unused import", at("A.scala", 3))),
+          List(rejected("F2", "unused import", at("A.scala", 5)))
+        )
+      ),
+      List(FindingId("F1"))
+    )
+
   test("a rejection two prior reviews carry is seeded once"):
     val prior =
       OpenFindings.empty.copy(notAProblem = List(rejected("F1", "typo", None)))
