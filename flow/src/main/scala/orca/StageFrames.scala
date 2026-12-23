@@ -68,11 +68,11 @@ private[orca] enum SessionTurn:
   * '''This is the only enforcement of R12 for user flow scripts.''' The
   * capture/separation checking enforcement (ADR 0018 §6) catches a
   * fork-boundary violation at compile time, but only in files opting into the
-  * `captureChecking`/`separationChecking` imports — today just
-  * `orca.review.ReviewLoop`, no user `.sc` script. It's also strictly stronger:
-  * a capture check can't see a leak via mutable storage (a fork reading a
-  * `FlowControl` out of a `var`/global a stage stashed it in); this runtime
-  * assert can.
+  * `captureChecking`/`separationChecking` imports, where the fork thunks are
+  * typed `() => T` — today the reviewer fan-outs of `ReviewRound` and
+  * `reviewOnce`, no user `.sc` script. It's also strictly stronger: a capture
+  * check can't see a leak via mutable storage (a fork reading a `FlowControl`
+  * out of a `var`/global a stage stashed it in); this runtime assert can.
   */
 private[orca] trait StageFrames:
   private val ownerThread: concurrency.ThreadIdentity =

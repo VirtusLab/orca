@@ -19,7 +19,8 @@ case class Location(file: String, line: Option[Int]) derives JsonData:
   * flow scripts handling findings and tasks share field names.
   *
   * `reopens` names the open or rejected finding this one reports again, by the
-  * id the reviewer was shown for it; `None` for a new finding.
+  * id the reviewer was shown for it; `None` for a new finding. Ignored on a
+  * finding of the lint gate or a check.
   */
 case class ReviewFinding(
     title: Title,
@@ -27,8 +28,7 @@ case class ReviewFinding(
     location: Option[Location],
     suggestion: Option[String],
     reopens: Option[FindingId]
-) derives JsonData:
-  private[review] def defect: Defect = Defect.of(title, location)
+) derives JsonData
 
 /** A title in the form compared case- and whitespace-insensitively. */
 private[review] def normalisedTitle(text: String): String =

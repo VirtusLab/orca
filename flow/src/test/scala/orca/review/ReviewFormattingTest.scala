@@ -57,13 +57,15 @@ class ReviewFormattingTest extends munit.FunSuite:
           FindingId("F1"),
           Title("Cache the parser"),
           OpenReason.OutOfScope("not part of the request"),
-          None
+          None,
+          gate = None
         ),
         OpenFinding(
           FindingId("F2"),
           Title("Null check missing"),
-          OpenReason.NoFixes,
-          Some(Location("src/main/Foo.scala", Some(42)))
+          OpenReason.Unaccounted,
+          Some(Location("src/main/Foo.scala", Some(42))),
+          gate = None
         )
       ),
       notAProblem = List(
@@ -81,7 +83,7 @@ class ReviewFormattingTest extends munit.FunSuite:
         s"""Findings still open (1):
            |  - Null check missing
            |    at src/main/Foo.scala:42
-           |    ${OpenReason.NoFixes.describe}
+           |    ${OpenReason.Unaccounted.describe}
            |Follow-ups (1):
            |  - Cache the parser
            |    not part of the request
@@ -90,6 +92,24 @@ class ReviewFormattingTest extends munit.FunSuite:
            |    at src/main/Bar.scala:7
            |    foo is the public name""".stripMargin
       )
+    )
+
+  test("an open gate finding names its gate"):
+    val rendered = formatOpenFindings(
+      open = List(
+        OpenFinding(
+          FindingId("F1"),
+          Title("Unused import"),
+          OpenReason.CapReached(2),
+          None,
+          gate = Some(GateSource.Lint)
+        )
+      ),
+      notAProblem = Nil
+    ).getOrElse("")
+    assert(
+      rendered.contains(s"lint: ${OpenReason.CapReached(2).describe}"),
+      rendered
     )
 
   test("formatOpenFindings has no block for an empty exit"):

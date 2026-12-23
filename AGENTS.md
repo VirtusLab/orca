@@ -179,7 +179,7 @@ most easily broken:
   imports *and* only where a local holding the fork thunks is typed with the
   impure `() => T` element type: that widening hides the token, so the
   rejection fires there, not at the combinator. The production sites are the
-  reviewer fan-outs of `ReviewLoop` and `reviewOnce`, whose thunk lists are
+  reviewer fan-outs of `ReviewRound` and `reviewOnce`, whose thunk lists are
   typed this way (pinned by `CcNegativeCompileTest`). Everywhere else — user
   flow scripts, examples, the rest of orca — the rule is enforced at runtime only: a `WorkspaceWrite` is bound to
   the thread that minted it, and every gated write calls
@@ -556,20 +556,20 @@ screen output and the PR body:
   wrong, or not worth a follow-up. Resolved, so not an open finding and never in
   the PR; later rounds' reviewers are shown it and may report it again by its
   id, and the verdict on that report replaces the rejection. A lint or check
-  finding rejected on
-  the fix turn that ends the review stays open
-  (`OpenReason.NotAProblemButFailing`): no gate run since has cleared it.
+  finding the fixer rejects is never one of these: it stays open
+  (`OpenReason.NotAProblemButFailing`) until that gate runs again, as each gate
+  run replaces what the gate reported before.
 - **open finding** (`OpenFinding`, `ReviewOutcome.openFindings`) — a finding
   the run ends without resolving, paired with an `OpenReason`: declined, out of
-  scope, never reported on by the fixer, past the round cap, still failing lint
-  or a check after its fix turn, failing lint or a check the fixer judged not a
-  problem, or recorded by a flow itself (`OpenFinding.custom`).
+  scope, never reported on by the fixer, still reported after the last allowed
+  fix turn, failing lint or a check the fixer judged not a problem, or recorded
+  by a flow itself (`OpenFinding.custom`).
   Identified by its `FindingId` (`F<n>`, counted across the whole run by
   `FindingCounter`), never by its title. This is what `reviewThenFix` and
-  `reviewAndFixLoop` leave open, what later rounds' reviewers are shown, and
-  what the PR body and the run output list under "Open review findings" and
-  "Follow-ups". A review that could not run at all is
-  `ReviewOutcome.skipped`, not an open finding.
+  `reviewAndFixLoop` leave open, what later rounds' reviewers are shown (except
+  the findings of gates that run again), and what the PR body and the run output
+  list under "Open review findings" and "Follow-ups". A review that could not
+  run at all is `ReviewOutcome.skipped`, not an open finding.
 - **review outcome** (`ReviewOutcome`) — what `reviewThenFix` and
   `reviewAndFixLoop` return: the open findings, the not-a-problem ones, and
   whether the review was skipped. A value of this type is named after the

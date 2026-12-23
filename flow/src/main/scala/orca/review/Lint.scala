@@ -1,6 +1,6 @@
 package orca.review
 
-// Capture-checked to match `ReviewLoop.scala`, where `lint` is fanned out
+// Capture-checked to match `ReviewRound.scala`, where `lint` is fanned out
 // alongside the reviewers (ADR 0018).
 import orca.effect.{Host, Processes, Random}
 import language.experimental.captureChecking
@@ -10,16 +10,13 @@ import orca.{FlowContext, InStage}
 import orca.agents.{Agent, Chat, PromptEvent}
 
 /** The lint gate run alongside the reviewers each round: `commands` (each run
-  * via `bash -c`, in order) and the `agent` that summarises their concatenated
-  * output into a `ReviewResult` (a cheap model suffices — the summary is a
-  * small fold). Bundling the pair makes "commands with no summariser"
-  * unrepresentable.
+  * via `bash -c`, in order) and the `agent` that summarises their output into a
+  * [[ReviewResult]]; a cheap model suffices.
   *
   * The commands must not modify sources. They run concurrently with the
   * reviewers, against the change set sampled when the round started, so a
-  * rewrite mid-round makes the reviewers review a moving target. Source
-  * rewriting belongs to the format gate, which `reviewAndFixLoop` runs
-  * serialized before the round (ADR 0019).
+  * rewrite mid-round makes the reviewers review a moving target. Rewriting
+  * belongs in `formatCommands` (ADR 0019).
   */
 case class Lint(commands: List[String], agent: Agent[?])
 
@@ -98,9 +95,7 @@ def lint(
   * `resumableSummariser` is the summariser that was passed in, handed back only
   * while the conversation holds no finding: one that has reported can repeat
   * that finding on a later call whose commands no longer show it, and the
-  * phantom costs a fix turn and lands in the caller's records as unfixed. A
-  * caller that carries this field forward rather than the handle it passed in
-  * therefore starts a fresh conversation after any report.
+  * phantom costs a fix turn and lands in the caller's records as unfixed.
   *
   * That bounds re-reporting rather than eliminating it: a resumed conversation
   * still holds every earlier call's raw output, from which it could newly

@@ -1,7 +1,7 @@
 package orca.review
 
 // Capture checked so the reviewer fan-out below is checked like the loop's
-// (see ReviewLoop.scala's header).
+// (see ReviewRound.scala's header).
 import orca.effect.Host
 import language.experimental.captureChecking
 import language.experimental.separationChecking
@@ -71,7 +71,7 @@ def reviewOnce(
               r.reviewer,
               IdentifiedFinding.reported(
                 fc.findingCounter,
-                FindingOrigin.Reviewer,
+                gate = None,
                 RecordedFindings.empty,
                 r.findings
               )

@@ -81,10 +81,10 @@ in the [developer glossary](developers.md).
   or fixed again, and is listed in the PR's "Follow-ups" section.
 - **not-a-problem finding** — A not-a-problem finding is a finding the fixer
   rejected as wrong, or one the scope arbiter closed before the fixer saw it (a
-  duplicate, wrong, or not worth a follow-up), with a reason. It is resolved and never in the PR, except
-  for some lint and check findings (see
-  [What comes back](../authoring/review.md#what-comes-back)); later reviewers
-  see it and may report it again.
+  duplicate, wrong, or not worth a follow-up), with a reason. It is resolved and
+  never in the PR; later reviewers see it and may report it again. A lint or
+  check finding the fixer rejects stays open instead (see
+  [What comes back](../authoring/review.md#what-comes-back)).
 - **open finding** — An open finding is a finding the review ended without
   resolving, follow-ups included.
 - **`ReviewOutcome`** — `ReviewOutcome` is a review's result: the findings it

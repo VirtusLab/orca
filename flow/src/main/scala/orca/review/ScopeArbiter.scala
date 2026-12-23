@@ -8,12 +8,8 @@ import orca.plan.Task
 import orca.review.diff.{DiffCoverage, DiffText}
 import orca.util.PromptResource
 
-/** What the scope arbiter is handed: its instructions, the user's request, the
-  * task under review, the change set as of now and how far back it reaches —
-  * what tells a regression from a problem the code already had — the findings
-  * already recorded as open or follow-ups, which a new one may repeat, those
-  * rejected as not a problem, whose reasons a new one may dispute, and the
-  * reviewers' new findings to triage.
+/** What the scope arbiter is handed. `findings` are the reviewers' new ones, to
+  * triage; one may repeat an entry of `open`, or dispute one of `notAProblem`.
   */
 private[review] case class ScopeRequest(
     instructions: String,
@@ -116,15 +112,14 @@ private[review] object ScopeRulings:
       .load("/orca/review/prompts/scope-reply.md")
       .replace("{{nameById}}", ReviewLoopPrompts.NameById)
 
-/** How the scope arbiter triaged a round's new reviewer findings: the
-  * follow-ups, each with the arbiter's reason; the findings it closed as not a
-  * problem; the ids left for the fixer; the titles it gave no ruling on, which
-  * the fixer gets too; and the ids it named that it was not asked about.
+/** How the scope arbiter triaged a round's new reviewer findings: those left
+  * for the fixer; a decision — follow-up or not a problem — on each of the
+  * others; the titles it gave no ruling on, which the fixer gets too; and the
+  * ids it named that it was not asked about.
   */
 private[review] case class ScopeVerdicts(
-    followUps: List[OpenFinding],
-    dropped: List[RejectedFinding],
-    fixNow: Set[FindingId],
+    fixNow: List[IdentifiedFinding],
+    decisions: List[Decision],
     unruled: List[String],
     unknownIds: List[FindingId]
 ):
@@ -138,43 +133,35 @@ private[review] case class ScopeVerdicts(
       else
         s"; named ${unknownIds.map(_.value).mkString(", ")}, which it was " +
           "not asked about"
-    s"Scope arbiter: ${fixNow.size} to fix now, ${followUps.size} " +
-      s"follow-ups, ${dropped.size} not a problem$unruledPart$unknownPart"
+    s"Scope arbiter: ${fixNow.size} to fix now, " +
+      s"${decisions.count(_.isFollowUp)} follow-ups, " +
+      s"${decisions.count(_.isNotAProblem)} not a problem" +
+      unruledPart + unknownPart
 
 private[review] object ScopeVerdicts:
-  /** `rulings` matched back to `findings`. A finding ruled a follow-up is one,
-    * and a finding ruled dropped is rejected as not a problem, each with the
-    * arbiter's reason. Every other one goes to the fixer: ruled fix now, or not
-    * ruled on. A finding ruled several ways takes the ruling that keeps it most
-    * visible — fix now, then follow-up, then dropped — since a wrong follow-up
-    * leaves the user's request unmet, and a wrong drop leaves no trace in the
-    * PR.
+  /** `rulings` matched back to `findings`. A finding ruled dropped is decided
+    * as not a problem. One not ruled on goes to the fixer. A finding ruled
+    * several ways takes the ruling that keeps it most visible — fix now, then
+    * follow-up, then dropped — since a wrong follow-up leaves the user's
+    * request unmet, and a wrong drop leaves no trace in the PR.
     */
   def resolve(
       findings: List[IdentifiedFinding],
       rulings: ScopeRulings
   ): ScopeVerdicts =
-    def reasons(rs: List[ScopeRuling]): List[(FindingId, String)] =
-      rs.map(r => (r.id, r.reason))
-    val fixNow = FixOutcome.claim(findings, reasons(rulings.fixNow), Set.empty)
-    val followUp =
-      FixOutcome.claim(findings, reasons(rulings.followUp), fixNow.ids)
-    val drop = FixOutcome.claim(
-      findings,
-      reasons(rulings.drop),
-      fixNow.ids ++ followUp.ids
-    )
-    val ruled = fixNow.ids ++ followUp.ids ++ drop.ids
+    // `None` leaves the finding to the fixer.
+    val claims: List[(FindingId, Option[Verdict])] =
+      rulings.fixNow.map(_.id -> None) ++
+        rulings.followUp.map(r => r.id -> Some(Verdict.FollowUp(r.reason))) ++
+        rulings.drop.map(r => r.id -> Some(Verdict.NotAProblem(r.reason)))
+    val answers = Answers.resolve(findings, claims)
+    val decisions = answers.answered.collect:
+      case (finding, Some(verdict)) => Decision(finding, verdict)
     ScopeVerdicts(
-      followUps = followUp.entries.map((h, reason) =>
-        h.open(OpenReason.OutOfScope(reason))
-      ),
-      dropped = drop.entries.map((h, reason) => h.rejected(reason)),
-      fixNow = findings.map(_.id).toSet -- followUp.ids -- drop.ids,
-      unruled = findings
-        .filterNot(h => ruled(h.id))
-        .map(_.finding.title.value),
-      unknownIds = fixNow.unknown ++ followUp.unknown ++ drop.unknown
+      fixNow = findings.diff(decisions.map(_.finding)),
+      decisions = decisions,
+      unruled = answers.unanswered.map(_.finding.title.value),
+      unknownIds = answers.unknownIds
     )
 
 private[review] object ScopeArbiter:

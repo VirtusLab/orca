@@ -204,8 +204,9 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F1"),
           Title("rename the field"),
-          OpenReason.NoFixes,
-          None
+          OpenReason.Unaccounted,
+          None,
+          gate = None
         )
       )
     )
@@ -225,7 +226,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
           FindingId("F1"),
           Title("rename the field"),
           OpenReason.Declined("the name is on our API"),
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -235,8 +237,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     )
     assert(
       prompt.contains(
-        "If you still think one is real, report it again, say why the " +
-          "reason is wrong"
+        "If you still think one is real, report it again and set `reopens` " +
+          "to its id"
       ),
       prompt
     )
@@ -283,8 +285,9 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F3"),
           Title("leaks a handle"),
-          OpenReason.NoFixes,
-          None
+          OpenReason.Unaccounted,
+          None,
+          gate = None
         )
       )
     )
@@ -296,8 +299,9 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F3"),
           Title("leaks a handle"),
-          OpenReason.NoFixes,
-          Some(Location("Foo.scala", Some(7)))
+          OpenReason.Unaccounted,
+          Some(Location("Foo.scala", Some(7))),
+          gate = None
         )
       )
     )
@@ -368,13 +372,15 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
           FindingId("F1"),
           Title("rename the field"),
           OpenReason.Declined("the name is on our API"),
-          None
+          None,
+          gate = None
         ),
         OpenFinding(
           FindingId("F2"),
           Title("add a cache"),
           OpenReason.OutOfScope("the user asked for a median only"),
-          None
+          None,
+          gate = None
         )
       )
     )

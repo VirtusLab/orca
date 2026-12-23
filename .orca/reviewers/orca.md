@@ -32,7 +32,7 @@ performance, tests — belongs to the shipped reviewers running beside you.
   The fixer refuses one with a reason it wrote: declined (real, can't fix
   here) or not a problem.
   Not a problem (`RejectedFinding`) is resolved, not open, never in the PR — a
-  gate's finding stays open until a gate run clears it. An `OpenFinding` is
+  gate's finding stays open until that gate runs again. An `OpenFinding` is
   what the run leaves unresolved, with an `OpenReason`, follow-ups included; a
   `ReviewOutcome` holds a review's open findings, its not-a-problem ones and
   whether it was skipped — name a value of it after the review (`review`), not

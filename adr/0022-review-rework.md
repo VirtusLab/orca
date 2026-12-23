@@ -171,6 +171,34 @@ runs show the token waste.
 > rejected findings as well as the open ones, so a rejected failure that moved to
 > another line is the same finding.
 
+> **Amendment (2026-12-23).** Each time the lint gate or a check runs, what it
+> reports replaces what it reported before. A gate isn't shown the recorded
+> findings, so it can't name one it repeats, and matching by title left a
+> declined failure open after the gate passed. Every gate runs in every round,
+> so its open findings are dropped before the round, and reviewers aren't shown
+> them. A failure that is still there gets a new id. An open finding names its
+> gate, and a failure two gates report is two findings. A gate's finding the
+> fixer rejects is always open, never in `notAProblem`. This replaces title
+> matching for gates (the amendments of 2026-12-18 and 2026-12-23).
+> `RecordedFindings.withoutGates` owns the rule. A seeded finding of a gate the
+> loop doesn't run becomes a reviewer's once a reviewer reports it again,
+> keeping its id: the reviewer vouches for it, and that gate won't run.
+
+> **Amendment (2026-12-23).** A finding the fixer doesn't mention stays open,
+> whether or not the loop goes on. Dropping it relied on a reviewer reporting it
+> again. So the PR may list a finding that was fixed without the fixer saying
+> so. A re-reported finding the fixer doesn't mention loses its earlier reason,
+> and a disputed rejection it doesn't mention becomes open.
+
+> **Amendment (2026-12-23).** A single pass (`reviewThenFix`) is the same loop as
+> `reviewAndFixLoop`, with reviewers in round 1 only and at most two fix turns.
+> Its own re-check of the gates was a second fix loop with different rules. A
+> second fix turn that reports no fix ends the pass without another gate run, so
+> a gate's finding keeps the fixer's reason. What the last gate run still reports
+> is `CapReached`; there is no separate reason for a gate. `LoopShape` and
+> `ReviewFixLoop.run` own the rule, in place of `LoopShape.afterFix` (the
+> amendment of 2026-12-17).
+
 No existing ADR specified the gate, so part 1 amends nothing.
 
 ### 2. Review shape: one pass per task, one verification pass per run
