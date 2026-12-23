@@ -97,7 +97,7 @@ each task with a review, and opens a PR:
 
 ```scala
 //> using scala 3.10.1
-//> using dep "org.virtuslab::orca:0.2.1"
+//> using dep "org.virtuslab::orca:0.2.3"
 //> using jvm 21
 
 import orca.{*, given}
