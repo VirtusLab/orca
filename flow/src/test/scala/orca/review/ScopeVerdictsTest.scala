@@ -1,13 +1,16 @@
 package orca.review
 
-import orca.plan.Title
-
 class ScopeVerdictsTest extends munit.FunSuite:
   private val asked: List[IdentifiedFinding] =
     reported(List(finding("cache"), finding("retry")))
 
   private def ruling(id: String, reason: String): ScopeRuling =
     ScopeRuling(FindingId(id), reason)
+
+  private def verdictsById(
+      verdicts: ScopeVerdicts
+  ): List[(FindingId, Verdict)] =
+    verdicts.decisions.map(d => (d.finding.id, d.verdict))
 
   test("a finding ruled both ways is fixed now, not a follow-up"):
     val verdicts = ScopeVerdicts.resolve(
@@ -20,8 +23,8 @@ class ScopeVerdictsTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      (verdicts.followUps, verdicts.fixNow),
-      (Nil, Set(FindingId("F1")))
+      (verdicts.decisions, verdicts.fixNow),
+      (Nil, asked.take(1))
     )
 
   test("a finding the arbiter gives no ruling on is fixed now"):
@@ -36,10 +39,10 @@ class ScopeVerdictsTest extends munit.FunSuite:
     )
     assertEquals(
       (verdicts.fixNow, verdicts.unruled),
-      (Set(FindingId("F2")), List("retry"))
+      (asked.drop(1), List("retry"))
     )
 
-  test("a finding ruled a follow-up is open with the arbiter's reason"):
+  test("a finding ruled a follow-up is one, with the arbiter's reason"):
     val verdicts = ScopeVerdicts.resolve(
       asked,
       ScopeRulings(
@@ -50,8 +53,8 @@ class ScopeVerdictsTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      verdicts.followUps.map(f => (f.id, f.reason)),
-      List((FindingId("F1"), OpenReason.OutOfScope("not asked for")))
+      verdictsById(verdicts),
+      List((FindingId("F1"), Verdict.FollowUp("not asked for")))
     )
 
   test("the summary names a finding with no ruling and an unknown id"):
@@ -84,17 +87,10 @@ class ScopeVerdictsTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      (verdicts.dropped, verdicts.fixNow),
+      (verdictsById(verdicts), verdicts.fixNow),
       (
-        List(
-          RejectedFinding(
-            FindingId("F1"),
-            Title("cache"),
-            None,
-            "duplicate of retry"
-          )
-        ),
-        Set(FindingId("F2"))
+        List((FindingId("F1"), Verdict.NotAProblem("duplicate of retry"))),
+        asked.drop(1)
       )
     )
 
@@ -109,6 +105,6 @@ class ScopeVerdictsTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      (verdicts.followUps.map(_.id), verdicts.dropped),
-      (List(FindingId("F1")), Nil)
+      verdictsById(verdicts),
+      List((FindingId("F1"), Verdict.FollowUp("not asked for")))
     )

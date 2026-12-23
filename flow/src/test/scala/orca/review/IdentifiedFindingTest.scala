@@ -135,77 +135,19 @@ class IdentifiedFindingTest extends munit.FunSuite:
       List(FindingId("F1"))
     )
 
-  private def seeded(prior: OpenFinding*): List[OpenFinding] =
-    IdentifiedFinding
-      .seeds(
-        new TestFindingCounter,
-        List(ReviewOutcome.empty.copy(openFindings = prior.toList))
-      )
-      .open
-
-  test("seeds of one defect keep a follow-up's reason against a later decline"):
-    val followUp = OpenFinding(
-      FindingId("F2"),
-      Title("lint broke"),
-      OpenReason.OutOfScope("later"),
-      at("A.scala", 3),
-      gate = None
-    )
-    assertEquals(
-      seeded(followUp, followUp.copy(reason = OpenReason.Declined("no"))),
-      List(followUp)
-    )
-
-  test("a reviewer's and a gate's finding of one defect stay two seeds"):
-    val reviewers = open("F1", "leaks a handle", at("A.scala", 3))
-    val lints =
-      reviewers.copy(id = FindingId("F2"), gate = Some(GateSource.Lint))
-    val seeds = IdentifiedFinding.seeds(
-      new TestFindingCounter,
-      List(reviewers, lints).map(f =>
-        ReviewOutcome.empty.copy(openFindings = List(f))
-      )
-    )
-    assertEquals(seeds.open.map(_.gate), List(None, Some(GateSource.Lint)))
-
-  test("a flow's own finding is numbered past the other seeds"):
-    val custom = OpenFinding.custom(Title("too slow"), "over budget", None)
-    assertEquals(
-      seeded(custom, open("F4", "leaks a handle", None)).map(_.id),
-      List(FindingId("F5"), FindingId("F4"))
-    )
-
-  test("a new finding never takes a seed's id when the count was lost"):
-    val counter = new TestFindingCounter
-    val seeds =
-      IdentifiedFinding.seeds(
-        counter,
-        List(
-          ReviewOutcome.empty.copy(openFindings = List(open("F4", "nit", None)))
-        )
-      )
-    assertEquals(
-      IdentifiedFinding
-        .reported(
-          counter,
-          gate = None,
-          seeds,
-          List(finding("leaks a handle"))
-        )
-        .map(_.id),
-      List(FindingId("F5"))
-    )
-
-  private def rejected(
-      id: String,
-      title: String,
-      location: Option[Location]
-  ): RejectedFinding =
-    RejectedFinding(FindingId(id), Title(title), location, "a false alarm")
-
   test("a finding naming a rejected id takes it"):
     val recorded =
-      RecordedFindings(Nil, List(rejected("F1", "leaks a handle", None)))
+      RecordedFindings(
+        Nil,
+        List(
+          RejectedFinding(
+            FindingId("F1"),
+            Title("leaks a handle"),
+            None,
+            "a false alarm"
+          )
+        )
+      )
     assertEquals(
       IdentifiedFinding
         .reported(
@@ -216,31 +158,4 @@ class IdentifiedFindingTest extends munit.FunSuite:
         )
         .map(_.id),
       List(FindingId("F1"))
-    )
-
-  test("a rejection two prior reviews carry is seeded once"):
-    val prior =
-      ReviewOutcome.empty.copy(notAProblem = List(rejected("F1", "typo", None)))
-    assertEquals(
-      IdentifiedFinding
-        .seeds(new TestFindingCounter, List(prior, prior))
-        .notAProblem
-        .map(_.id),
-      List(FindingId("F1"))
-    )
-
-  test("a seeded rejection whose id an open seed has gets a new one"):
-    val seeds = IdentifiedFinding.seeds(
-      new TestFindingCounter,
-      List(
-        ReviewOutcome(
-          openFindings = List(open("F1", "nit", None)),
-          skipped = None,
-          notAProblem = List(rejected("F1", "typo", None))
-        )
-      )
-    )
-    assertEquals(
-      (seeds.open.map(_.id), seeds.notAProblem.map(_.id)),
-      (List(FindingId("F1")), List(FindingId("F2")))
     )
