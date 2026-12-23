@@ -11,11 +11,8 @@ import orca.effect.Host
   *
   * The loop runs its checks one at a time each round, after formatting and
   * before the reviewers and the lint gate start, so a check timing or building
-  * the code has the machine to itself. A check must not modify sources.
-  *
-  * Keep a finding's title and location stable across rounds — see
-  * docs/authoring/gates-and-checks.md ("Checks"); the matching itself is
-  * [[IdentifiedFinding.identify]].
+  * the code has the machine to itself. A check must not modify sources. What a
+  * run reports replaces what the check reported before.
   */
 trait ReviewCheck:
   /** Shown with the check's findings in the run output. */

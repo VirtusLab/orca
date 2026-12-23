@@ -13,7 +13,13 @@ class IdentifiedFindingTest extends munit.FunSuite:
       title: String,
       location: Option[Location]
   ): OpenFinding =
-    OpenFinding(FindingId(id), Title(title), OpenReason.NoFixes, location)
+    OpenFinding(
+      FindingId(id),
+      Title(title),
+      OpenReason.NoFixes,
+      location,
+      gate = None
+    )
 
   private def reported(
       title: String,
@@ -25,10 +31,10 @@ class IdentifiedFindingTest extends munit.FunSuite:
       reopens = reopens.map(FindingId(_))
     )
 
-  /** `findings` as `origin` reports them against `open`, new ones numbered from 11.
+  /** `findings` as a reviewer reports them against `open`, new ones numbered
+    * from 11.
     */
   private def reportedBy(
-      origin: FindingOrigin,
       open: List[OpenFinding],
       findings: ReviewFinding*
   ): List[IdentifiedFinding] =
@@ -36,7 +42,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
     counter.skipTo(10)
     IdentifiedFinding.reported(
       counter,
-      origin,
+      gate = None,
       RecordedFindings(open, Nil),
       findings.toList
     )
@@ -46,19 +52,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
       findings: ReviewFinding*
   ): List[FindingId] =
     IdentifiedFinding
-      .identify(
-        RecordedFindings(open, Nil),
-        reportedBy(FindingOrigin.Reviewer, open, findings*)
-      )
-      .map(_.id)
-
-  private def gatedIdsOf(
-      open: List[OpenFinding],
-      findings: ReviewFinding*
-  ): List[FindingId] =
-    val lint = FindingOrigin.Gate(GateSource.Lint)
-    IdentifiedFinding
-      .identify(RecordedFindings(open, Nil), reportedBy(lint, open, findings*))
+      .mergeById(reportedBy(open, findings*))
       .map(_.id)
 
   test("a finding naming an open id takes it, whatever its title"):
@@ -80,7 +74,8 @@ class IdentifiedFindingTest extends munit.FunSuite:
             FindingId("F2"),
             Title("leaks a handle"),
             OpenReason.OutOfScope("later"),
-            at("A.scala", 50)
+            at("A.scala", 50),
+            gate = None
           )
         ),
         reported("leaks a handle", at("A.scala", 21))
@@ -107,10 +102,8 @@ class IdentifiedFindingTest extends munit.FunSuite:
       suggestion = Some("use a finally block"),
       reopens = Some(FindingId("F1"))
     )
-    val merged = IdentifiedFinding.identify(
-      RecordedFindings(entries, Nil),
+    val merged = IdentifiedFinding.mergeById(
       reportedBy(
-        FindingOrigin.Reviewer,
         entries,
         first.copy(description = "opened in parse"),
         second
@@ -121,7 +114,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
       List(
         IdentifiedFinding(
           FindingId("F1"),
-          List(FindingOrigin.Reviewer),
+          gate = None,
           first.copy(description = """opened in parse
               |
               |Also reported as: handle leaks at B.scala:3
@@ -131,89 +124,11 @@ class IdentifiedFindingTest extends munit.FunSuite:
       )
     )
 
-  test("a gate's finding merged with a reviewer's keeps the gate's title"):
-    // The next round finds the gate's failure by its title.
-    val entries = List(open("F1", "unused import", at("A.scala", 3)))
-    val lint = FindingOrigin.Gate(GateSource.Lint)
-    val merged = IdentifiedFinding.identify(
-      RecordedFindings(entries, Nil),
-      reportedBy(
-        FindingOrigin.Reviewer,
-        entries,
-        reported("import not needed", at("A.scala", 3), Some("F1"))
-      ) ++ reportedBy(
-        lint,
-        entries,
-        reported("unused import", at("A.scala", 3))
-      )
-    )
-    assertEquals(
-      merged.map(f => (f.id, f.finding.title, f.origins)),
-      List(
-        (
-          FindingId("F1"),
-          Title("unused import"),
-          List(FindingOrigin.Reviewer, lint)
-        )
-      )
-    )
-
-  test("a gate's finding at an entry's location wins it from one that moved"):
-    assertEquals(
-      gatedIdsOf(
-        List(open("F1", "unused import", at("A.scala", 3))),
-        reported("unused import", at("A.scala", 3)),
-        reported("unused import", at("A.scala", 9))
-      ),
-      List(FindingId("F1"), FindingId("F12"))
-    )
-
-  test("a gate's finding moved to another line in its file keeps its id"):
-    assertEquals(
-      gatedIdsOf(
-        List(open("F1", "unused import", at("A.scala", 3))),
-        reported("unused import", at("A.scala", 7))
-      ),
-      List(FindingId("F1"))
-    )
-
-  test("two gate findings with an entry's title in its file share no id"):
-    assertEquals(
-      gatedIdsOf(
-        List(open("F1", "unused import", at("A.scala", 3))),
-        reported("unused import", at("A.scala", 7)),
-        reported("unused import", at("A.scala", 9))
-      ),
-      List(FindingId("F11"), FindingId("F12"))
-    )
-
-  test("a gate's finding with an entry's title in another file is new"):
-    assertEquals(
-      gatedIdsOf(
-        List(open("F1", "unused import", at("A.scala", 3))),
-        reported("unused import", at("B.scala", 3))
-      ),
-      List(FindingId("F11"))
-    )
-
-  test("a gate's finding matching two entries' title in its file is new"):
-    assertEquals(
-      gatedIdsOf(
-        List(
-          open("F1", "unused import", at("A.scala", 3)),
-          open("F2", "unused import", at("A.scala", 5))
-        ),
-        reported("unused import", at("A.scala", 9))
-      ),
-      List(FindingId("F11"))
-    )
-
   test("a finding naming an open id is reported under it"):
     // What the screen shows before the round is over.
     val entries = List(open("F1", "leaks a handle", at("A.scala", 3)))
     assertEquals(
       reportedBy(
-        FindingOrigin.Reviewer,
         entries,
         reported("stream left open", at("B.scala", 9), Some("F1"))
       ).map(_.id),
@@ -233,12 +148,25 @@ class IdentifiedFindingTest extends munit.FunSuite:
       FindingId("F2"),
       Title("lint broke"),
       OpenReason.OutOfScope("later"),
-      at("A.scala", 3)
+      at("A.scala", 3),
+      gate = None
     )
     assertEquals(
       seeded(followUp, followUp.copy(reason = OpenReason.Declined("no"))),
       List(followUp)
     )
+
+  test("a reviewer's and a gate's finding of one defect stay two seeds"):
+    val reviewers = open("F1", "leaks a handle", at("A.scala", 3))
+    val lints =
+      reviewers.copy(id = FindingId("F2"), gate = Some(GateSource.Lint))
+    val seeds = IdentifiedFinding.seeds(
+      new TestFindingCounter,
+      List(reviewers, lints).map(f =>
+        ReviewOutcome.empty.copy(openFindings = List(f))
+      )
+    )
+    assertEquals(seeds.open.map(_.gate), List(None, Some(GateSource.Lint)))
 
   test("a flow's own finding is numbered past the other seeds"):
     val custom = OpenFinding.custom(Title("too slow"), "over budget", None)
@@ -260,7 +188,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
       IdentifiedFinding
         .reported(
           counter,
-          FindingOrigin.Reviewer,
+          gate = None,
           seeds,
           List(finding("leaks a handle"))
         )
@@ -282,67 +210,11 @@ class IdentifiedFindingTest extends munit.FunSuite:
       IdentifiedFinding
         .reported(
           new TestFindingCounter,
-          FindingOrigin.Reviewer,
+          gate = None,
           recorded,
           List(reported("stream left open", None, Some("F1")))
         )
         .map(_.id),
-      List(FindingId("F1"))
-    )
-
-  private def lintIdAgainst(recorded: RecordedFindings): List[FindingId] =
-    IdentifiedFinding
-      .identify(
-        recorded,
-        reportedBy(
-          FindingOrigin.Gate(GateSource.Lint),
-          Nil,
-          reported("unused import", at("A.scala", 7))
-        )
-      )
-      .map(_.id)
-
-  test("a gate's finding takes the id of the rejected one it repeats"):
-    assertEquals(
-      lintIdAgainst(
-        RecordedFindings(
-          Nil,
-          List(rejected("F1", "unused import", at("A.scala", 3)))
-        )
-      ),
-      List(FindingId("F1"))
-    )
-
-  test("a gate's finding repeats an open entry rather than a rejected one"):
-    assertEquals(
-      lintIdAgainst(
-        RecordedFindings(
-          List(open("F1", "unused import", at("A.scala", 7))),
-          List(rejected("F2", "unused import", at("A.scala", 7)))
-        )
-      ),
-      List(FindingId("F1"))
-    )
-
-  test("a gate's finding repeats a rejected one at its place, not an open one"):
-    assertEquals(
-      lintIdAgainst(
-        RecordedFindings(
-          List(open("F1", "unused import", at("A.scala", 3))),
-          List(rejected("F2", "unused import", at("A.scala", 7)))
-        )
-      ),
-      List(FindingId("F2"))
-    )
-
-  test("a gate's moved finding repeats an open entry before a rejected one"):
-    assertEquals(
-      lintIdAgainst(
-        RecordedFindings(
-          List(open("F1", "unused import", at("A.scala", 3))),
-          List(rejected("F2", "unused import", at("A.scala", 5)))
-        )
-      ),
       List(FindingId("F1"))
     )
 

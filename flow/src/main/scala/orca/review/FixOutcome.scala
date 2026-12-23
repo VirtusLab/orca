@@ -20,8 +20,8 @@ private[review] case class FixOutcome(
 ) derives JsonData
 
 /** A handed finding the fixer rejected as not a problem, with its reason. Keeps
-  * the whole finding: its id is what leaves the open set, and its origin tells
-  * a reviewer's finding from a gate's.
+  * the whole finding: a reviewer's leaves the open set by its id, a gate's
+  * stays open.
   */
 private[review] case class NotAProblem(
     finding: IdentifiedFinding,
@@ -30,9 +30,9 @@ private[review] case class NotAProblem(
   def rejected: RejectedFinding =
     finding.rejected(reason)
 
-  /** This rejection recorded as still open, as `sources` still fail on it. */
-  def stillFailing(sources: List[GateSource]): OpenFinding =
-    finding.open(OpenReason.NotAProblemButFailing(sources, reason))
+  /** This rejection of a gate's finding, recorded as still open. */
+  def stillFailing: OpenFinding =
+    finding.open(OpenReason.NotAProblemButFailing(reason))
 
 /** A [[FixOutcome]] resolved against the findings the fixer was handed, so
   * every handed finding is in exactly one bucket, once.
@@ -42,14 +42,15 @@ private[review] case class NotAProblem(
   * `followUps` and `dropped` are the findings the scope arbiter triaged out of
   * the turn before the fixer saw them — as follow-ups, or closed as not a
   * problem; [[FixOutcome.reconcile]] leaves both empty. `notAProblem` is
-  * resolved like `fixed`: it leaves the open set. `unaccounted` is what came
-  * back in no list; it carries no reason, which belongs to the exit that
-  * records them, not to the reconciliation. The fix prompt asks for every
-  * finding to be accounted for; when one isn't, it is still open, so a loop
-  * halting here records it rather than dropping it. A loop that goes on to
-  * another round leaves it out instead: the reviewer's persistent session
-  * re-reports a forgotten finding that is still real, and recording it here
-  * would report findings the next round went on to fix.
+  * resolved like `fixed`, except for a gate's finding, which stays open: only
+  * the gate can clear it. `unaccounted` is what came back in no list; it
+  * carries no reason, which belongs to the exit that records them, not to the
+  * reconciliation. The fix prompt asks for every finding to be accounted for;
+  * when one isn't, it is still open, so a loop halting here records it rather
+  * than dropping it. A loop that goes on to another round leaves it out
+  * instead: the reviewer's persistent session re-reports a forgotten finding
+  * that is still real, and recording it here would report findings the next
+  * round went on to fix.
   *
   * `unknownIds` is what the fixer named that it was not handed — left off the
   * books, and worth announcing, since it means the reply is degraded.
@@ -63,10 +64,14 @@ private[review] case class ReconciledFixOutcome(
     unaccounted: List[IdentifiedFinding],
     unknownIds: List[FindingId]
 ):
-  /** The findings the turn refused but that stay open: declined and the
-    * follow-ups.
+  private val (rejectedOfGates, rejectedOfReviewers) =
+    notAProblem.partition(_.finding.gate.isDefined)
+
+  /** The findings the turn refused but that stay open: declined, a gate's
+    * rejected as not a problem, and the follow-ups.
     */
-  def refusedOpen: List[OpenFinding] = declined ++ followUps
+  def refusedOpen: List[OpenFinding] =
+    declined ++ rejectedOfGates.map(_.stillFailing) ++ followUps
 
   /** What the turn leaves open: [[refusedOpen]], plus every finding it did not
     * report on, recorded with `unaccountedReason`.
@@ -74,15 +79,17 @@ private[review] case class ReconciledFixOutcome(
   def stillOpen(unaccountedReason: OpenReason): List[OpenFinding] =
     refusedOpen ++ unaccounted.map(_.open(unaccountedReason))
 
-  /** The ids the turn took out of the open set: fixed or not a problem. */
+  /** The ids the turn took out of the open set: fixed, or a reviewer's rejected
+    * as not a problem.
+    */
   def resolved: Set[FindingId] =
-    fixed.toSet ++ notAProblem.map(_.finding.id)
+    fixed.toSet ++ rejectedOfReviewers.map(_.finding.id)
 
-  /** Every finding the turn rejected as not a problem: the arbiter's closures,
-    * then the fixer's rejections.
+  /** Every reviewer finding the turn rejected as not a problem: the arbiter's
+    * closures, then the fixer's rejections.
     */
   def rejections: List[RejectedFinding] =
-    dropped ++ notAProblem.map(_.rejected)
+    dropped ++ rejectedOfReviewers.map(_.rejected)
 
   /** Whether the fixer was handed nothing: the scope arbiter triaged every
     * finding as a follow-up or closed it.

@@ -21,8 +21,9 @@ map to the code.
   backlog (`ScopeRulings.followUp`); it stays open as `OpenReason.OutOfScope`.
 - **not a problem** — A not-a-problem finding is in `FixOutcome.notAProblem`
   (the fixer's) or `ScopeRulings.drop` (the scope arbiter's) and is returned as
-  a `RejectedFinding` in `ReviewOutcome.notAProblem`, not as an `OpenFinding`,
-  except where `OpenReason.NotAProblemButFailing` applies.
+  a `RejectedFinding` in `ReviewOutcome.notAProblem`, not as an `OpenFinding`.
+  A gate's finding the fixer rejects stays open instead, as
+  `OpenReason.NotAProblemButFailing`.
 - **open finding** — An open finding is an `OpenFinding`, found in
   `ReviewOutcome.openFindings` and paired with an `OpenReason`. It is
   identified by its `FindingId`, never by its title. A review that could not

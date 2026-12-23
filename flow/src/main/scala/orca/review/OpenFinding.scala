@@ -36,14 +36,13 @@ enum OpenReason derives JsonData:
     */
   case CapReached(max: Int)
 
-  /** `sources` still report it after the fix turn scoped to what failed. */
-  case StillFailing(sources: List[GateSource])
+  /** A gate still reports it after the fix turn scoped to what failed. */
+  case StillFailing
 
-  /** The fixer judged it not a problem, in `text`, its own words, on the fix
-    * turn that ended the review; `sources` reported it, and no gate ran after
-    * that turn.
+  /** A gate reported it, and the fixer judged it not a problem, in `text`, its
+    * own words. Open until the gate runs again.
     */
-  case NotAProblemButFailing(sources: List[GateSource], text: String)
+  case NotAProblemButFailing(text: String)
 
   /** A flow's own review policy left it open, in `text`, the flow's words. */
   case Custom(text: String)
@@ -56,17 +55,14 @@ enum OpenReason derives JsonData:
     case _             => false
 
   def describe: String = this match
-    case Declined(text)        => text
-    case OutOfScope(text)      => text
-    case NoFixes               => "fixer reported no fixes"
-    case Unaccounted           => "fixer did not report on it"
-    case CapReached(max)       => s"max fix turns ($max) reached"
-    case StillFailing(sources) =>
-      s"${sources.map(_.describe).mkString(", ")} still failing after the fix turn"
-    case NotAProblemButFailing(sources, text) =>
-      s"${sources.map(_.describe).mkString(", ")} failing; the fixer judged " +
-        "it not a problem: " +
-        text
+    case Declined(text)              => text
+    case OutOfScope(text)            => text
+    case NoFixes                     => "fixer reported no fixes"
+    case Unaccounted                 => "fixer did not report on it"
+    case CapReached(max)             => s"max fix turns ($max) reached"
+    case StillFailing                => "still failing after the fix turn"
+    case NotAProblemButFailing(text) =>
+      s"still failing; the fixer judged it not a problem: $text"
     case Custom(text) => text
 
 /** A finding the run ends without resolving, the reason recorded for it, and
@@ -76,21 +72,26 @@ enum OpenReason derives JsonData:
   * title is still one entry, and two findings sharing a title stay two.
   * `location` is what the reviewer that reported it gave, carried here so an
   * exit rounds later still points at the code; `None` where the reviewer named
-  * no place.
+  * no place. `gate` is the gate that reported it, `None` for a finding of a
+  * reviewer or of the flow itself.
   */
 case class OpenFinding(
     id: FindingId,
     title: Title,
     reason: OpenReason,
-    location: Option[Location]
+    location: Option[Location],
+    gate: Option[GateSource]
 ) derives JsonData:
   /** A reviewer writes the title, so it can arrive with its own line breaks;
     * this is the form for a bullet that must not split.
     */
   def titleLine: String = oneLine(title.value)
 
-  /** [[titleLine]] for the reason's prose, which can come from a model. */
-  def reasonLine: String = oneLine(reason.describe)
+  /** [[titleLine]] for the reason's prose, which can come from a model, after
+    * the name of the gate that reported the finding, if one did.
+    */
+  def reasonLine: String =
+    oneLine(gate.fold("")(g => s"${g.describe}: ") + reason.describe)
 
   private[review] def defect: Defect = Defect.of(title, location)
 
@@ -111,5 +112,6 @@ object OpenFinding:
       FindingId.custom(title, location),
       title,
       OpenReason.Custom(reason),
-      location
+      location,
+      gate = None
     )

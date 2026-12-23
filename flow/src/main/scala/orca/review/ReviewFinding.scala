@@ -27,8 +27,7 @@ case class ReviewFinding(
     location: Option[Location],
     suggestion: Option[String],
     reopens: Option[FindingId]
-) derives JsonData:
-  private[review] def defect: Defect = Defect.of(title, location)
+) derives JsonData
 
 /** A title in the form compared case- and whitespace-insensitively. */
 private[review] def normalisedTitle(text: String): String =

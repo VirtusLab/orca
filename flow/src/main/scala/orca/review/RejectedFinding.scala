@@ -15,8 +15,6 @@ case class RejectedFinding(
     location: Option[Location],
     reason: String
 ) derives JsonData:
-  private[review] def defect: Defect = Defect.of(title, location)
-
   private[review] def entryLine: EntryLine =
     EntryLine(
       title = oneLine(title.value),

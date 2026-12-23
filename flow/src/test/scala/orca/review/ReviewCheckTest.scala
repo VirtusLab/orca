@@ -1,6 +1,5 @@
 package orca.review
 
-import orca.plan.Title
 import orca.testkit.Effects.given
 import orca.{Configured, FlowContext, InStage}
 import orca.effect.Host
@@ -135,37 +134,6 @@ class ReviewCheckTest extends munit.FunSuite:
     assertEquals(ids.toList.sorted, List("F1", "F2", "F3"), fixPrompt)
     assertEquals(result, ReviewOutcome.empty)
 
-  test("a check failure two reviews rejected leaves the record once fixed"):
-    val run = ReviewLoopFixture.run(new EventDispatcher(Nil))
-    import run.given
-    def rejected(id: String): ReviewOutcome =
-      ReviewOutcome.empty.copy(notAProblem =
-        List(
-          RejectedFinding(FindingId(id), Title("too slow"), None, "a fluke")
-        )
-      )
-    val result = reviewAndFixLoop(
-      coderSession = ReviewLoopFixture.coderSession(
-        new FakeAgent(
-          "coder",
-          outputs = List(FixReply(List("too slow"), Nil, Nil))
-        )
-      ),
-      reviewers = Nil,
-      task = titled("speed it up"),
-      formatCommands = Configured.Off,
-      lint = Configured.Off,
-      checks = List(
-        new ScriptedCheck(
-          "bench",
-          List(ReviewResult(List(finding("too slow"))), ReviewResult.empty)
-        )
-      ),
-      diff = ReviewDiff.InFile("change.diff", Nil),
-      priorReviews = List(rejected("F1"), rejected("F2"))
-    )
-    assertEquals(result, ReviewOutcome.empty)
-
   test("reviewThenFix re-runs a check after its fix turn"):
     val run = ReviewLoopFixture.run(
       new EventDispatcher(Nil),
@@ -236,10 +204,8 @@ class ReviewCheckTest extends munit.FunSuite:
     assertEquals(
       result.openFindings.map(f => (f.id, f.reason)),
       List(
-        FindingId("F5") -> OpenReason.StillFailing(List(GateSource.Lint)),
-        FindingId("F4") -> OpenReason.StillFailing(
-          List(GateSource.Check("bench"))
-        )
+        FindingId("F5") -> OpenReason.StillFailing,
+        FindingId("F4") -> OpenReason.StillFailing
       )
     )
     assert(check.exhausted, "the check must run in the round and twice after")

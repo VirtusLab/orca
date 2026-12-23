@@ -370,13 +370,15 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F2"),
           Title("nit"),
           OpenReason.Declined("deliberate"),
-          None
+          None,
+          gate = None
         ),
         OpenFinding(
           FindingId("F3"),
           Title("stubborn"),
           OpenReason.CapReached(1),
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -671,7 +673,8 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F1"),
           Title("real bug"),
           OpenReason.NoFixes,
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -731,13 +734,15 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F1"),
           Title("nit"),
           OpenReason.Declined("still deliberate"),
-          None
+          None,
+          gate = None
         ),
         OpenFinding(
           FindingId("F3"),
           Title("real bug"),
           OpenReason.NoFixes,
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -789,7 +794,8 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F1"),
           Title("nit"),
           OpenReason.NoFixes,
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -1407,8 +1413,9 @@ class ReviewAndFixTest extends munit.FunSuite:
     OpenFinding(
       FindingId("x"),
       Title("lint broke"),
-      OpenReason.NotAProblemButFailing(List(GateSource.Lint), "a false alarm"),
-      None
+      OpenReason.NotAProblemButFailing("a false alarm"),
+      None,
+      gate = Some(GateSource.Lint)
     )
 
   test("a seeded lint failure a clean lint run clears is gone after a decline"):
@@ -1444,9 +1451,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       priorReviews = List(
         ReviewOutcome.empty.copy(openFindings =
           List(
-            seededLintFailure.copy(reason =
-              OpenReason.StillFailing(List(GateSource.Lint))
-            )
+            seededLintFailure.copy(reason = OpenReason.Declined("not mine"))
           )
         )
       )
@@ -1470,9 +1475,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       priorReviews = List(
         ReviewOutcome.empty.copy(openFindings =
           List(
-            seededLintFailure.copy(reason =
-              OpenReason.StillFailing(List(GateSource.Check("bench")))
-            )
+            seededLintFailure.copy(gate = Some(GateSource.Check("bench")))
           )
         )
       )
@@ -1489,7 +1492,8 @@ class ReviewAndFixTest extends munit.FunSuite:
             FindingId("x"),
             Title(title),
             OpenReason.Declined("no access"),
-            None
+            None,
+            gate = None
           )
         ),
         notAProblem = List(
@@ -1567,7 +1571,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       priorReviews = List(ReviewOutcome.empty.copy(openFindings = List(seed)))
     )
 
-  test("a seeded lint failure lint reports again keeps its seed id"):
+  test("a seeded lint failure lint reports again gets a new id"):
     val result = seededLintLoop(
       seededLintFailure,
       lintReports = List(ReviewResult(List(finding("lint broke")))),
@@ -1579,14 +1583,10 @@ class ReviewAndFixTest extends munit.FunSuite:
         )
       )
     )
-    assertEquals(result.openFindings.map(_.id), List(FindingId("F1")))
+    assertEquals(result.openFindings.map(_.id), List(FindingId("F2")))
 
-  test("a seeded failure of lint and a check stays when only lint runs"):
-    val seed = seededLintFailure.copy(
-      reason = OpenReason.StillFailing(
-        List(GateSource.Lint, GateSource.Check("bench"))
-      )
-    )
+  test("a seeded check failure stays when only lint runs"):
+    val seed = seededLintFailure.copy(gate = Some(GateSource.Check("bench")))
     val result = seededLintLoop(
       seed,
       lintReports = List(ReviewResult.empty),
@@ -1626,7 +1626,8 @@ class ReviewAndFixTest extends munit.FunSuite:
         FindingId("x"),
         Title("nit"),
         OpenReason.OutOfScope("later"),
-        None
+        None,
+        gate = None
       )
     // No scripted fix reply: a fix turn would fail the loop.
     val result = reviewAndFixLoop(
@@ -1705,7 +1706,13 @@ class ReviewAndFixTest extends munit.FunSuite:
 
   /** A finding titled "nit" under `id`, declined for `reason`. */
   private def declinedNit(id: String, reason: String): OpenFinding =
-    OpenFinding(FindingId(id), Title("nit"), OpenReason.Declined(reason), None)
+    OpenFinding(
+      FindingId(id),
+      Title("nit"),
+      OpenReason.Declined(reason),
+      None,
+      gate = None
+    )
 
   /** A loop over one reviewer reporting `reported` in round one and nothing
     * after, whose one fix turn answers `outcome`.
@@ -1784,7 +1791,8 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F1"),
           Title("nit"),
           OpenReason.OutOfScope("not asked for"),
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -1900,7 +1908,8 @@ class ReviewAndFixTest extends munit.FunSuite:
               FindingId("x"),
               Title("slash"),
               OpenReason.OutOfScope("not asked for"),
-              None
+              None,
+              gate = None
             )
           )
         )
@@ -2130,7 +2139,8 @@ class ReviewAndFixTest extends munit.FunSuite:
             FindingId("F2"),
             Title("nit"),
             OpenReason.Declined("still disagree"),
-            None
+            None,
+            gate = None
           )
         ),
         Nil
@@ -2277,7 +2287,8 @@ class ReviewAndFixTest extends munit.FunSuite:
             FindingId("F2"),
             Title("nit"),
             OpenReason.Declined("no access"),
-            None
+            None,
+            gate = None
           )
         ),
         List(
@@ -2368,11 +2379,9 @@ class ReviewAndFixTest extends munit.FunSuite:
           OpenFinding(
             FindingId("F1"),
             Title("nit"),
-            OpenReason.NotAProblemButFailing(
-              List(GateSource.Check("bench")),
-              "a false alarm"
-            ),
-            None
+            OpenReason.NotAProblemButFailing("a false alarm"),
+            None,
+            gate = Some(GateSource.Check("bench"))
           )
         ),
         Nil
@@ -2412,14 +2421,92 @@ class ReviewAndFixTest extends munit.FunSuite:
       (result.openFindings.map(_.reason), result.notAProblem),
       (
         List(
-          OpenReason.NotAProblemButFailing(
-            List(GateSource.Check("bench")),
-            "a false alarm"
-          )
+          OpenReason.NotAProblemButFailing("a false alarm")
         ),
         Nil
       )
     )
+
+  /** A loop whose reviewer reports `real bug`, then nothing, beside a check
+    * reporting one finding titled as each of `checkReports`, `None` for none.
+    */
+  private def checkedLoop(
+      checkReports: List[Option[String]],
+      fixReplies: List[FixReply]
+  ): (ReviewOutcome, FakeAgent) =
+    val run = freshRun
+    import run.given
+    val reviewer = new FakeAgent(
+      name = "loud",
+      outputs =
+        List(ReviewResult(List(finding("real bug"))), ReviewResult.empty)
+    )
+    val check = new ScriptedCheck(
+      "bench",
+      checkReports.map(r => ReviewResult(r.toList.map(finding)))
+    )
+    val result = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent("coder", outputs = fixReplies.map(r => r: Reply))
+      ),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      lint = Configured.Off,
+      checks = List(check),
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    (result, reviewer)
+
+  test("a check's finding the fixer declined is gone once the check passes"):
+    val (result, _) = checkedLoop(
+      checkReports = List(Some("nit"), None),
+      fixReplies = List(
+        FixReply(
+          fixed = List("real bug"),
+          declined = List("nit" -> "no access"),
+          notAProblem = Nil
+        )
+      )
+    )
+    assertEquals(result.openFindings, Nil)
+
+  test("a check failure reworded each round is one open finding"):
+    val (result, _) = checkedLoop(
+      checkReports = List(Some("too slow"), Some("slower than the budget")),
+      fixReplies = List(
+        FixReply(
+          fixed = List("real bug"),
+          declined = List("too slow" -> "no access"),
+          notAProblem = Nil
+        ),
+        FixReply(
+          fixed = Nil,
+          declined = List("slower than the budget" -> "no access"),
+          notAProblem = Nil
+        )
+      )
+    )
+    assertEquals(
+      result.openFindings.map(f => (f.title, f.reason)),
+      List((Title("slower than the budget"), OpenReason.Declined("no access")))
+    )
+
+  test("reviewers aren't shown a finding of a gate that runs again"):
+    val (_, reviewer) = checkedLoop(
+      checkReports = List(Some("too slow"), None),
+      fixReplies = List(
+        FixReply(
+          fixed = List("real bug"),
+          declined = List("too slow" -> "no access"),
+          notAProblem = Nil
+        )
+      )
+    )
+    val second = reviewer.seenPrompts
+      .lift(1)
+      .getOrElse(fail("the reviewer ran only once"))
+    assert(!second.contains("too slow"), second)
 
   test("a gate's rejection beside a reviewer's decline halts the loop"):
     val steps = new ReviewLoopFixture.StepCapture
@@ -2521,7 +2608,8 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F2"),
           Title("nit"),
           OpenReason.OutOfScope("later"),
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -2662,7 +2750,8 @@ class ReviewAndFixTest extends munit.FunSuite:
             FindingId("F1"),
             Title("nit"),
             OpenReason.CapReached(2),
-            None
+            None,
+            gate = None
           )
         ),
         Nil
@@ -2798,7 +2887,8 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F1"),
           Title("only-x"),
           OpenReason.Declined("accepted"),
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -2849,7 +2939,8 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F1"),
           Title("only-x"),
           OpenReason.Declined("accepted"),
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -2984,7 +3075,8 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F1"),
           Title("only-x"),
           OpenReason.Declined("accepted"),
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -3317,7 +3409,8 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F1"),
           Title("lint-found"),
           OpenReason.Declined("accepted"),
-          None
+          None,
+          gate = Some(GateSource.Lint)
         )
       )
     )
@@ -3450,7 +3543,8 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F1"),
           Title("from-x"),
           OpenReason.Declined("ok"),
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -3532,7 +3626,8 @@ class ReviewAndFixTest extends munit.FunSuite:
           FindingId("F1"),
           Title("from-x"),
           OpenReason.Declined("ok"),
-          None
+          None,
+          gate = None
         )
       )
     )

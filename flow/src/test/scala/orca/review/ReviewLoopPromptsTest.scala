@@ -205,7 +205,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
           FindingId("F1"),
           Title("rename the field"),
           OpenReason.NoFixes,
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -225,7 +226,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
           FindingId("F1"),
           Title("rename the field"),
           OpenReason.Declined("the name is on our API"),
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -284,7 +286,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
           FindingId("F3"),
           Title("leaks a handle"),
           OpenReason.NoFixes,
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -297,7 +300,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
           FindingId("F3"),
           Title("leaks a handle"),
           OpenReason.NoFixes,
-          Some(Location("Foo.scala", Some(7)))
+          Some(Location("Foo.scala", Some(7))),
+          gate = None
         )
       )
     )
@@ -368,13 +372,15 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
           FindingId("F1"),
           Title("rename the field"),
           OpenReason.Declined("the name is on our API"),
-          None
+          None,
+          gate = None
         ),
         OpenFinding(
           FindingId("F2"),
           Title("add a cache"),
           OpenReason.OutOfScope("the user asked for a median only"),
-          None
+          None,
+          gate = None
         )
       )
     )

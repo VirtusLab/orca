@@ -108,13 +108,15 @@ class ReviewThenFixTest extends munit.FunSuite:
           FindingId("F2"),
           Title("nit"),
           OpenReason.Declined("deliberate"),
-          None
+          None,
+          gate = None
         ),
         OpenFinding(
           FindingId("F3"),
           Title("forgotten"),
           OpenReason.Unaccounted,
-          None
+          None,
+          gate = None
         )
       )
     )
@@ -147,7 +149,13 @@ class ReviewThenFixTest extends munit.FunSuite:
     assertEquals(
       result.openFindings,
       List(
-        OpenFinding(FindingId("F1"), Title("a"), OpenReason.NoFixes, None)
+        OpenFinding(
+          FindingId("F1"),
+          Title("a"),
+          OpenReason.NoFixes,
+          None,
+          gate = None
+        )
       )
     )
     assert(
@@ -352,8 +360,9 @@ class ReviewThenFixTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F3"),
           Title("lint broke"),
-          OpenReason.StillFailing(List(GateSource.Lint)),
-          None
+          OpenReason.StillFailing,
+          None,
+          gate = Some(GateSource.Lint)
         )
       )
     )
@@ -403,7 +412,7 @@ class ReviewThenFixTest extends munit.FunSuite:
     assertEquals(
       result.openFindings.map(f => (f.title, f.reason)),
       List(
-        (Title("lint broke"), OpenReason.StillFailing(List(GateSource.Lint)))
+        (Title("lint broke"), OpenReason.StillFailing)
       )
     )
 
@@ -484,8 +493,9 @@ class ReviewThenFixTest extends munit.FunSuite:
             FindingId("F1"),
             Title("lint broke"),
             OpenReason
-              .NotAProblemButFailing(List(GateSource.Lint), "a false alarm"),
-            None
+              .NotAProblemButFailing("a false alarm"),
+            None,
+            gate = Some(GateSource.Lint)
           )
         ),
         Nil
@@ -591,6 +601,18 @@ class ReviewThenFixTest extends munit.FunSuite:
       sent
     )
 
+  test("a lint finding the fixer declined is gone once lint passes"):
+    val result = lintPass(
+      lintReports = List(List(titledAt("typo", 4)), Nil),
+      fixTurns = List(
+        noVerdicts.copy(
+          fixed = List("a"),
+          declined = List("typo" -> "no access")
+        )
+      )
+    )
+    assertEquals(result.openFindings, Nil)
+
   test("a declined lint finding the gate-scoped turn fixes leaves the record"):
     val typo = List(titledAt("typo", 4))
     val result = lintPass(
@@ -633,7 +655,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       )
     )
 
-  test("a re-check overrides only the rejection it still reports"):
+  test("only what the re-check still reports stays open"):
     val stillAt10 = List(titledAt("Lint  Broke", 10))
     val result = lintPass(
       lintReports = List(
@@ -653,10 +675,10 @@ class ReviewThenFixTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      (result.openFindings.map(_.reason), result.notAProblem.map(_.title)),
+      (result.openFindings.map(_.reason), result.notAProblem),
       (
-        List(OpenReason.StillFailing(List(GateSource.Lint))),
-        List(Title("lint broke badly"))
+        List(OpenReason.StillFailing),
+        Nil
       )
     )
 
@@ -674,7 +696,7 @@ class ReviewThenFixTest extends munit.FunSuite:
     )
     assertEquals(result.notAProblem, Nil)
 
-  test("a rejection the gate-scoped fix turn rejects again is listed once"):
+  test("a failure rejected twice is gone once lint passes"):
     val at10 = List(titledAt("lint broke", 10))
     val result = lintPass(
       lintReports = List(at10, at10, Nil),
@@ -689,8 +711,8 @@ class ReviewThenFixTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      result.notAProblem.map(_.reason),
-      List("still a false alarm")
+      (result.openFindings, result.notAProblem),
+      (Nil, Nil)
     )
 
   test(
@@ -716,7 +738,7 @@ class ReviewThenFixTest extends munit.FunSuite:
         List(
           (
             Some(Location("A.scala", Some(11))),
-            OpenReason.StillFailing(List(GateSource.Lint))
+            OpenReason.StillFailing
           )
         ),
         Nil
@@ -733,7 +755,7 @@ class ReviewThenFixTest extends munit.FunSuite:
     )
     assertEquals(
       (result.openFindings.map(_.reason), result.notAProblem),
-      (List(OpenReason.StillFailing(List(GateSource.Lint))), Nil)
+      (List(OpenReason.StillFailing), Nil)
     )
 
   test("a finding the gate-scoped fix turn declines keeps its id"):
@@ -745,9 +767,9 @@ class ReviewThenFixTest extends munit.FunSuite:
         noVerdicts.copy(declined = List("typo" -> "no access"))
       )
     )
-    assertEquals(result.openFindings.map(_.id), List(FindingId("F2")))
+    assertEquals(result.openFindings.map(_.id), List(FindingId("F3")))
 
-  test("the last re-check overrides a gate-scoped rejection"):
+  test("the last re-check decides what stays open"):
     val result = lintPass(
       lintReports = List(
         Nil,
@@ -767,15 +789,8 @@ class ReviewThenFixTest extends munit.FunSuite:
     assertEquals(
       (result.openFindings.map(_.reason), result.notAProblem),
       (
-        List(OpenReason.StillFailing(List(GateSource.Lint))),
-        List(
-          RejectedFinding(
-            FindingId("F3"),
-            Title("nit"),
-            Some(Location("A.scala", Some(8))),
-            "a style choice"
-          )
-        )
+        List(OpenReason.StillFailing),
+        Nil
       )
     )
 
@@ -829,9 +844,7 @@ class ReviewThenFixTest extends munit.FunSuite:
         s"""Findings still open (1):
            |  - lint broke
            |    at src/main/Foo.scala:7
-           |    ${OpenReason
-            .StillFailing(List(GateSource.Lint))
-            .describe}""".stripMargin
+           |    lint: ${OpenReason.StillFailing.describe}""".stripMargin
       ),
       steps.messages.mkString("\n")
     )

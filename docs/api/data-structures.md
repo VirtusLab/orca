@@ -94,7 +94,8 @@ Two handles represent a conversation with an agent.
   result.
 - **`orca.review.ReviewOutcome(openFindings, skipped, notAProblem)`** is a
   review loop's result once it halts; `openFindings` is what it left open. Each
-  `OpenFinding(id, title, reason, location)` carries an `OpenReason`, one of:
+  `OpenFinding(id, title, reason, location, gate)` carries an `OpenReason`, one
+  of:
   - `Declined(text)`: the fixer judged it real but could not fix it here, in
     its own words
   - `OutOfScope(text)`: a [follow-up](../glossary/users.md#review), put in the
@@ -105,16 +106,18 @@ Two handles represent a conversation with an agent.
     that fixed something
   - `CapReached(max)`: the finding was reported in the final review-only round,
     after `maxFixTurns` fix turns
-  - `StillFailing(sources)`: lint or a check still fails after the fix turn
-  - `NotAProblemButFailing(sources, text)`: lint or a check reported it and the
-    fixer judged it not a problem, in its own words, on a fix turn that ended
-    the review, so no gate run cleared it
+  - `StillFailing`: lint or a check still fails after the fix turn
+  - `NotAProblemButFailing(text)`: lint or a check reported it, and the fixer
+    judged it not a problem, in its own words, on the fix turn that ended the
+    review
   - `Custom(text)`: recorded by the flow with `OpenFinding.custom`
 
-  `sources` are `GateSource`s: `GateSource.Lint`, or `GateSource.Check(name)`.
+  `gate` is what reported the finding: `Some(GateSource.Lint)`,
+  `Some(GateSource.Check(name))`, or `None` for a reviewer or the flow itself.
 
-  `reason.describe` is the sentence shown to a reader. Entries merge across
-  rounds by `id`, never by title. `skipped` is `Some(SkippedReview)` when the
+  `reason.describe` is the sentence shown to a reader, after the gate's name if
+  there is one. Reviewers' findings merge across rounds by `id`, never by title;
+  a gate's are replaced each time it runs. `skipped` is `Some(SkippedReview)` when the
   review never ran. `notAProblem` lists the findings rejected as not a
   problem; they are resolved, not open, and `isEmpty` ignores them. Pass a review's
   `ReviewOutcome` to a later `reviewAndFixLoop` in `priorReviews`.

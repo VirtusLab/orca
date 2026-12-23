@@ -246,15 +246,14 @@ private[review] def finding(desc: String): ReviewFinding =
     reopens = None
   )
 
-/** `findings` as one source of a run's first review reports them: `F1`, `F2`, …
+/** `findings` as a reviewer reports them in a run's first review: `F1`, `F2`, …
   */
 private[review] def reported(
-    findings: List[ReviewFinding],
-    origin: FindingOrigin = FindingOrigin.Reviewer
+    findings: List[ReviewFinding]
 ): List[IdentifiedFinding] =
   IdentifiedFinding.reported(
     new TestFindingCounter,
-    origin,
+    gate = None,
     RecordedFindings.empty,
     findings
   )

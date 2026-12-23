@@ -169,7 +169,8 @@ class ReviewTypesTest extends munit.FunSuite:
           FindingId("F1"),
           Title("Null check missing"),
           OpenReason.OutOfScope("the request is about the CLI flags"),
-          None
+          None,
+          gate = None
         )
       ),
       skipped = Some(SkippedReview.NoStartingCommit),

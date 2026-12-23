@@ -110,7 +110,8 @@ class OpenPrFromBranchTest extends FunSuite:
         FindingId("F1"),
         Title("Null check missing"),
         OpenReason.CapReached(3),
-        None
+        None,
+        gate = None
       )
     ),
     skipped = None,
@@ -287,7 +288,8 @@ class OpenPrFromBranchTest extends FunSuite:
           FindingId("F1"),
           Title("Null check missing"),
           OpenReason.CapReached(3),
-          None
+          None,
+          gate = None
         )
       ),
       skipped = None,

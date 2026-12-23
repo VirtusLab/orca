@@ -71,7 +71,7 @@ def reviewOnce(
               r.reviewer,
               IdentifiedFinding.reported(
                 fc.findingCounter,
-                FindingOrigin.Reviewer,
+                gate = None,
                 RecordedFindings.empty,
                 r.findings
               )
