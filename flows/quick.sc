@@ -1,6 +1,6 @@
 // Implement a task directly — no planning stage — review it, then open a PR.
 //> using scala 3.10.1
-//> using dep "org.virtuslab::orca:0.2.1"
+//> using dep "org.virtuslab::orca:0.2.2"
 //> using jvm 21
 
 /** For small, well-scoped changes: the prompt is the only task, with no plan.
