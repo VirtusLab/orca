@@ -94,6 +94,7 @@ optional (absent or `null`).
 | `SessionWireId` | `id`, `wireId` | a durable session learns the id its backend resumes it by |
 | `SessionCommitted` | `backend`, `wireId?`, `conversationKey`, `agent`, `role?`, `minted?` (`{name, stage}`), `stage?` | after each agent turn, repeats included |
 | `Turn` | `agent`, `role?`, `model?`, `stage?`, `turn`, `apiCalls?`, `usage`, `cost?`, `conversationKey` | an agent turn reports its token usage |
+| `FindingsNumbered` | `upTo` | the review finding ids `F1` to `F<upTo>` are taken |
 | `RunSucceeded` | `branch`, `published?` (the PR/MR reference) | the run succeeds |
 | `AttemptFinished` | `outcome` (`Succeeded` / `Failed`) | the attempt ends |
 

@@ -103,8 +103,12 @@ private[orca] enum RunEvent:
       conversationKey: String
   )
 
-  /** The run succeeded; session records before this event no longer apply.
-    * `published` is the PR/MR reference, if one was published.
+  /** The review finding ids `F1` to `F<upTo>` are taken. */
+  case FindingsNumbered(at: Instant, attempt: AttemptId, upTo: Int)
+
+  /** The run succeeded; session records before this event no longer apply, and
+    * findings are numbered from 1 again. `published` is the PR/MR reference, if
+    * one was published.
     */
   case RunSucceeded(
       at: Instant,

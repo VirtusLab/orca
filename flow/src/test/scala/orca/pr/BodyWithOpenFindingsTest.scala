@@ -21,13 +21,13 @@ class BodyWithOpenFindingsTest extends FunSuite:
     val open = OpenFindings(
       List(
         OpenFinding(
-          FindingId("R1.I1.1"),
+          FindingId("F1"),
           Title("Null check missing"),
           OpenReason.CapReached(5),
           None
         ),
         OpenFinding(
-          FindingId("R1.I1.2"),
+          FindingId("F2"),
           Title("Rename foo"),
           OpenReason.NoFixes,
           None
@@ -56,7 +56,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
     val open = OpenFindings(
       List(
         OpenFinding(
-          FindingId("R1.I1.1"),
+          FindingId("F1"),
           Title("Null check missing"),
           OpenReason.NoFixes,
           Some(Location("src/main/Foo.scala", Some(42)))
@@ -78,7 +78,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
     val open = OpenFindings(
       List(
         OpenFinding(
-          FindingId("R1.I1.1"),
+          FindingId("F1"),
           Title("Rename\n  foo"),
           OpenReason.OutOfScope("out of\n  scope:\nsee plan"),
           None
@@ -103,7 +103,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
     )
 
   private val followUp = OpenFinding(
-    FindingId("R1.I1.1"),
+    FindingId("F1"),
     Title("Cache the parser"),
     OpenReason.OutOfScope("the request is about the CLI flags"),
     None
@@ -111,7 +111,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
 
   test("an out-of-scope finding is listed only under the Follow-ups heading"):
     val inScope = OpenFinding(
-      FindingId("R1.I1.2"),
+      FindingId("F2"),
       Title("Null check missing"),
       OpenReason.NoFixes,
       None

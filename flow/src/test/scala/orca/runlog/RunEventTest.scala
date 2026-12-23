@@ -117,6 +117,12 @@ class RunEventTest extends munit.FunSuite:
       s"""{"type":"Turn",$common,"agent":"claude","model":"claude-sonnet-5","stage":$stageJson,"turn":2,"apiCalls":3,"usage":{"freshInputTokens":1,"cacheReadInputTokens":2,"cacheWriteInputTokens":3,"outputTokens":4,"reasoningOutputTokens":5},"cost":{"amount":0.5,"basis":{"type":"Estimated","ratesAsOf":"2026-09-22"}},"conversationKey":"c"}"""
     )
 
+  test("FindingsNumbered"):
+    assertLine(
+      RunEvent.FindingsNumbered(at, attempt, upTo = 3),
+      s"""{"type":"FindingsNumbered",$common,"upTo":3}"""
+    )
+
   test("RunSucceeded"):
     assertLine(
       RunEvent.RunSucceeded(at, attempt, branch("orca/feature"), Some("#12")),

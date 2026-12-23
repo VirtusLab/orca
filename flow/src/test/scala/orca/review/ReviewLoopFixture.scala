@@ -17,6 +17,7 @@ import orca.AgentTurnFailed
 import orca.events.{EventDispatcher, OrcaEvent, OrcaListener, TurnDebit}
 import orca.plan.{Task, Title}
 import orca.gitref.CommitHash
+import orca.runlog.TestFindingCounter
 
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -188,6 +189,19 @@ private[review] def finding(desc: String): ReviewFinding =
     reopens = None
   )
 
+/** `findings` as one source of a run's first review reports them: `F1`, `F2`, …
+  */
+private[review] def reported(
+    findings: List[ReviewFinding],
+    origin: FindingOrigin = FindingOrigin.Reviewer
+): List[IdentifiedFinding] =
+  IdentifiedFinding.reported(
+    new TestFindingCounter,
+    origin,
+    open = Nil,
+    findings
+  )
+
 /** A [[ReviewerAgent]] over `agent`, its definition named after the agent —
   * what the loop entry points take. `description` and `filePattern` are what
   * [[ReviewerSelector.agentDriven]] reads off the definition. The system prompt
@@ -250,7 +264,7 @@ private[review] def triagedAs(
   * often it is asked — the arbiter a test that isn't about triage runs with.
   */
 private[review] val fixNowArbiter: Agent[BackendTag.ClaudeCode.type] =
-  val key = raw"(I\d+\.\d+) .*".r
+  val key = raw"(F\d+) .*".r
   TestAgent(
     ScriptedBackend.replying(BackendTag.ClaudeCode): turn =>
       val asked = turn.prompt

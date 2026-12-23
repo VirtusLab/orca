@@ -4,8 +4,8 @@ with its reason, under `followUp`; and each finding you close, with its reason,
 under `drop`. Every finding below must appear in exactly one of the three lists;
 include all three, empty or not.
 
-Reasons are read by people who can't see the findings' keys and ids: when a
-reason mentions another finding, such as the one a duplicate repeats, name it by
-its title.
+Reasons are read by people who can't see the findings' ids: when a reason
+mentions another finding, such as the one a duplicate repeats, name it by its
+title.
 
-{{echoByKey}}
+{{echoById}}

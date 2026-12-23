@@ -9,45 +9,48 @@ import orca.plan.Title
 class FixOutcomeReconcileTest extends munit.FunSuite:
 
   private def handed(titles: String*): List[IdentifiedFinding] =
-    IdentifiedFinding.identify(
-      round = 1,
-      open = Nil,
-      findings = KeyedFinding.forAgent(
-        0,
-        FindingOrigin.Reviewer,
-        titles.toList.map(t => finding(t))
-      )
-    )
+    reported(titles.toList.map(t => finding(t)))
 
   /** The id [[handed]] gives the `n`-th (1-based) finding. */
-  private def idOf(n: Int): FindingId = FindingId(s"R1.I1.$n")
+  private def idOf(n: Int): FindingId = FindingId(s"F$n")
 
-  test("a key claims only its own finding, never one whose key it prefixes"):
-    // `I1.1` prefixes `I1.10`; the echo names the tenth finding, so the first
+  test("an id claims only its own finding, never one whose id it prefixes"):
+    // `F1` prefixes `F10`; the echo names the tenth finding, so the first
     // must stay unaccounted.
     val findings = handed((1 to 10).map(n => s"finding $n")*)
     val reconciled = FixOutcome.reconcile(
       findings,
       FixOutcome(
-        fixed = List(Title("I1.10 finding 10")),
+        fixed = List(Title("F10 finding 10")),
         declined = Nil,
         notAProblem = Nil
       )
     )
     assertEquals(reconciled.fixed, List(idOf(10)))
 
-  test("a key followed by a letter does not claim that finding"):
+  test("an id followed by a letter does not claim that finding"):
     // The boundary check covers a following letter, not just a digit.
     val reconciled = FixOutcome.reconcile(
       handed("first", "second"),
       FixOutcome(
         fixed = Nil,
-        declined = List(RefusedFinding(Title("I1.2C bus timing"), "no")),
+        declined = List(RefusedFinding(Title("F2C bus timing"), "no")),
         notAProblem = Nil
       )
     )
     assertEquals(reconciled.declined, Nil)
-    assertEquals(reconciled.unresolvedEchoes, List("I1.2C bus timing"))
+    assertEquals(reconciled.unresolvedEchoes, List("F2C bus timing"))
+
+  test("a title that starts like another finding's id resolves by title"):
+    val reconciled = FixOutcome.reconcile(
+      handed("null check missing", "F1 shortcut opens the wrong dialog"),
+      FixOutcome(
+        fixed = List(Title("F1 shortcut opens the wrong dialog")),
+        declined = Nil,
+        notAProblem = Nil
+      )
+    )
+    assertEquals(reconciled.fixed, List(idOf(2)))
 
   test("a title differing only in case and spacing still resolves"):
     val reconciled = FixOutcome.reconcile(
@@ -71,19 +74,18 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
       )
     )
 
-  test("a keyed echo with the which-alternative suffix resolves by key"):
+  test("an echo by id with the which-alternative suffix resolves by id"):
     val reconciled = FixOutcome.reconcile(
       handed("leaks a handle"),
       FixOutcome(
-        fixed =
-          List(Title("I1.1 leaks a handle — closed it in a finally block")),
+        fixed = List(Title("F1 leaks a handle — closed it in a finally block")),
         declined = Nil,
         notAProblem = Nil
       )
     )
     assertEquals(reconciled.fixed, List(idOf(1)))
 
-  test("a keyless echo with the which-alternative suffix resolves by title"):
+  test("an id-less echo with the which-alternative suffix resolves by title"):
     val reconciled = FixOutcome.reconcile(
       handed("leaks a handle"),
       FixOutcome(
@@ -94,7 +96,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     )
     assertEquals(reconciled.fixed, List(idOf(1)))
 
-  test("a keyless suffixed echo extending two titles stays unresolved"):
+  test("an id-less suffixed echo extending two titles stays unresolved"):
     // Both handed titles are proper prefixes of the echo, so picking either
     // would be a guess; the echo is dropped instead.
     val reconciled = FixOutcome.reconcile(
@@ -115,7 +117,7 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     val reconciled = FixOutcome.reconcile(
       handed("real bug"),
       FixOutcome(
-        fixed = List(Title("I1.1 real bug"), Title("real bug")),
+        fixed = List(Title("F1 real bug"), Title("real bug")),
         declined = Nil,
         notAProblem = Nil
       )
@@ -136,30 +138,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     assertEquals(reconciled.declined, Nil)
     assertEquals(reconciled.unaccounted, Nil)
 
-  test("one finding reported twice in a round yields one entry"):
-    // The two copies share an id, and buckets are keyed by id, so the second
-    // copy is not dropped from `declined` only to reappear as unaccounted.
-    val reconciled = FixOutcome.reconcile(
-      handed("duplicate", "duplicate"),
-      FixOutcome(
-        fixed = Nil,
-        declined = List(RefusedFinding(Title("duplicate"), "known")),
-        notAProblem = Nil
-      )
-    )
-    assertEquals(
-      reconciled.declined,
-      List(
-        OpenFinding(
-          idOf(1),
-          Title("duplicate"),
-          OpenReason.Declined("known"),
-          None
-        )
-      )
-    )
-    assertEquals(reconciled.unaccounted, Nil)
-
   test("an echo matching nothing is dropped and its finding left unaccounted"):
     val reconciled = FixOutcome.reconcile(
       handed("real bug"),
@@ -178,15 +156,9 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
   test("a title echo names every handed finding with that title"):
     // Two findings share a title but not a place, so they have two ids; an
     // echo naming only the title cannot tell them apart.
-    val twoPlaces = IdentifiedFinding.identify(
-      round = 1,
-      open = Nil,
-      findings = KeyedFinding.forAgent(
-        0,
-        FindingOrigin.Reviewer,
-        List("A.scala", "B.scala").map(file =>
-          finding("unused import").copy(location = Some(Location(file, None)))
-        )
+    val twoPlaces = reported(
+      List("A.scala", "B.scala").map(file =>
+        finding("unused import").copy(location = Some(Location(file, None)))
       )
     )
     val reconciled = FixOutcome.reconcile(
@@ -242,18 +214,12 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     )
 
   test("a rejection whose title names two defects resolves neither"):
-    // Two findings share a title but not a place; a keyless rejection can't
+    // Two findings share a title but not a place; an id-less rejection can't
     // say which one is wrong.
-    val twoPlaces = IdentifiedFinding.identify(
-      round = 1,
-      open = Nil,
-      findings = KeyedFinding.forAgent(
-        0,
-        FindingOrigin.Reviewer,
-        List("A.scala", "B.scala").map(file =>
-          finding("missing validation")
-            .copy(location = Some(Location(file, None)))
-        )
+    val twoPlaces = reported(
+      List("A.scala", "B.scala").map(file =>
+        finding("missing validation")
+          .copy(location = Some(Location(file, None)))
       )
     )
     val reconciled = FixOutcome.reconcile(

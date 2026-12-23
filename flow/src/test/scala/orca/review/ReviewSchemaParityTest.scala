@@ -26,4 +26,4 @@ class ReviewSchemaParityTest extends orca.json.SchemaParitySuite:
     summon[scala.deriving.Mirror.Of[SelectedReviewers]]
   )
   parity[FixRequest]
-  parity[KeyedFinding]
+  parity[IdentifiedFinding]

@@ -100,3 +100,28 @@ class ReviewFixFlowTest extends munit.FunSuite:
       result.findings.exists(_.reason == OpenReason.CapReached(2)),
       s"expected a cap reason; got: ${result.findings}"
     )
+
+  test("two reviews in one run give their findings distinct ids"):
+    val run = ReviewLoopFixture.run(new EventDispatcher(Nil))
+    import run.given
+    def review(title: String): List[FindingId] =
+      reviewAndFixLoop(
+        coderSession = ReviewLoopFixture.coderSession(
+          new FakeAgent("coder", outputs = List(FixOutcome(Nil, Nil, Nil)))
+        ),
+        reviewers = List(
+          asReviewer(
+            new FakeAgent(
+              "r",
+              outputs = List(ReviewResult(List(finding(title))))
+            )
+          )
+        ),
+        task = titled("t"),
+        reviewerSelection = ReviewerSelector.allEveryRound,
+        diff = ReviewDiff.InFile("change.diff", Nil)
+      ).findings.map(_.id)
+    assertEquals(
+      (review("one"), review("two")),
+      (List(FindingId("F1")), List(FindingId("F2")))
+    )

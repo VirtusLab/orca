@@ -30,7 +30,7 @@ private[review] object ScopeRequest:
   given AgentInput[ScopeRequest] with
     def serialize(r: ScopeRequest): String =
       val findings = r.findings
-        .map(f => FixRequest.renderFinding(f.keyed.key, f.finding))
+        .map(FixRequest.renderFinding)
         .mkString("\n\n")
       // A flow with no planning stage passes the request as the task's title.
       val task =
@@ -88,7 +88,7 @@ private[review] object ScopeRequest:
         "The change set the reviewers were given. This run may have changed " +
           "code this diff does not show:"
 
-/** The scope arbiter's ruling on one finding, named by its key and title, with
+/** The scope arbiter's ruling on one finding, named by its id and title, with
   * its reason.
   */
 private[review] case class ScopeRuling(title: Title, reason: String)
@@ -116,7 +116,7 @@ private[review] object ScopeRulings:
   val ReplyFormat: String =
     PromptResource
       .load("/orca/review/prompts/scope-reply.md")
-      .replace("{{echoByKey}}", ReviewLoopPrompts.EchoByKey)
+      .replace("{{echoById}}", ReviewLoopPrompts.EchoById)
 
 /** How the scope arbiter triaged a round's new reviewer findings: the
   * follow-ups, each with the arbiter's reason; the findings it closed as not a
@@ -185,7 +185,6 @@ private[review] object ScopeVerdicts:
       fixNow = findings.map(_.id).toSet -- followUp.ids -- drop.ids,
       unruled = findings
         .filterNot(h => ruled(h.id))
-        .distinctBy(_.id)
         .map(_.finding.title.value),
       unresolvedEchoes =
         fixNow.unresolved ++ followUp.unresolved ++ drop.unresolved
