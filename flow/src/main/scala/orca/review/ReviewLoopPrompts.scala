@@ -197,7 +197,9 @@ object ReviewLoopPrompts:
         otherOpenFindingsPart(otherOpenFindings)
       ),
       Option.when(followUps.nonEmpty)(followUpsPart(followUps)),
-      Option.when(notAProblem.nonEmpty)(notAProblemPart(notAProblem))
+      Option.when(notAProblem.nonEmpty)(
+        notAProblemPart(notAProblem, open)
+      )
     ).flatten.map("\n\n" + _).mkString
 
   private def otherOpenFindingsPart(open: List[OpenFinding]): String =
@@ -211,12 +213,18 @@ object ReviewLoopPrompts:
       s"with the reason:\n\n${openFindingLines(followUps)}" +
       "\n\nThat decision is final: don't report them again."
 
-  private def notAProblemPart(notAProblem: List[RejectedFinding]): String =
+  private def notAProblemPart(
+      notAProblem: List[RejectedFinding],
+      open: List[OpenFinding]
+  ): String =
+    val howToReport =
+      if open.isEmpty then "."
+      else
+        ": under the id of an open entry above if it is the same defect, " +
+          "otherwise as a new finding."
     "These findings were closed, each with its reason:\n\n" +
       rejectedFindingLines(notAProblem) +
-      "\n\nIf a reason is wrong, " +
-      "report the finding again and say why: under the id of an " +
-      "open entry above if it is the same defect, otherwise as a new finding."
+      s"\n\nIf a reason is wrong, report the finding again and say why$howToReport"
 
   /** One bullet per entry: id, title, where it points, reason — each on one
     * line.
