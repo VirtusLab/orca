@@ -169,11 +169,11 @@ private[review] class ReviewFixLoop(
     * declined finding.
     */
   private def exit(
-      exit: Exit,
+      why: Exit,
       shape: LoopShape,
       recorded: RecordedFindings
   ): ReviewOutcome =
-    val headline = (exit, shape) match
+    val headline = (why, shape) match
       case (Exit.Clean(round), LoopShape.SinglePass) if round > 1 =>
         SinglePassMessage
       case (Exit.Clean(round), _) => cleanExitMessage(recorded.open, round)
@@ -241,12 +241,7 @@ private[review] class ReviewFixLoop(
       )
     kept
 
-/** When a review stops: after a round that finds nothing for the fixer, after
-  * one that still finds something once `maxFixTurns` are used up, or after a
-  * fix turn that gives no reason for another round. A reason is a fix, or a
-  * rejected reviewer's finding when `reviewersRunIn` the next round, so they
-  * can dispute it.
-  */
+/** How many fix turns a review gets, and which of its rounds run reviewers. */
 private[review] enum LoopShape:
   /** Reviewers in every round, at most `max` fix turns. */
   case Converge(max: Int)

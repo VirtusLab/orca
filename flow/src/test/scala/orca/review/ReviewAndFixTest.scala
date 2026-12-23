@@ -1632,6 +1632,74 @@ class ReviewAndFixTest extends munit.FunSuite:
       List(seededLintFailure.copy(id = FindingId("F1")))
     )
 
+  test("a seeded gate finding a reviewer reports again becomes the reviewer's"):
+    val run = freshRun
+    import run.given
+    val reviewer = new FakeAgent(
+      "r",
+      outputs = List(
+        ReviewResult(
+          List(finding("lint broke").copy(reopens = Some(FindingId("F1"))))
+        ),
+        ReviewResult.empty
+      )
+    )
+    val coder = new FakeAgent(
+      "coder",
+      outputs = List(
+        FixReply(
+          fixed = Nil,
+          declined = Nil,
+          notAProblem = List("lint broke" -> "a false alarm")
+        )
+      )
+    )
+    val result = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(coder),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("final review"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      lint = Configured.Off,
+      diff = ReviewDiff.InFile("change.diff", Nil),
+      priorReviews =
+        List(ReviewOutcome.empty.copy(openFindings = List(seededLintFailure)))
+    )
+    assertEquals(
+      (result.openFindings, result.notAProblem.map(_.id)),
+      (Nil, List(FindingId("F1")))
+    )
+
+  test("a gate that runs drops its seeded finding, not a reviewer's namesake"):
+    val run = freshRun
+    import run.given
+    val reviewersFinding =
+      seededLintFailure.copy(
+        reason = OpenReason.Declined("no access"),
+        gate = None
+      )
+    val gatesFinding =
+      seededLintFailure.copy(gate = Some(GateSource.Check("bench")))
+    val result = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(new FakeAgent("coder")),
+      reviewers = List(
+        asReviewer(new FakeAgent("r", outputs = List(ReviewResult.empty)))
+      ),
+      task = titled("final review"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      lint = Configured.Off,
+      checks = List(new ScriptedCheck("bench", List(ReviewResult.empty))),
+      diff = ReviewDiff.InFile("change.diff", Nil),
+      priorReviews = List(
+        ReviewOutcome.empty.copy(openFindings =
+          List(reviewersFinding, gatesFinding)
+        )
+      )
+    )
+    assertEquals(
+      result.openFindings,
+      List(reviewersFinding.copy(id = FindingId("F1")))
+    )
+
   test("a seeded follow-up a reviewer reports again never reaches the fixer"):
     val run = freshRun
     import run.given

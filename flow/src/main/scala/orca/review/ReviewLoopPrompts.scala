@@ -166,7 +166,7 @@ object ReviewLoopPrompts:
   /** What earlier rounds left on record, as paragraphs after the change set,
     * each with its own leading blank line, as in [[baseNote]]. The recorded
     * reasons let a reviewer reassess a finding and challenge one that still
-    * matters.
+    * matters, except a follow-up, which is final.
     */
   private def openFindingsBlock(
       open: List[OpenFinding],

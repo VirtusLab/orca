@@ -255,10 +255,9 @@ class ReviewThenFixTest extends munit.FunSuite:
     )
     assertEquals(os.read.lines(counter).size, 2)
 
-  test("a fix that leaves lint failing gets one lint-scoped fix turn"):
-    // The lint gate is machine-checkable, so the single pass re-runs it over
-    // the fixer's edits and re-drives it once — reviewer findings alone stay
-    // single-pass.
+  test("a fix that leaves lint failing gets a second fix turn"):
+    // Lint runs again after the first fix turn, and what it reports then gets
+    // the second. Reviewers run only once.
     val steps = new ReviewLoopFixture.StepCapture
     val run =
       ReviewLoopFixture.run(
@@ -269,8 +268,8 @@ class ReviewThenFixTest extends munit.FunSuite:
     val flag = run.context.workDir / "lint-passes"
     val reviewer =
       new FakeAgent("x", outputs = List(ReviewResult(List(finding("a")))))
-    // Scripted for the two calls that reach the summariser — round one and the
-    // post-fix re-check; the last check finds the flag and calls no LLM.
+    // Scripted for rounds one and two, which reach the summariser; round three
+    // finds the flag and calls no LLM.
     val lintAgent = new FakeAgent(
       "lint-summariser",
       outputs =
@@ -320,8 +319,8 @@ class ReviewThenFixTest extends munit.FunSuite:
     import run.given
     val reviewer =
       new FakeAgent("x", outputs = List(ReviewResult(List(finding("a")))))
-    // Round one, the post-fix re-check, and the check after the lint-scoped
-    // turn all reach the summariser: `false` fails silently every time.
+    // Rounds one, two and three all reach the summariser: `false` fails
+    // silently every time.
     val lintAgent = new FakeAgent(
       "lint-summariser",
       outputs = List(
@@ -461,11 +460,13 @@ class ReviewThenFixTest extends munit.FunSuite:
       )
     )
 
-  test("a lint finding the fixer only rejected stays open, unre-checked"):
+  test(
+    "a lint finding the fixer only rejected stays open, with no second gate run"
+  ):
     val run = runPicking(picking("x"))
     import run.given
     val reviewer = new FakeAgent("x", outputs = List(ReviewResult.empty))
-    // One scripted summary and one fix turn: a re-check or a second fix turn
+    // One scripted summary and one fix turn: a second lint run or fix turn
     // would throw.
     val lintAgent = new FakeAgent(
       "lint-summariser",
@@ -512,7 +513,7 @@ class ReviewThenFixTest extends munit.FunSuite:
     finding(title).copy(location = Some(Location("A.scala", Some(line))))
 
   /** A single pass over one reviewer finding, `a`, and what the lint gate
-    * reports in the round and in each re-check, with the fixer's turns.
+    * reports in each round, with the fixer's turns.
     */
   private def lintPass(
       lintReports: List[List[ReviewFinding]],
@@ -659,7 +660,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       )
     )
 
-  test("only what the re-check still reports stays open"):
+  test("only what the last lint run reports stays open"):
     val stillAt10 = List(titledAt("Lint  Broke", 10))
     val result = lintPass(
       lintReports = List(

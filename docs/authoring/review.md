@@ -85,7 +85,8 @@ worth a follow-up. The fixer gets only the first, and answers each with one of
 three verdicts: fixed, declined (real, but it can't fix it here) or not a problem
 (wrong). A finding stays open when the fixer declined it, when it is a
 follow-up, when the fixer did not mention it, or when it was still reported
-after the last allowed fix turn (`maxFixTurns`, or two in `reviewThenFix`). A
+after the last allowed fix turn (`maxFixTurns`, or two in `reviewThenFix`). So
+the PR may list a finding that was fixed without the fixer saying so. A
 lint or check finding also stays open when the fixer rejected it as not a
 problem on the fix turn that ended the review, since no gate ran after it. Each
 time lint or a check runs, its findings replace the ones it reported before, so

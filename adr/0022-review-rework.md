@@ -180,11 +180,15 @@ runs show the token waste.
 > gate, and a failure two gates report is two findings. A gate's finding the
 > fixer rejects is always open, never in `notAProblem`. This replaces title
 > matching for gates (the amendments of 2026-12-18 and 2026-12-23).
-> `RecordedFindings.withoutGates` owns the rule.
+> `RecordedFindings.withoutGates` owns the rule. A seeded finding of a gate the
+> loop doesn't run becomes a reviewer's once a reviewer reports it again,
+> keeping its id: the reviewer vouches for it, and that gate won't run.
 
 > **Amendment (2026-12-23).** A finding the fixer doesn't mention stays open,
 > whether or not the loop goes on. Dropping it relied on a reviewer reporting it
-> again.
+> again. So the PR may list a finding that was fixed without the fixer saying
+> so. A re-reported finding the fixer doesn't mention loses its earlier reason,
+> and a disputed rejection it doesn't mention becomes open.
 
 > **Amendment (2026-12-23).** A single pass (`reviewThenFix`) is the same loop as
 > `reviewAndFixLoop`, with reviewers in round 1 only and at most two fix turns.

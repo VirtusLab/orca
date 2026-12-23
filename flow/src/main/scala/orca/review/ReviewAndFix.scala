@@ -21,11 +21,12 @@ import orca.runlog.FindingCounter
   * reviewer's finding as not a problem, or when a round still finds something
   * after `maxFixTurns`.
   *
-  * Before each fix turn, `scopeArbiter` triages the reviewers' new findings:
-  * fix now, follow-up, or not a problem — a duplicate, wrong, or not worth a
-  * follow-up. The coder gets only the first kind, plus open findings reported
-  * again and what the lint gate and the checks reported. It answers each with
-  * fixed, declined (real, but not fixed here) or not a problem.
+  * Before each fix turn, `scopeArbiter` triages the reviewers' new findings,
+  * and rejected ones reported again: fix now, follow-up, or not a problem — a
+  * duplicate, wrong, or not worth a follow-up. The coder gets only the first
+  * kind, plus open findings reported again and what the lint gate and the
+  * checks reported. It answers each with fixed, declined (real, but not fixed
+  * here) or not a problem.
   *
   * Later rounds' reviewers are shown which of their findings are open or
   * rejected, with the reasons, and can dispute one by reporting it again. Only
@@ -33,10 +34,11 @@ import orca.runlog.FindingCounter
   *
   * Returns, and prints, every finding still open with its reason: declined, a
   * follow-up, not mentioned by the coder, or still reported after the last fix
-  * turn. What the lint gate or a check reports replaces what it reported
-  * before, so only its last run counts; its finding stays open when the coder
-  * rejects it, as nothing has shown the failure gone. The reviewers' findings
-  * rejected as not a problem are returned apart, in
+  * turn. A skipped review ([[ReviewOutcome.skipped]]) only returns those of
+  * `priorReviews`. What the lint gate or a check reports replaces what it
+  * reported before, so only its last run counts; its finding stays open when
+  * the coder rejects it, as nothing has shown the failure gone. The reviewers'
+  * findings rejected as not a problem are returned apart, in
   * [[ReviewOutcome.notAProblem]].
   */
 def reviewAndFixLoop(
@@ -51,7 +53,8 @@ def reviewAndFixLoop(
     task: Task,
     /** What the user asked for. Defaults to the run's prompt; a flow whose
       * prompt is only a pointer, such as an issue reference, passes the text it
-      * points at.
+      * points at. Shown to the reviewers and to the scope arbiter, which
+      * triages against it.
       */
     userRequest: Option[String] = None,
     /** Run read-only. `None` uses the flow's `planningAgent`: triage is a scope
@@ -133,7 +136,9 @@ def reviewAndFixLoop(
 /** [[reviewAndFixLoop]] over the enclosing stage's changes, with reviewers in
   * the first round only and at most two fix turns. After a fix turn that fixed
   * something, just the lint gate and the checks run again; the second fix turn
-  * is for what they report. A warning names those that still fail at the end.
+  * is for what they report. A fix turn that fixes nothing ends the review,
+  * without running the gates again. A warning names those that still fail at
+  * the end.
   *
   * Nothing checks the fixer's word on the reviewers' findings, so use this
   * where a later stage reviews the same code again, such as a whole-run final
