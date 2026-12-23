@@ -224,7 +224,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
     IdentifiedFinding
       .seeds(
         new TestFindingCounter,
-        List(OpenFindings.empty.copy(findings = prior.toList))
+        List(ReviewOutcome.empty.copy(openFindings = prior.toList))
       )
       .open
 
@@ -252,7 +252,9 @@ class IdentifiedFindingTest extends munit.FunSuite:
     val seeds =
       IdentifiedFinding.seeds(
         counter,
-        List(OpenFindings.empty.copy(findings = List(open("F4", "nit", None))))
+        List(
+          ReviewOutcome.empty.copy(openFindings = List(open("F4", "nit", None)))
+        )
       )
     assertEquals(
       IdentifiedFinding
@@ -346,7 +348,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
 
   test("a rejection two prior reviews carry is seeded once"):
     val prior =
-      OpenFindings.empty.copy(notAProblem = List(rejected("F1", "typo", None)))
+      ReviewOutcome.empty.copy(notAProblem = List(rejected("F1", "typo", None)))
     assertEquals(
       IdentifiedFinding
         .seeds(new TestFindingCounter, List(prior, prior))
@@ -359,8 +361,8 @@ class IdentifiedFindingTest extends munit.FunSuite:
     val seeds = IdentifiedFinding.seeds(
       new TestFindingCounter,
       List(
-        OpenFindings(
-          findings = List(open("F1", "nit", None)),
+        ReviewOutcome(
+          openFindings = List(open("F1", "nit", None)),
           skipped = None,
           notAProblem = List(rejected("F1", "typo", None))
         )

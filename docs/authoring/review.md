@@ -46,7 +46,7 @@ Both calls take these parameters:
 
 - `diff`: which change set the reviewers see, see
   [What reviewers see](#what-reviewers-see)
-- `priorReviews`: earlier reviews' `OpenFindings`, usually the per-task
+- `priorReviews`: earlier reviews' `ReviewOutcome`s, usually the per-task
   results. Their open findings and their not-a-problem findings are shown to
   the reviewers from round one; an open one recorded as failing lint or a check
   is dropped once a round runs every source it names and none reports it again
@@ -73,8 +73,8 @@ stage("Final review"):
 
 ## What comes back
 
-Both calls return [`OpenFindings`](../api/data-structures.md#review), the
-review's result: its `findings` are every finding the review left open, each
+Both calls return a [`ReviewOutcome`](../api/data-structures.md#review), the
+review's result: its `openFindings` are every finding the review left open, each
 with a reason. Before each fix turn, a scope arbiter (`scopeArbiter`, run
 read-only) acting as the project's maintainer triages the round's new reviewer
 findings: fix before merge, a [follow-up](../glossary/users.md#review) for

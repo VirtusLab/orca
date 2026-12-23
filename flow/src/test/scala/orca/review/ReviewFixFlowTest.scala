@@ -96,8 +96,8 @@ class ReviewFixFlowTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assert(
-      result.findings.exists(_.reason == OpenReason.CapReached(2)),
-      s"expected a cap reason; got: ${result.findings}"
+      result.openFindings.exists(_.reason == OpenReason.CapReached(2)),
+      s"expected a cap reason; got: ${result.openFindings}"
     )
 
   test("two reviews in one run give their findings distinct ids"):
@@ -119,7 +119,7 @@ class ReviewFixFlowTest extends munit.FunSuite:
         task = titled("t"),
         reviewerSelection = ReviewerSelector.allEveryRound,
         diff = ReviewDiff.InFile("change.diff", Nil)
-      ).findings.map(_.id)
+      ).openFindings.map(_.id)
     assertEquals(
       (review("one"), review("two")),
       (List(FindingId("F1")), List(FindingId("F2")))

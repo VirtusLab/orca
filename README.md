@@ -112,7 +112,7 @@ flow(OrcaArgs(args)):
       session.run(task.description)
       reviewThenFix(coderSession = session, reviewers = allReviewers(reviewAgent), task = task)
 
-  val openFindings = stage("Final review"):
+  val review = stage("Final review"):
     val finalFixer = codingAgent.session("final-fixer", seed = plan.brief)
     reviewAndFixLoop(
       coderSession = finalFixer,
@@ -121,7 +121,7 @@ flow(OrcaArgs(args)):
       diff = ReviewDiff.WholeRun
     )
 
-  openPrIfGitHub(summarisingAgent = codingAgent, openFindings = openFindings)
+  openPrIfGitHub(summarisingAgent = codingAgent, review = review)
 ```
 
 Each `stage` commits on completion and is skipped on resume. The tutorial at

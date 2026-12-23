@@ -32,10 +32,12 @@ performance, tests — belongs to the shipped reviewers running beside you.
   The fixer refuses one with a reason it wrote: declined (real, can't fix
   here) or not a problem.
   Not a problem (`RejectedFinding`) is resolved, not open, never in the PR — a
-  gate's finding stays open until a gate run clears it. `OpenFinding(s)` is
-  what the run leaves unresolved, each with an `OpenReason`, follow-ups
-  included. `issue` means a GitHub issue. Don't name
-  the open set after one of its reasons, and don't rename inside a dated record.
+  gate's finding stays open until a gate run clears it. An `OpenFinding` is
+  what the run leaves unresolved, with an `OpenReason`, follow-ups included; a
+  `ReviewOutcome` holds a review's open findings, its not-a-problem ones and
+  whether it was skipped — name a value of it after the review (`review`), not
+  after its open findings. `issue` means a GitHub issue. Don't name the open
+  set after one of its reasons, and don't rename inside a dated record.
 - **Run and backend vocabulary**: a run is one prompt across every process
   that resumes it, an attempt is one process — never call a process a run. The
   user's input is the prompt, a stack command is a gate, and "task" names only

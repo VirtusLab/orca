@@ -60,7 +60,7 @@ class ReviewCheckTest extends munit.FunSuite:
       lint = Configured.Off,
       checks = List(check)
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
     assert(check.exhausted, "the check must run again after the fix")
 
   test("checks run after formatting and before the reviewers"):
@@ -133,13 +133,13 @@ class ReviewCheckTest extends munit.FunSuite:
     val ids = fixPrompt.linesIterator
       .collect { case s"$id ${"rev" | "lnt" | "chk"}" => id }
     assertEquals(ids.toList.sorted, List("F1", "F2", "F3"), fixPrompt)
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
 
   test("a check failure two reviews rejected leaves the record once fixed"):
     val run = ReviewLoopFixture.run(new EventDispatcher(Nil))
     import run.given
-    def rejected(id: String): OpenFindings =
-      OpenFindings.empty.copy(notAProblem =
+    def rejected(id: String): ReviewOutcome =
+      ReviewOutcome.empty.copy(notAProblem =
         List(
           RejectedFinding(FindingId(id), Title("too slow"), None, "a fluke")
         )
@@ -164,7 +164,7 @@ class ReviewCheckTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil),
       priorReviews = List(rejected("F1"), rejected("F2"))
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
 
   test("reviewThenFix re-runs a check after its fix turn"):
     val run = ReviewLoopFixture.run(
@@ -194,7 +194,7 @@ class ReviewCheckTest extends munit.FunSuite:
       lint = Configured.Off,
       checks = List(check)
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
     assert(check.exhausted, "the check must run again after the fix")
 
   test("reviewThenFix records which source still fails after its fix turn"):
@@ -234,7 +234,7 @@ class ReviewCheckTest extends munit.FunSuite:
       checks = List(check)
     )
     assertEquals(
-      result.findings.map(f => (f.id, f.reason)),
+      result.openFindings.map(f => (f.id, f.reason)),
       List(
         FindingId("F5") -> OpenReason.StillFailing(List(GateSource.Lint)),
         FindingId("F4") -> OpenReason.StillFailing(

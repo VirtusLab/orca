@@ -3,7 +3,7 @@ package orca.pr
 import orca.effect.Host
 import orca.{FlowContext, FlowControl, OutsideStage, fail, gh, git, tracedStage}
 import orca.agents.Agent
-import orca.review.OpenFindings
+import orca.review.ReviewOutcome
 import orca.tools.{PrHandle, PrReadiness}
 
 import orca.prelude.orThrow
@@ -31,12 +31,12 @@ import orca.prelude.orThrow
   * body = s => s"${s.body}\n\nCloses #42."
   * ```
   *
-  * `openFindings` is what the run's review loop returned; it goes into the body
-  * after `body`'s text as the sections [[bodyWithOpenFindings]] renders, never
-  * through the summariser. Required, not defaulted: a flow that forgets it
-  * would open a PR that says nothing about findings it left unfixed. The same
-  * sections are printed to the run output ([[reportOpenFindings]]), also when
-  * opening the PR fails.
+  * `review` is what the run's review loop returned; what it left open goes into
+  * the body after `body`'s text as the sections [[bodyWithOpenFindings]]
+  * renders, never through the summariser. Required, not defaulted: a flow that
+  * forgets it would open a PR that says nothing about findings it left unfixed.
+  * The same sections are printed to the run output ([[reportOpenFindings]]),
+  * also when opening the PR fails.
   *
   * `readiness` says whether the PR opens as a draft; when omitted, the run's
   * `--draft` decides.
@@ -52,7 +52,7 @@ import orca.prelude.orThrow
   */
 def openPrFromBranch(
     summarisingAgent: Agent[?],
-    openFindings: OpenFindings,
+    review: ReviewOutcome,
     title: PrSummary => String = _.title,
     body: PrSummary => String = _.body,
     context: Option[String] = None,
@@ -60,7 +60,7 @@ def openPrFromBranch(
     readiness: Option[PrReadiness] = None
 )(using FlowContext, FlowControl, OutsideStage, Host): PrHandle =
   summon[FlowControl].assertAtFlowBody("openPrFromBranch(...)")
-  reportOpenFindings(openFindings)
+  reportOpenFindings(review)
   // A refusal throws inside its stage, so it is never recorded and a resume
   // retries it. A recorded `Refused` is one [[openPrIfGitHub]] wrote.
   val push = tracedStage(PushStage):
@@ -77,7 +77,7 @@ def openPrFromBranch(
     val pr = gh
       .createPr(
         title = title(summary),
-        body = bodyWithOpenFindings(body(summary), openFindings),
+        body = bodyWithOpenFindings(body(summary), review),
         readiness = readiness
       )
       .orThrow

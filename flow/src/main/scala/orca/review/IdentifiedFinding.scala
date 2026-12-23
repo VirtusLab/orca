@@ -70,9 +70,9 @@ private[review] object IdentifiedFinding:
     */
   def seeds(
       counter: FindingCounter,
-      prior: List[OpenFindings]
+      prior: List[ReviewOutcome]
   ): RecordedFindings =
-    val open = prior.flatMap(_.findings)
+    val open = prior.flatMap(_.openFindings)
     val rejected = prior.flatMap(_.notAProblem).distinct
     // A lost event log restarts the count, and a new finding under a recorded
     // entry's id would replace that entry.

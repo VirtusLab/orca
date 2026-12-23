@@ -2056,7 +2056,7 @@ class FlowLifecycleTest extends munit.FunSuite:
       val _ =
         orca.pr.openPrIfGitHub(
           summarisingAgent = summon[FlowContext].claude,
-          openFindings = orca.review.OpenFindings.empty
+          review = orca.review.ReviewOutcome.empty
         )
     HandoffRun(git.head(), featureBranch)
 

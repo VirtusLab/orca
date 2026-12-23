@@ -198,14 +198,14 @@ class BuiltInFlowsTest extends munit.FunSuite:
       assert(prStepEndsItsBlock(name), name)
 
   test("every flow that opens a PR hands it what its review left open"):
-    // The whole point of the required `openFindings` parameter: a flow that
+    // The whole point of the required `review` parameter: a flow that
     // drops it opens a PR saying nothing about the findings it shipped. The
-    // argument must be the review stage's own value — `OpenFindings.empty`
+    // argument must be the review stage's own value — `ReviewOutcome.empty`
     // satisfies the compiler and is exactly the regression to catch.
     bestEffortPrFlows.foreach: name =>
       val text = resourceText(name)
-      assert(text.contains("openFindings = openFindings"), name)
-      assert(text.contains("val openFindings = stage("), name)
+      assert(text.contains("review = review"), name)
+      assert(text.contains("val review = stage("), name)
 
   /** Each loop that gets an earlier review's results: the flow, the text its
     * `reviewAndFixLoop(...)` call follows, and the results it is handed.

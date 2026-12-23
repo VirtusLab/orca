@@ -105,7 +105,7 @@ flow(orcaArgs, branchNaming = issueHandle.map(BranchNamingStrategy.issue(_))):
             )
 
       // Nothing reviews after this loop, so it gets more fix turns.
-      val openFindings = stage("Final review"):
+      val review = stage("Final review"):
         val finalFixer = codingAgent.session("final-fixer", seed = plan.brief)
         reviewAndFixLoop(
           coderSession = finalFixer,
@@ -119,7 +119,7 @@ flow(orcaArgs, branchNaming = issueHandle.map(BranchNamingStrategy.issue(_))):
 
       openPrIfGitHub(
         summarisingAgent = codingAgent,
-        openFindings = openFindings,
+        review = review,
         body = summary => prBody(summary.body, kind),
         context = issueHandle.map(i => s"Originating issue: ${i.shortRef}")
       )

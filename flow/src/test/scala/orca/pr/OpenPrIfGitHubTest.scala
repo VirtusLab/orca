@@ -16,7 +16,7 @@ import orca.tools.{
 import orca.{OrcaFlowException, OutsideStage, WorkspaceWrite}
 import orca.gitref.CommitHash
 import orca.plan.Title
-import orca.review.{FindingId, OpenFinding, OpenFindings, OpenReason}
+import orca.review.{FindingId, OpenFinding, ReviewOutcome, OpenReason}
 import orca.events.{OrcaEvent, OrcaListener}
 import orca.progress.{
   BranchMode,
@@ -55,7 +55,7 @@ class OpenPrIfGitHubTest extends FunSuite:
       repo = "widgets"
     )
 
-  private val oneOpen = OpenFindings(
+  private val reviewWithOneOpen = ReviewOutcome(
     List(
       OpenFinding(
         FindingId("F1"),
@@ -81,7 +81,7 @@ class OpenPrIfGitHubTest extends FunSuite:
       push: => Either[PushFailure, Unit] = Right(()),
       base: => Either[NoDefaultBase, String] = Right("main"),
       store: ProgressStore => ProgressStore = identity,
-      openFindings: OpenFindings = OpenFindings.empty
+      review: ReviewOutcome = ReviewOutcome.empty
   ): Run =
     val (dir, seededStore) = seededPrRepo(withCode, branchMode, startBranch)
     runOver(
@@ -91,7 +91,7 @@ class OpenPrIfGitHubTest extends FunSuite:
       createPr,
       push,
       base,
-      openFindings = openFindings
+      review = review
     )
 
   /** [[run]] over a repo and store the test prepared itself. `beforeRun` gets
@@ -107,7 +107,7 @@ class OpenPrIfGitHubTest extends FunSuite:
       base: => Either[NoDefaultBase, String] = Right("main"),
       summariser: StubSummariser = new StubSummariser(),
       beforeRun: os.Path => Unit = _ => (),
-      openFindings: OpenFindings = OpenFindings.empty
+      review: ReviewOutcome = ReviewOutcome.empty
   ): Run =
     val calls = new ConcurrentLinkedQueue[String]()
     val stages = new ConcurrentLinkedQueue[String]()
@@ -134,7 +134,7 @@ class OpenPrIfGitHubTest extends FunSuite:
     beforeRun(dir)
     val result = openPrIfGitHub(
       summarisingAgent = summariser.agent,
-      openFindings = openFindings
+      review = review
     )(using run.context, run.control, summon[OutsideStage])
     Run(
       result,
@@ -166,7 +166,7 @@ class OpenPrIfGitHubTest extends FunSuite:
       given orca.InStage = orca.InStage.unsafe
       openPrIfGitHub(
         summarisingAgent = new StubSummariser().agent,
-        openFindings = orca.review.OpenFindings.empty
+        review = orca.review.ReviewOutcome.empty
       )
       """
     )
@@ -187,7 +187,7 @@ class OpenPrIfGitHubTest extends FunSuite:
       run.control.withStage("outer", _ => None): _ =>
         openPrIfGitHub(
           summarisingAgent = new StubSummariser().agent,
-          openFindings = OpenFindings.empty
+          review = ReviewOutcome.empty
         )(using run.context, run.control, summon[OutsideStage])
     )
     assert(e.getMessage.contains("inside stage 'outer#0'"), e.getMessage)
@@ -222,22 +222,28 @@ class OpenPrIfGitHubTest extends FunSuite:
     // The step every code-producing built-in flow ends with, so the section
     // has to survive the best-effort path too, not only openPrFromBranch's.
     assertEquals(
-      run(available, openFindings = oneOpen).prBodies,
-      List(bodyWithOpenFindings("Generated body", oneOpen))
+      run(available, review = reviewWithOneOpen).prBodies,
+      List(bodyWithOpenFindings("Generated body", reviewWithOneOpen))
     )
 
   test("open findings are printed when the PR is opened"):
-    val r = run(available, openFindings = oneOpen)
-    assert(r.steps.contains(openFindingsSection(oneOpen).get), r.steps)
+    val r = run(available, review = reviewWithOneOpen)
+    assert(
+      r.steps.contains(openFindingsSection(reviewWithOneOpen).get),
+      r.steps
+    )
 
   test("open findings are printed when no PR is opened"):
     // Without a PR the run output is the only place they show up.
     val r = run(
       GitHubAvailability.Unavailable(GitHubUnavailable.NotGitHub("gitlab.com")),
-      openFindings = oneOpen
+      review = reviewWithOneOpen
     )
     assertEquals(r.result, None)
-    assert(r.steps.contains(openFindingsSection(oneOpen).get), r.steps)
+    assert(
+      r.steps.contains(openFindingsSection(reviewWithOneOpen).get),
+      r.steps
+    )
 
   test("with nothing open, no findings are printed"):
     val r = run(available)
@@ -367,7 +373,7 @@ class OpenPrIfGitHubTest extends FunSuite:
     val first = prRun(dir, store, _ => (), new ConcurrentLinkedQueue())
     val _ = openPrFromBranch(
       summarisingAgent = new StubSummariser().agent,
-      openFindings = OpenFindings.empty
+      review = ReviewOutcome.empty
     )(using first.context, first.control, summon[OutsideStage])
     val r = runOver(dir, store, available, base = baseForced)
     assertEquals(r.calls, Nil, "stages were re-run")

@@ -39,7 +39,7 @@ class ReviewAndFixTest extends munit.FunSuite:
   private def freshRun: TestRun =
     ReviewLoopFixture.run(new EventDispatcher(Nil))
 
-  test("returns empty OpenFindings when no reviewer reports findings"):
+  test("returns empty ReviewOutcome when no reviewer reports findings"):
     val run = freshRun
     import run.given
     val silentReviewer = new FakeAgent(
@@ -54,7 +54,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
 
   test("every finding a reviewer reports reaches the fixer"):
     // Nothing between the reviewer and the fix turn filters findings: all
@@ -364,7 +364,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F2"),
@@ -424,7 +424,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
     val roundThree = reviewer.seenPrompts
       .lift(2)
       .getOrElse(fail(s"expected three review rounds: ${reviewer.seenPrompts}"))
@@ -467,7 +467,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
 
   test("the default cap is 3 fix turns, so 4 review rounds"):
     val run = freshRun
@@ -665,7 +665,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F1"),
@@ -725,7 +725,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F1"),
@@ -783,7 +783,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F1"),
@@ -874,7 +874,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      result.findings.map(_.title).toSet,
+      result.openFindings.map(_.title).toSet,
       Set(Title("A"), Title("B"))
     )
 
@@ -1244,7 +1244,7 @@ class ReviewAndFixTest extends munit.FunSuite:
 
   /** What a skipped whole-run review with no seeds returns. */
   private val skippedWholeRunReview =
-    OpenFindings(
+    ReviewOutcome(
       Nil,
       skipped = Some(SkippedReview.NoStartingCommit),
       notAProblem = Nil
@@ -1314,14 +1314,14 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.WholeRun,
       priorReviews = List(
-        OpenFindings.empty.copy(findings =
+        ReviewOutcome.empty.copy(openFindings =
           List(declinedNit("F1", "the shape is deliberate"))
         )
       )
     )
     assertEquals(
       result,
-      skippedWholeRunReview.copy(findings =
+      skippedWholeRunReview.copy(openFindings =
         List(declinedNit("F1", "the shape is deliberate"))
       )
     )
@@ -1340,7 +1340,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       task = titled("final review"),
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.WholeRun,
-      priorReviews = List(OpenFindings.empty.copy(notAProblem = prior))
+      priorReviews = List(ReviewOutcome.empty.copy(notAProblem = prior))
     )
     assertEquals(result, skippedWholeRunReview.copy(notAProblem = prior))
 
@@ -1360,7 +1360,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.WholeRun,
       priorReviews = List(
-        OpenFindings.empty.copy(findings =
+        ReviewOutcome.empty.copy(openFindings =
           List(
             declinedNit("F1", "task one declined it").copy(location = inA),
             declinedNit("F1", "task two declined it").copy(location = inB)
@@ -1369,7 +1369,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         declinedNit("F1", "task one declined it").copy(location = inA),
         declinedNit("F2", "task two declined it").copy(location = inB)
@@ -1390,7 +1390,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.WholeRun,
       priorReviews = List(
-        OpenFindings.empty.copy(findings =
+        ReviewOutcome.empty.copy(openFindings =
           List(
             declinedNit("F1", "task one declined it"),
             declinedNit("F3", "task two declined it too")
@@ -1399,7 +1399,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(declinedNit("F1", "task two declined it too"))
     )
 
@@ -1442,7 +1442,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       ),
       diff = ReviewDiff.InFile("change.diff", Nil),
       priorReviews = List(
-        OpenFindings.empty.copy(findings =
+        ReviewOutcome.empty.copy(openFindings =
           List(
             seededLintFailure.copy(reason =
               OpenReason.StillFailing(List(GateSource.Lint))
@@ -1452,7 +1452,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      result.findings.map(_.reason),
+      result.openFindings.map(_.reason),
       List(OpenReason.Declined("no access"))
     )
 
@@ -1468,7 +1468,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       checks = List(new ScriptedCheck("bench", List(ReviewResult.empty))),
       diff = ReviewDiff.InFile("change.diff", Nil),
       priorReviews = List(
-        OpenFindings.empty.copy(findings =
+        ReviewOutcome.empty.copy(openFindings =
           List(
             seededLintFailure.copy(reason =
               OpenReason.StillFailing(List(GateSource.Check("bench")))
@@ -1477,14 +1477,14 @@ class ReviewAndFixTest extends munit.FunSuite:
         )
       )
     )
-    assertEquals(result.findings, Nil)
+    assertEquals(result.openFindings, Nil)
 
   test("every prior review's open findings and rejections are carried"):
     val run = freshRun
     import run.given
-    def prior(title: String): OpenFindings =
-      OpenFindings.empty.copy(
-        findings = List(
+    def prior(title: String): ReviewOutcome =
+      ReviewOutcome.empty.copy(
+        openFindings = List(
           OpenFinding(
             FindingId("x"),
             Title(title),
@@ -1514,7 +1514,7 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     assertEquals(
       (
-        result.findings.map(f => (f.id, f.title)),
+        result.openFindings.map(f => (f.id, f.title)),
         result.notAProblem.map(f => (f.id, f.title))
       ),
       (
@@ -1535,7 +1535,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       lintReports = List(ReviewResult.empty),
       fixTurns = Nil
     )
-    assertEquals(result.findings, Nil)
+    assertEquals(result.openFindings, Nil)
 
   /** A final loop with no reviewers, the lint gate reporting `lintReports` in
     * turn and the fixer replying `fixTurns`, seeded with `seed`.
@@ -1544,7 +1544,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       seed: OpenFinding,
       lintReports: List[ReviewResult],
       fixTurns: List[FixReply]
-  ): OpenFindings =
+  ): ReviewOutcome =
     val run = freshRun
     import run.given
     reviewAndFixLoop(
@@ -1564,7 +1564,7 @@ class ReviewAndFixTest extends munit.FunSuite:
         )
       ),
       diff = ReviewDiff.InFile("change.diff", Nil),
-      priorReviews = List(OpenFindings.empty.copy(findings = List(seed)))
+      priorReviews = List(ReviewOutcome.empty.copy(openFindings = List(seed)))
     )
 
   test("a seeded lint failure lint reports again keeps its seed id"):
@@ -1579,7 +1579,7 @@ class ReviewAndFixTest extends munit.FunSuite:
         )
       )
     )
-    assertEquals(result.findings.map(_.id), List(FindingId("F1")))
+    assertEquals(result.openFindings.map(_.id), List(FindingId("F1")))
 
   test("a seeded failure of lint and a check stays when only lint runs"):
     val seed = seededLintFailure.copy(
@@ -1592,7 +1592,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       lintReports = List(ReviewResult.empty),
       fixTurns = Nil
     )
-    assertEquals(result.findings, List(seed.copy(id = FindingId("F1"))))
+    assertEquals(result.openFindings, List(seed.copy(id = FindingId("F1"))))
 
   test("a seeded lint failure stays open when no lint gate runs"):
     val run = freshRun
@@ -1605,10 +1605,10 @@ class ReviewAndFixTest extends munit.FunSuite:
       lint = Configured.Off,
       diff = ReviewDiff.InFile("change.diff", Nil),
       priorReviews =
-        List(OpenFindings.empty.copy(findings = List(seededLintFailure)))
+        List(ReviewOutcome.empty.copy(openFindings = List(seededLintFailure)))
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(seededLintFailure.copy(id = FindingId("F1")))
     )
 
@@ -1635,9 +1635,10 @@ class ReviewAndFixTest extends munit.FunSuite:
       task = titled("final review"),
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil),
-      priorReviews = List(OpenFindings.empty.copy(findings = List(followUp)))
+      priorReviews =
+        List(ReviewOutcome.empty.copy(openFindings = List(followUp)))
     )
-    assertEquals(result.findings, List(followUp.copy(id = FindingId("F1"))))
+    assertEquals(result.openFindings, List(followUp.copy(id = FindingId("F1"))))
 
   test("seeded open findings reach round one's reviewers and return at exit"):
     // `priorReviews` carries what the per-task runs left open into a final
@@ -1653,7 +1654,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil),
       priorReviews = List(
-        OpenFindings.empty.copy(findings =
+        ReviewOutcome.empty.copy(openFindings =
           List(declinedNit("F1", "the shape is deliberate"))
         )
       )
@@ -1666,7 +1667,7 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     assertEquals(
       result,
-      OpenFindings(
+      ReviewOutcome(
         List(declinedNit("F1", "the shape is deliberate")),
         skipped = None,
         notAProblem = Nil
@@ -1684,7 +1685,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil),
       priorReviews = List(
-        OpenFindings.empty.copy(findings =
+        ReviewOutcome.empty.copy(openFindings =
           List(
             OpenFinding.custom(
               Title("p99 regressed"),
@@ -1714,7 +1715,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       outcome: FixReply,
       prior: List[OpenFinding],
       scopeArbiter: orca.agents.Agent[?] = fixNowArbiter
-  ): OpenFindings =
+  ): ReviewOutcome =
     val run = freshRun
     import run.given
     val reviewer = new FakeAgent(
@@ -1730,7 +1731,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       scopeArbiter = Some(scopeArbiter),
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil),
-      priorReviews = List(OpenFindings.empty.copy(findings = prior))
+      priorReviews = List(ReviewOutcome.empty.copy(openFindings = prior))
     )
 
   private val nitRejected: List[(String, String)] =
@@ -1746,7 +1747,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       scopeArbiter: FakeAgent,
       run: TestRun = freshRun,
       reReported: List[ReviewFinding] = Nil
-  ): (OpenFindings, FakeAgent) =
+  ): (ReviewOutcome, FakeAgent) =
     import run.given
     val reviewer = new FakeAgent(
       "r",
@@ -1777,7 +1778,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       scopeArbiter = arbiter(triagedAsFollowUps("nit" -> "not asked for"))
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F1"),
@@ -1833,7 +1834,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       (fixPrompt.contains("F1 nit"), result),
       (
         false,
-        OpenFindings(
+        ReviewOutcome(
           Nil,
           skipped = None,
           notAProblem = List(
@@ -1893,7 +1894,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil),
       priorReviews = List(
-        OpenFindings.empty.copy(findings =
+        ReviewOutcome.empty.copy(openFindings =
           List(
             OpenFinding(
               FindingId("x"),
@@ -2021,7 +2022,7 @@ class ReviewAndFixTest extends munit.FunSuite:
         Nil
       )
     assertEquals(
-      (result.findings, result.notAProblem),
+      (result.openFindings, result.notAProblem),
       (
         Nil,
         List(
@@ -2040,7 +2041,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       ),
       prior = List(declinedNit("F1", "the shape is deliberate"))
     )
-    assertEquals(result.findings, Nil)
+    assertEquals(result.openFindings, Nil)
 
   test("the fixer's declines reach the next round's reviewer, its fixes don't"):
     // A decline is the one thing a reviewer cannot recover by reading the tree:
@@ -2122,7 +2123,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      (result.findings, result.notAProblem),
+      (result.openFindings, result.notAProblem),
       (
         List(
           OpenFinding(
@@ -2269,7 +2270,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      (result.findings, result.notAProblem),
+      (result.openFindings, result.notAProblem),
       (
         List(
           OpenFinding(
@@ -2361,7 +2362,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      (result.findings, result.notAProblem),
+      (result.openFindings, result.notAProblem),
       (
         List(
           OpenFinding(
@@ -2408,7 +2409,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      (result.findings.map(_.reason), result.notAProblem),
+      (result.openFindings.map(_.reason), result.notAProblem),
       (
         List(
           OpenReason.NotAProblemButFailing(
@@ -2475,7 +2476,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
-    assertEquals(result.findings, Nil)
+    assertEquals(result.openFindings, Nil)
 
   test(
     "a reviewer's re-report of a follow-up never reaches the fixer"
@@ -2514,7 +2515,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F2"),
@@ -2654,7 +2655,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      (result.findings, result.notAProblem),
+      (result.openFindings, result.notAProblem),
       (
         List(
           OpenFinding(
@@ -2696,7 +2697,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       task = titled("final review"),
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil),
-      priorReviews = List(OpenFindings.empty.copy(notAProblem = List(prior)))
+      priorReviews = List(ReviewOutcome.empty.copy(notAProblem = List(prior)))
     )
     assertEquals(result.notAProblem, List(prior))
 
@@ -2721,7 +2722,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       task = titled("final review"),
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil),
-      priorReviews = List(OpenFindings.empty.copy(notAProblem = List(prior)))
+      priorReviews = List(ReviewOutcome.empty.copy(notAProblem = List(prior)))
     )
     assertEquals(
       result.notAProblem,
@@ -2744,7 +2745,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       task = titled("final review"),
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil),
-      priorReviews = List(OpenFindings.empty.copy(notAProblem = prior))
+      priorReviews = List(ReviewOutcome.empty.copy(notAProblem = prior))
     )
     val sent = reviewer.seenPrompts.headOption
       .getOrElse(fail("the reviewer was never called"))
@@ -2791,7 +2792,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F1"),
@@ -2842,7 +2843,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F1"),
@@ -2977,7 +2978,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F1"),
@@ -3310,7 +3311,7 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     assertEquals(os.read.lines(fmtLog).toList, List("first", "second"))
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F1"),
@@ -3335,7 +3336,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       reviewerSelection = ReviewerSelector.allEveryRound,
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
 
   test("Configured.Off keeps both gates off despite non-empty settings"):
     // Settings define format + lint, but the call opts out. The format
@@ -3360,7 +3361,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       lint = Configured.Off,
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
     assert(!os.exists(fmtLog), "format must not run under Configured.Off")
 
   test("Configured.Use beats non-empty settings"):
@@ -3389,7 +3390,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       lint = Configured.Use(Lint(List("echo overridden"), summariser.agent)),
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
     assertEquals(os.read.lines(fmtLog).toList, List("explicit"))
 
   test("reviewer LLM runs are tagged with the cost role"):
@@ -3443,7 +3444,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F1"),
@@ -3485,7 +3486,7 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     assertEquals(
       result,
-      OpenFindings.empty,
+      ReviewOutcome.empty,
       "empty selection ⇒ no findings ⇒ loop stops with nothing accumulated"
     )
     val emitted = steps.messages
@@ -3525,7 +3526,7 @@ class ReviewAndFixTest extends munit.FunSuite:
     )
     assertEquals(rosterX.seenSessions.size, 1)
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F1"),

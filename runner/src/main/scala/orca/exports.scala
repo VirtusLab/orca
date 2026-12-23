@@ -77,14 +77,15 @@ export orca.pr.{
   PrSummary
 }
 // Reviewer-customisation surface: compose your own `List[Reviewer]` and
-// `buildReviewers` it into the agents `reviewAndFixLoop` takes. OpenFinding(s)
+// `buildReviewers` it into the agents `reviewAndFixLoop` takes. ReviewOutcome
 // is the result type of reviewAndFixLoop/reviewThenFix, and OpenFinding.custom
-// records a flow's own; Lint is constructed at the call site for their `lint`
-// parameter and LintReport is what the summariser-taking `lint` returns;
-// ReviewCheck is implemented for reviewAndFixLoop's `checks`. Location is a
-// ReviewFinding and OpenFinding field type, and SkippedReview and
-// RejectedFinding OpenFindings ones — needed by any flow that consumes
-// findings. reviewOnce returns a ReviewReport of ReviewerFindings.
+// records a flow's own open finding; Lint is constructed at the call site for
+// their `lint` parameter and LintReport is what the summariser-taking `lint`
+// returns; ReviewCheck is implemented for reviewAndFixLoop's `checks`.
+// ReviewOutcome's fields hold OpenFinding, SkippedReview and RejectedFinding,
+// and Location is a field of ReviewFinding and OpenFinding — needed by any
+// flow that consumes findings. reviewOnce returns a ReviewReport of
+// ReviewerFindings.
 export orca.review.{
   allReviewers,
   buildReviewers,
@@ -97,7 +98,6 @@ export orca.review.{
   LintReport,
   Location,
   OpenFinding,
-  OpenFindings,
   RejectedFinding,
   Reviewer,
   ReviewerAgent,
@@ -109,6 +109,7 @@ export orca.review.{
   ReviewDiff,
   ReviewerSelector,
   ReviewFinding,
+  ReviewOutcome,
   ReviewReport,
   ReviewResult,
   RosterEntry,
