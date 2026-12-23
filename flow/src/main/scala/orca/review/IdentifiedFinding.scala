@@ -81,10 +81,10 @@ private[review] object IdentifiedFinding:
     *
     * A reviewer's finding repeats only the entry its `reopens` names; one that
     * names none is new, for the scope arbiter to compare with the rest. Lint
-    * and checks word a failure the same way every run, so theirs also repeat
-    * the sole open entry with their title at their location, or else the sole
-    * one with it in their file, as a fix can move the line — unless another
-    * gate finding has that title in that file too.
+    * and checks aren't shown the open entries, so theirs also repeat the sole
+    * open entry with their title at their location, or else the sole one with
+    * it in their file, as a fix can move the line — unless another gate finding
+    * has that title in that file too.
     */
   def identify(
       open: List[OpenFinding],

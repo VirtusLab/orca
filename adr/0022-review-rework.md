@@ -155,10 +155,11 @@ runs show the token waste.
 > its original id. Two reviewers can name one open finding in the same round;
 > their reports are merged into one entry, the second's text added to the
 > first's description, so each id reaches the fixer once. A reviewer's finding
-> is never matched by title; the arbiter closes duplicates. Lint and checks
-> still are, since they repeat a title from run to run. Rejected: a random
-> prefix per review, which agents can drop or miscopy; a counter per reviewer
-> with a one-letter prefix, since several reviewers share a first letter.
+> is never matched by title; the arbiter closes duplicates. Lint's and checks'
+> still are, since those aren't shown the open findings and so can't name one.
+> Rejected: a random prefix per review, which agents can drop or miscopy; a
+> counter per reviewer with a one-letter prefix, since several reviewers share a
+> first letter.
 
 No existing ADR specified the gate, so part 1 amends nothing.
 
