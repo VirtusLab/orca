@@ -150,9 +150,13 @@ runs show the token waste.
 > it there, while the coder's conversation still remembers the ids. If the event
 > log is lost, the count restarts, and a review skips past the ids of the
 > findings it is seeded with. Numbers follow the order in which reviewers finish.
-> A re-report that names no id in `reopens` may be shown under a new number
-> before the round is matched against the open findings; it is then handled under
-> its original id. Rejected: a random prefix per review, which agents can drop
+> A lint or check failure seen before may be shown under a new number until the
+> round is matched against the open findings; it is then handled under its
+> original id. Two reviewers can name one open finding in the same round;
+> their reports are merged into one entry, the second's text added to the
+> first's description, so each id reaches the fixer once. A reviewer's finding
+> is never matched by title; the arbiter closes duplicates. Lint and checks
+> still are, since they repeat a title from run to run. Rejected: a random prefix per review, which agents can drop
 > or miscopy; a counter per reviewer with a one-letter prefix, since several
 > reviewers share a first letter.
 

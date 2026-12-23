@@ -140,9 +140,7 @@ private[review] object FixOutcome:
       handed: List[IdentifiedFinding],
       outcome: FixOutcome
   ): ReconciledFixOutcome =
-    // One claim per verdict, in precedence order. Buckets are keyed by id
-    // throughout, so two reviewers reporting the same finding cannot land one
-    // copy in `declined` and the other in `unaccounted`.
+    // One claim per verdict, in precedence order.
     def refusals(entries: List[RefusedFinding]): List[(String, String)] =
       entries.map(e => (e.title.value, e.reason))
 
@@ -168,13 +166,13 @@ private[review] object FixOutcome:
       followUps = Nil,
       dropped = Nil,
       notAProblem = notAProblem.entries.map(NotAProblem(_, _)),
-      unaccounted = handed.distinctBy(_.id).filterNot(h => claimed(h.id)),
+      unaccounted = handed.filterNot(h => claimed(h.id)),
       unresolvedEchoes =
         fixed.unresolved ++ declined.unresolved ++ notAProblem.unresolved
     )
 
-  /** The findings of `handed` that `echo` names: by the id it starts with, then
-    * by exact title, then by a title matched case- and
+  /** The findings of `handed` that `echo` names: by exact title, then by the id
+    * it starts with, then by a title matched case- and
     * whitespace-insensitively, and last by the sole title the echo extends past
     * a non-alphanumeric separator. An id names one finding; a title names every
     * handed finding with it.
@@ -201,10 +199,11 @@ private[review] object FixOutcome:
         case List(only) => titled(only)
         case _          => Nil
 
-    // The first rule that matches anything decides.
+    // The first rule that matches anything decides. The exact title goes first
+    // because a title can itself start like an id ("F1 shortcut is dead").
     val text = echo.trim
-    (handed.find(h => startsWithId(text, h.id)).toList
-      #:: handed.filter(_.finding.title.value == text)
+    (handed.filter(_.finding.title.value == text)
+      #:: handed.filter(h => startsWithId(text, h.id))
       #:: titled(normalisedTitle(text))
       #:: bySuffixedTitle(text)
       #:: LazyList.empty).find(_.nonEmpty).getOrElse(Nil)

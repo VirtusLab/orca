@@ -3,16 +3,20 @@ package orca.review
 import orca.json.{JsonData, given}
 import orca.runlog.FindingCounter
 
-/** A reported finding with its [[FindingId]]: what the screen, the scope
-  * arbiter and the fixer name it by. [[IdentifiedFinding.identify]] settles the
-  * id once the whole round has reported; until then it is the one
-  * [[IdentifiedFinding.reported]] gave it.
+/** A reported finding with its [[FindingId]] and everyone who reported it: what
+  * the screen, the scope arbiter and the fixer name it by.
+  * [[IdentifiedFinding.identify]] settles the id once the whole round has
+  * reported; until then it is the one [[IdentifiedFinding.reported]] gave it.
   */
 private[review] case class IdentifiedFinding(
     id: FindingId,
-    origin: FindingOrigin,
+    origins: List[FindingOrigin],
     finding: ReviewFinding
 ) derives JsonData:
+  /** The gates that reported this finding. */
+  def gates: List[GateSource] =
+    origins.collect { case FindingOrigin.Gate(source) => source }
+
   /** This finding recorded as still open, for `reason`. */
   def open(reason: OpenReason): OpenFinding =
     OpenFinding(id, finding.title, reason, finding.location)
@@ -37,15 +41,16 @@ private[review] object IdentifiedFinding:
     findings.map: f =>
       IdentifiedFinding(
         reopenedByName(open, f).getOrElse(FindingId.next(counter)),
-        origin,
+        List(origin),
         f
       )
 
   /** What earlier reviews left open, as the entries a review starts from. A
-    * defect two of them left open — same title and location — is one entry,
-    * under its first id, its records folded in order ([[refreshedEntry]]). An
-    * unnumbered id ([[OpenFinding.custom]]) is too long for a reviewer to copy,
-    * so that entry gets a number, as does one whose id an entry before it has.
+    * check failing in two of them left the same title and location twice: that
+    * is one entry, under its first id, its records folded in order
+    * ([[refreshedEntry]]). An unnumbered id ([[OpenFinding.custom]]) is too
+    * long for a reviewer to copy, so that entry gets a number, as does one
+    * whose id an entry before it has.
     */
   def seeds(
       counter: FindingCounter,
@@ -70,76 +75,77 @@ private[review] object IdentifiedFinding:
         seeded :+
           (if keepsId then f else f.copy(id = FindingId.next(counter)))
 
-  /** Settle the ids of one round's findings, each as [[reported]].
+  /** One round's findings, each as [[reported]], as one entry per id: a finding
+    * that repeats an open entry takes that entry's id, and those sharing an id
+    * are merged ([[merged]]).
     *
-    * A finding takes the id of the open entry it reopens: the one its `reopens`
-    * names, or else the sole open entry that is the same defect — unless a
-    * finding of a different defect names that entry. A gated finding also takes
-    * the sole open entry with its title in its file, so it keeps its id when a
-    * fix moves its line — unless a finding of a different defect claims that
-    * entry too. A reviewed finding at another location takes an open id only
-    * through `reopens`: it may re-report a rejected finding, which must not
-    * take the id of an unrelated entry with the same title. Findings with the
-    * same title and location are one defect and share an id: the entry any of
-    * them reopens, or else the first copy's.
+    * A reviewer's finding repeats only the entry its `reopens` names; one that
+    * names none is new, for the scope arbiter to compare with the rest. Lint
+    * and checks word a failure the same way every run, so theirs also repeat
+    * the sole open entry with their title at their location, or else the sole
+    * one with it in their file, as a fix can move the line — unless another
+    * gate finding has that title in that file too.
     */
   def identify(
       open: List[OpenFinding],
       findings: List[IdentifiedFinding]
   ): List[IdentifiedFinding] =
-    def named(k: IdentifiedFinding): Option[FindingId] =
-      reopenedByName(open, k.finding)
-    def sameDefect(k: IdentifiedFinding): Option[FindingId] =
-      soleEntryOfDefect(open, k.finding)
-    def inFile(k: IdentifiedFinding): Option[FindingId] =
-      k.origin match
-        case FindingOrigin.Gate(_)  => soleEntryWithTitleInFile(open, k.finding)
-        case FindingOrigin.Reviewer => None
-    def anyClaim(k: IdentifiedFinding): List[FindingId] =
-      (named(k) ++ sameDefect(k) ++ inFile(k)).toList
-    def claimedByAnotherDefect(
-        k: IdentifiedFinding,
-        claims: IdentifiedFinding => Iterable[FindingId]
-    )(id: FindingId): Boolean =
-      findings.exists(o =>
-        o.finding.defect != k.finding.defect && claims(o).exists(_ == id)
+    val gated = findings.filter(_.gates.nonEmpty).map(_.finding)
+    val settled = findings.map: k =>
+      val repeated = reopenedByName(open, k.finding).orElse:
+        if k.gates.isEmpty then None
+        else repeatedByGate(open, k.finding, gated)
+      repeated.fold(k)(id => k.copy(id = id))
+    val byId = settled.groupBy(_.id)
+    settled.map(_.id).distinct.map(id => merged(byId(id)))
+
+  /** `copies`, reports of one finding, as one: the first gate's copy, or else
+    * the first one, with what the others say added to its description. A gate's
+    * title is kept because the next round matches on it.
+    */
+  private def merged(copies: List[IdentifiedFinding]): IdentifiedFinding =
+    val lead = copies.find(_.gates.nonEmpty).getOrElse(copies.head)
+    val details = copies.filterNot(_ eq lead).map(c => detail(c.finding))
+    lead.copy(
+      origins = copies.flatMap(_.origins).distinct,
+      finding = lead.finding.copy(description =
+        (lead.finding.description :: details)
+          .filter(_.nonEmpty)
+          .mkString("\n\n")
       )
-    def reopened(k: IdentifiedFinding): Option[FindingId] =
-      named(k)
-        .orElse(sameDefect(k).filterNot(claimedByAnotherDefect(k, named)))
-        .orElse(inFile(k).filterNot(claimedByAnotherDefect(k, anyClaim)))
-    val idOfDefect = findings
-      .map(k => k -> reopened(k))
-      .groupBy((k, _) => k.finding.defect)
-      .view
-      .mapValues: copies =>
-        copies
-          .collectFirst { case (_, Some(id)) => id }
-          .getOrElse(copies.head._1.id)
-      .toMap
-    findings.map(k => k.copy(id = idOfDefect(k.finding.defect)))
+    )
+
+  private def detail(finding: ReviewFinding): String =
+    // Exhaustive destructure: a new `ReviewFinding` field stops compiling here
+    // until the merge decides what to do with it.
+    val ReviewFinding(title, description, location, suggestion, _) = finding
+    val place = location.fold("")(l => s" at ${l.text}")
+    List(
+      Some(s"Also reported as: $title$place"),
+      Option.when(description.nonEmpty)(description),
+      suggestion.map(s => s"suggestion: $s")
+    ).flatten.mkString("\n")
+
+  private def repeatedByGate(
+      open: List[OpenFinding],
+      finding: ReviewFinding,
+      gated: List[ReviewFinding]
+  ): Option[FindingId] =
+    def inFile(d: Defect): Boolean =
+      d.normalisedTitle == finding.defect.normalisedTitle &&
+        d.location.map(_.file) == finding.location.map(_.file)
+    val entries = open.filter(o => inFile(o.defect))
+    entries.filter(_.defect == finding.defect) match
+      case List(exact) => Some(exact.id)
+      case _           =>
+        val contested =
+          gated.exists(o => o.defect != finding.defect && inFile(o.defect))
+        entries match
+          case List(only) if !contested => Some(only.id)
+          case _                        => None
 
   private def reopenedByName(
       open: List[OpenFinding],
       finding: ReviewFinding
   ): Option[FindingId] =
     finding.reopens.filter(id => open.exists(_.id == id))
-
-  private def soleEntryOfDefect(
-      open: List[OpenFinding],
-      finding: ReviewFinding
-  ): Option[FindingId] =
-    open.filter(o => o.defect == finding.defect) match
-      case List(only) => Some(only.id)
-      case _          => None
-
-  private def soleEntryWithTitleInFile(
-      open: List[OpenFinding],
-      finding: ReviewFinding
-  ): Option[FindingId] =
-    open.filter(o =>
-      normalisedTitle(o.title.value) == normalisedTitle(finding.title.value) &&
-        o.location.map(_.file) == finding.location.map(_.file)
-    ) match
-      case List(only) => Some(only.id)
-      case _          => None

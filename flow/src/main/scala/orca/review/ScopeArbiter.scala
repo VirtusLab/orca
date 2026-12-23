@@ -185,7 +185,6 @@ private[review] object ScopeVerdicts:
       fixNow = findings.map(_.id).toSet -- followUp.ids -- drop.ids,
       unruled = findings
         .filterNot(h => ruled(h.id))
-        .distinctBy(_.id)
         .map(_.finding.title.value),
       unresolvedEchoes =
         fixNow.unresolved ++ followUp.unresolved ++ drop.unresolved

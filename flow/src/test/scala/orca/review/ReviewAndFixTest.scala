@@ -396,7 +396,9 @@ class ReviewAndFixTest extends munit.FunSuite:
             finding("driver")
           )
         ),
-        ReviewResult(List(finding("nit"))),
+        ReviewResult(
+          List(finding("nit").copy(reopens = Some(FindingId("F1"))))
+        ),
         ReviewResult.empty
       )
     )
@@ -692,10 +694,11 @@ class ReviewAndFixTest extends munit.FunSuite:
     // it again. That is one finding, so the result carries one entry.
     val reviewer = new FakeAgent(
       name = "loud",
-      outputs = List.fill(2)(
+      outputs = List(
+        ReviewResult(List(finding("nit"), finding("real bug"))),
         ReviewResult(
           List(
-            finding("nit"),
+            finding("nit").copy(reopens = Some(FindingId("F1"))),
             finding("real bug")
           )
         )
@@ -733,7 +736,7 @@ class ReviewAndFixTest extends munit.FunSuite:
           None
         ),
         OpenFinding(
-          FindingId("F4"),
+          FindingId("F3"),
           Title("real bug"),
           OpenReason.NoFixes,
           None
@@ -756,7 +759,7 @@ class ReviewAndFixTest extends munit.FunSuite:
             finding("real bug")
           )
         ),
-        ReviewResult(List(finding("nit")))
+        ReviewResult(List(finding("nit").copy(reopens = Some(FindingId("F1")))))
       )
     )
     val coder = new FakeAgent(
@@ -2584,7 +2587,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       fixReplies = List(cacheFixed),
       scopeArbiter = arbiter(triagedAsFollowUps("nit" -> "not asked for")),
       run = ReviewLoopFixture.run(steps.dispatcher),
-      reReported = List(finding("nit"))
+      reReported = List(finding("nit").copy(reopens = Some(FindingId("F1"))))
     )
     assert(
       steps.messages.contains(

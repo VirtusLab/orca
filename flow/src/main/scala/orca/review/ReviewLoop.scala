@@ -323,20 +323,6 @@ private case class Recheck(
 ):
   def isClean: Boolean = sources.forall(_.findings.isEmpty)
 
-/** Of `identified`, each id a gate reported, with the gates that did. */
-private def gateSourcesOf(
-    identified: List[IdentifiedFinding]
-): Map[FindingId, List[GateSource]] =
-  identified
-    .collect(f =>
-      f.origin match
-        case FindingOrigin.Gate(source) => f.id -> source
-    )
-    .groupMap(_._1)(_._2)
-    .view
-    .mapValues(_.distinct)
-    .toMap
-
 /** `rejected` without the rejections `findings` report again, as the same
   * defect: the verdict on the re-report replaces each.
   */
@@ -347,13 +333,11 @@ private def standingRejections(
   val reported = findings.map(_.finding.defect).toSet
   rejected.filterNot(r => reported(r.defect))
 
-/** Of `identified`, the ids a reviewer reported. One id covers every copy of a
-  * defect, so an id counts when any of its copies came from a reviewer.
-  */
+/** Of `identified`, the ids a reviewer reported, alone or with a gate. */
 private def reviewerReported(
     identified: List[IdentifiedFinding]
 ): Set[FindingId] =
-  identified.filter(_.origin == FindingOrigin.Reviewer).map(_.id).toSet
+  identified.filter(_.origins.contains(FindingOrigin.Reviewer)).map(_.id).toSet
 
 /** One review round's outcome: what the reviewers reported and what the lint
   * gate and the checks reported, each finding as [[IdentifiedFinding.reported]]
@@ -1026,8 +1010,8 @@ private[review] class ReviewFixLoop(
       host: Host
   ): Triaged =
     val settled = recorded.map(_.id).toSet
-    val gated = gateSourcesOf(findings).keySet
-    val candidates = findings.filterNot(f => settled(f.id) || gated(f.id))
+    val candidates =
+      findings.filterNot(f => settled(f.id) || f.gates.nonEmpty)
     if candidates.isEmpty then Triaged(findings, Nil, Nil)
     else
       // A stage-scoped diff misses what earlier stages wrote, which tells a
@@ -1155,12 +1139,7 @@ private[review] class ReviewFixLoop(
               )
             next match
               case AfterFixTurn.Halt =>
-                exitHalted(
-                  current,
-                  outcome,
-                  gateSourcesOf(findings),
-                  standing
-                )
+                exitHalted(current, outcome, standing)
               // Both continue paths leave out what the fixer did not report
               // on: the next round's reviewers re-report it if it is still
               // real ([[ReconciledFixOutcome]]).
@@ -1193,20 +1172,19 @@ private[review] class ReviewFixLoop(
 
   /** End the loop after `outcome`, a fix turn that halts it, folded into
     * `current`. No gate runs after this turn, so the fixer's rejection of what
-    * the lint gate or a check reported (`gateSources`) leaves that failure
-    * open; the other rejections, the arbiter's included, join `standing`.
+    * the lint gate or a check reported leaves that failure open; the other
+    * rejections, the arbiter's included, join `standing`.
     */
   private def exitHalted(
       current: List[OpenFinding],
       outcome: ReconciledFixOutcome,
-      gateSources: Map[FindingId, List[GateSource]],
       standing: List[RejectedFinding]
   ): OpenFindings =
     val (failing, cleared) =
       outcome.notAProblem.partitionMap(r =>
-        gateSources.get(r.finding.id) match
-          case Some(sources) => Left(r -> sources)
-          case None          => Right(r)
+        r.finding.gates match
+          case Nil     => Right(r)
+          case sources => Left(r -> sources)
       )
     exitWith(
       if outcome.nothingHanded then AllTriagedMessage else FixerHaltMessage,
@@ -1232,7 +1210,7 @@ private[review] class ReviewFixLoop(
     if dropped.nonEmpty then
       orca.display(
         "Not sent to the fixer, already a follow-up: " +
-          dropped.distinctBy(_.id).map(_.finding.title.value).mkString(", ")
+          dropped.map(_.finding.title.value).mkString(", ")
       )
     kept
 
@@ -1327,28 +1305,20 @@ private[review] class ReviewFixLoop(
     if last.isClean then Nil
     else
       val stillFailing = identifiedGated(last, open)
-      // Findings of one defect from two sources share an id; the record keeps
-      // one entry for it, naming both.
-      val sourcesOf = gateSourcesOf(stillFailing)
       ctx.emit(
         OrcaEvent.Step(
           "warning: still failing after the fix turn: " +
             stillFailing
-              .flatMap(f => sourcesOf(f.id))
+              .flatMap(_.gates)
               .distinct
               .map(_.describe)
               .mkString(", ") +
             " — the stage commits with these findings open"
         )
       )
-      stillFailing
-        .distinctBy(_.id)
-        .map(f => f.open(OpenReason.StillFailing(sourcesOf(f.id))))
+      stillFailing.map(f => f.open(OpenReason.StillFailing(f.gates)))
 
-  /** What `run` reported, its ids settled against `open`. One `identify` over
-    * every source, as in a round, so findings of one defect from two sources
-    * share an id.
-    */
+  /** What `run` reported, its ids settled against `open`. */
   private def identifiedGated(
       run: Recheck,
       open: List[OpenFinding]

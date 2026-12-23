@@ -9,10 +9,7 @@ import orca.plan.Title
 class FixOutcomeReconcileTest extends munit.FunSuite:
 
   private def handed(titles: String*): List[IdentifiedFinding] =
-    IdentifiedFinding.identify(
-      open = Nil,
-      findings = reported(titles.toList.map(t => finding(t)))
-    )
+    reported(titles.toList.map(t => finding(t)))
 
   /** The id [[handed]] gives the `n`-th (1-based) finding. */
   private def idOf(n: Int): FindingId = FindingId(s"F$n")
@@ -43,6 +40,17 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     )
     assertEquals(reconciled.declined, Nil)
     assertEquals(reconciled.unresolvedEchoes, List("F2C bus timing"))
+
+  test("a title that starts like another finding's id resolves by title"):
+    val reconciled = FixOutcome.reconcile(
+      handed("null check missing", "F1 shortcut opens the wrong dialog"),
+      FixOutcome(
+        fixed = List(Title("F1 shortcut opens the wrong dialog")),
+        declined = Nil,
+        notAProblem = Nil
+      )
+    )
+    assertEquals(reconciled.fixed, List(idOf(2)))
 
   test("a title differing only in case and spacing still resolves"):
     val reconciled = FixOutcome.reconcile(
@@ -128,30 +136,6 @@ class FixOutcomeReconcileTest extends munit.FunSuite:
     )
     assertEquals(reconciled.fixed, List(idOf(1)))
     assertEquals(reconciled.declined, Nil)
-    assertEquals(reconciled.unaccounted, Nil)
-
-  test("one finding reported twice in a round yields one entry"):
-    // The two copies share an id, and buckets are keyed by id, so the second
-    // copy is not dropped from `declined` only to reappear as unaccounted.
-    val reconciled = FixOutcome.reconcile(
-      handed("duplicate", "duplicate"),
-      FixOutcome(
-        fixed = Nil,
-        declined = List(RefusedFinding(Title("duplicate"), "known")),
-        notAProblem = Nil
-      )
-    )
-    assertEquals(
-      reconciled.declined,
-      List(
-        OpenFinding(
-          idOf(1),
-          Title("duplicate"),
-          OpenReason.Declined("known"),
-          None
-        )
-      )
-    )
     assertEquals(reconciled.unaccounted, Nil)
 
   test("an echo matching nothing is dropped and its finding left unaccounted"):
