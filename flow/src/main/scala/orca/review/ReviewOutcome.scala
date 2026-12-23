@@ -13,11 +13,9 @@ enum SkippedReview derives JsonData:
     case NoStartingCommit =>
       "the run has no usable starting commit to diff against"
 
-/** What `reviewAndFixLoop` and `reviewThenFix` return (one reviewer's report is
-  * a [[ReviewResult]]). `openFindings`: what the review left open, one entry
-  * per finding however many rounds reported it; when `skipped`, only what the
-  * loop was seeded with. `notAProblem`: the findings rejected as not a problem,
-  * for a later loop's reviewers.
+/** What [[reviewAndFixLoop]] and [[reviewThenFix]] return, for the PR body and
+  * for a later loop's `priorReviews`. When `skipped`, the lists hold only what
+  * the loop was given as `priorReviews`.
   */
 case class ReviewOutcome(
     openFindings: List[OpenFinding],
@@ -25,8 +23,7 @@ case class ReviewOutcome(
     notAProblem: List[RejectedFinding]
 ) derives JsonData:
   /** No open findings, follow-ups included, and the review ran. `notAProblem`
-    * doesn't count: those findings are resolved, though they still reach the
-    * run output and later reviewers.
+    * doesn't count, as those findings are resolved.
     */
   def isEmpty: Boolean = openFindings.isEmpty && skipped.isEmpty
 

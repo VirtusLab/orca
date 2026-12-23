@@ -9,7 +9,7 @@ private[review] enum Verdict:
   /** The fixer's: real, but not fixed here. */
   case Declined(reason: String)
 
-  /** The fixer's or the arbiter's: resolved without a change. */
+  /** The fixer's or the arbiter's: nothing to change. */
   case NotAProblem(reason: String)
 
   /** The arbiter's: real, but out of scope. */
@@ -38,16 +38,16 @@ private[review] case class Decision(
     case Verdict.NotAProblem(_) => true
     case _                      => false
 
-  /** A rejection the reviewers may dispute. A gate can't: on unchanged code it
-    * would only report the finding again.
+  /** A rejection worth another round, for the reviewers to dispute. A gate on
+    * unchanged code would only report the finding again.
     */
   def rejectsReviewerFinding: Boolean = isNotAProblem && finding.gate.isEmpty
 
 /** An agent's reply, resolved against the findings it was handed: each is
   * either `answered` or `unanswered`, once, in the order handed.
   *
-  * `unknownIds` is what the agent named that it was not handed — worth
-  * announcing, since it means the reply is degraded.
+  * `unknownIds` is what the agent named that it was not handed: a sign of a
+  * degraded reply.
   */
 private[review] case class Answers[V](
     answered: List[(IdentifiedFinding, V)],

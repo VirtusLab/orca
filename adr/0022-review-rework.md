@@ -192,7 +192,7 @@ runs show the token waste.
 > second fix turn that reports no fix ends the pass without another gate run, so
 > a gate's finding keeps the fixer's reason. What the last gate run still reports
 > is `CapReached`; there is no separate reason for a gate. `LoopShape` and
-> `ReviewFixLoop.drive` own the rule, in place of `LoopShape.afterFix` (the
+> `ReviewFixLoop.run` own the rule, in place of `LoopShape.afterFix` (the
 > amendment of 2026-12-17).
 
 No existing ADR specified the gate, so part 1 amends nothing.

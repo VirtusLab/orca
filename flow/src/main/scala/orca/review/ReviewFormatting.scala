@@ -1,8 +1,9 @@
 package orca.review
 
+import orca.FlowContext
 import orca.util.TextUtil
 
-// Rendering of review outcomes into `Step`-body text for the event log.
+// What a review shows on screen.
 
 /** `text` on one line: model-written titles and reasons can carry their own
   * line breaks, which would split a bullet.
@@ -120,3 +121,65 @@ private def exitSection(
       )
       List(Some(bullet), locationLine(entry.location), why).flatten
     (s"$heading (${entries.size}):" :: lines).mkString("\n")
+
+private[review] def capExitMessage(maxFixTurns: Int): String =
+  s"Reached max fix turns ($maxFixTurns)"
+
+/** The headline for a round that found nothing for the fixer. Only the first
+  * can say "No findings": later ones follow findings already on the screen.
+  */
+private[review] def cleanExitMessage(
+    open: List[OpenFinding],
+    round: Int
+): String =
+  if round == 1 && open.isEmpty then "No findings"
+  else "No new findings"
+
+private[review] val FixerHaltMessage: String =
+  "Fixer reported no fixes; ending review"
+
+private[review] val AllTriagedMessage: String =
+  "Every new finding is a follow-up or not a problem; ending review"
+
+private[review] val SinglePassMessage: String =
+  "Fixes applied; not reviewing again"
+
+/** Warn that the gates with a finding in `open`, if any, still fail: the
+  * enclosing stage is about to commit a tree that later tasks build on.
+  */
+private def warnOfFailingGates(open: List[OpenFinding])(using
+    FlowContext
+): Unit =
+  val failing = open.flatMap(_.gate).distinct
+  if failing.nonEmpty then
+    orca.display(
+      "warning: still failing after the fix turn: " +
+        failing.map(_.describe).mkString(", ") +
+        " — the stage commits with these findings open"
+    )
+
+/** Announce the arbiter's and the fixer's `decisions` by count, whether another
+  * review follows, and `unknownIds`: the ids the fixer named that it was not
+  * handed.
+  */
+private[review] def announceFixTurn(
+    decisions: List[Decision],
+    unknownIds: List[FindingId],
+    reviewersRunNext: Boolean
+)(using FlowContext): Unit =
+  if unknownIds.nonEmpty then
+    orca.display(
+      s"Fixer named ${unknownIds.map(_.value).mkString(", ")}, " +
+        "which it was not handed"
+    )
+  val nextRound =
+    if !reviewersRunNext then ""
+    else if decisions.exists(_.isFix) then "; reviewing again after the fixes"
+    else "; reviewing again to show the reviewers what was rejected"
+  orca.display(
+    s"Fixed ${decisions.count(_.isFix)}, " +
+      s"declined ${decisions.count(_.isDeclined)}, " +
+      s"follow-ups ${decisions.count(_.isFollowUp)}, " +
+      s"not a problem ${decisions.count(_.isNotAProblem)}" +
+      nextRound
+  )

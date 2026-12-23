@@ -13,16 +13,15 @@ private[review] case class RecordedFindings(
     open.exists(_.id == id) || notAProblem.exists(_.id == id)
 
   /** This without the open findings of `gates`, which are about to run and
-    * report afresh. `notAProblem` never holds a gate's finding.
+    * report afresh.
     */
   def withoutGates(gates: Set[GateSource]): RecordedFindings =
     copy(open = open.filterNot(_.gate.exists(gates)))
 
-  /** This updated by each decision's verdict.
-    *
-    * A gate's finding the fixer judged not a problem stays open: only the gate
-    * can clear it. A finding wrongly claimed fixed leaves the record unless it
-    * is reported again.
+  /** This after each of `decisions`. A fixed finding is removed, on the fixer's
+    * word. One judged not a problem is rejected, unless a gate reported it:
+    * only the gate can clear it, so it stays open. After any other verdict the
+    * finding is open, for that verdict's reason.
     */
   def settle(decisions: List[Decision]): RecordedFindings =
     decisions.foldLeft(this)(_.settled(_))
@@ -70,11 +69,10 @@ private[review] object RecordedFindings:
 
   /** What earlier reviews recorded, as what a review starts from.
     *
-    * A check failing in two of them left the same title and location open twice
-    * under one gate: that is one entry, under its first id, its records folded
-    * in order ([[refreshedEntry]]). An unnumbered id ([[OpenFinding.custom]])
-    * is too long for a reviewer to copy, so that entry gets a number, as does
-    * any whose id an entry before it has.
+    * Open findings with the same title, location and gate, such as a check
+    * failing in two reviews, become one under the first id. An unnumbered id
+    * ([[OpenFinding.custom]]) is too long for a reviewer to copy, so that entry
+    * gets a number, as does any whose id an entry before it has.
     */
   def seeds(
       counter: FindingCounter,
@@ -109,9 +107,6 @@ private[review] object RecordedFindings:
       notAProblem = rejected.zip(rejectedIds).map((f, id) => f.copy(id = id))
     )
 
-  /** `ids` in order, with a new one for each that is unnumbered or repeats one
-    * before it.
-    */
   private def distinctIds(
       counter: FindingCounter,
       ids: List[FindingId]
@@ -120,9 +115,8 @@ private[review] object RecordedFindings:
       val keeps = id.number.isDefined && !kept.contains(id)
       kept :+ (if keeps then id else FindingId.next(counter))
 
-  /** `earlier` updated by `latest`, a later record of the same finding:
-    * `latest`, except that a follow-up ([[OpenReason.OutOfScope]]) keeps its
-    * reason, as it is final.
+  /** `latest`, a later record of the same finding, except that a follow-up
+    * keeps its reason, as it is final.
     */
   private def refreshedEntry(
       earlier: OpenFinding,

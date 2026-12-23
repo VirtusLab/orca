@@ -20,7 +20,8 @@ enum ReviewDiff:
     * stages committed.
     *
     * A run whose progress log records no usable commit has no base to diff
-    * against: `reviewAndFixLoop` then says so and returns without reviewing.
+    * against: [[reviewAndFixLoop]] then returns without reviewing, and says why
+    * ([[SkippedReview]]).
     */
   case WholeRun
 

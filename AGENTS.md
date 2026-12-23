@@ -179,7 +179,7 @@ most easily broken:
   imports *and* only where a local holding the fork thunks is typed with the
   impure `() => T` element type: that widening hides the token, so the
   rejection fires there, not at the combinator. The production sites are the
-  reviewer fan-outs of `ReviewLoop` and `reviewOnce`, whose thunk lists are
+  reviewer fan-outs of `ReviewRound` and `reviewOnce`, whose thunk lists are
   typed this way (pinned by `CcNegativeCompileTest`). Everywhere else — user
   flow scripts, examples, the rest of orca — the rule is enforced at runtime only: a `WorkspaceWrite` is bound to
   the thread that minted it, and every gated write calls

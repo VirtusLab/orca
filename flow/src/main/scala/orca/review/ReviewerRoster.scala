@@ -5,8 +5,7 @@ import orca.agents.Agent
 import scala.util.matching.Regex
 
 // The vocabulary `reviewAndFixLoop` and every [[ReviewerSelector]] speak about
-// the configured reviewers. Kept out of `ReviewLoop.scala` so the loop file
-// holds only the loop, and out of capture checking, which none of it needs.
+// the configured reviewers.
 
 /** One reviewer's place in the roster, minted positionally when the roster is
   * built. Keys everything the loop records per reviewer, so two reviewers

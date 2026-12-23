@@ -36,10 +36,8 @@ private[review] object ReviewerTurn:
     * [[SessionEntry]] to pass as `stored` next round. Touches no shared state,
     * so many can run in parallel.
     *
-    * `open` is every finding still open, with its reason, and `notAProblem`
-    * every finding rejected as not a problem; a reviewer joining after round
-    * one gets both too. `round` labels the trace only. The run carries the
-    * `reviewer` cost role ([[ReviewerPrompts.Role]]).
+    * `round` labels the trace only. The run carries the `reviewer` cost role
+    * ([[ReviewerPrompts.Role]]).
     */
   def run(
       e: RosterEntry,

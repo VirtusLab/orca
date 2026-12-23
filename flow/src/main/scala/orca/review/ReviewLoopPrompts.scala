@@ -71,10 +71,6 @@ object ReviewLoopPrompts:
     * sampled against when there is one. The base is sent alongside the diff,
     * never instead of it: it only lets a reviewer read the repo at that commit,
     * and a reviewer with no way to do so is unaffected.
-    *
-    * `open` and `notAProblem` matter for a reviewer first activated after round
-    * one, and for a loop handed an earlier review's record — see
-    * [[reviewAndFixLoop]].
     */
   private[review] def initialReview(
       task: Task,
@@ -155,10 +151,6 @@ object ReviewLoopPrompts:
     * set it has been sent, so `changes` carries only what is new to it —
     * including the base commit, which the initial prompt named and this one
     * therefore doesn't repeat.
-    *
-    * `open` is every finding still open, each with the reason recorded for it,
-    * and `notAProblem` every finding rejected as not a problem — see
-    * [[reviewAndFixLoop]].
     */
   private[review] def reReview(
       changes: ReReviewChanges,
@@ -171,19 +163,10 @@ object ReviewLoopPrompts:
       "openFindings" -> openFindingsBlock(open, notAProblem)
     )
 
-  /** What earlier rounds left behind, as paragraphs after the change set,
-    * carrying their own leading blank line for the same reason as [[baseNote]]:
-    * the findings still open, the follow-ups (open findings decided out of
-    * scope), and the findings rejected as not a problem, by the fixer or at
-    * triage — each part omitted when empty.
-    *
-    * Worded as a record of what happened rather than a verdict on the finding:
-    * showing the recorded reasoning lets a reviewer reassess each earlier
-    * finding and challenge one that still matters — except a follow-up, which
-    * is final.
-    *
-    * Every entry leads with its [[FindingId]]: a reviewer names it in `reopens`
-    * so a re-report is matched to the entry however it is worded.
+  /** What earlier rounds left on record, as paragraphs after the change set,
+    * each with its own leading blank line, as in [[baseNote]]. The recorded
+    * reasons let a reviewer reassess a finding and challenge one that still
+    * matters.
     */
   private def openFindingsBlock(
       open: List[OpenFinding],
@@ -216,16 +199,12 @@ object ReviewLoopPrompts:
       "\n\nIf a reason is wrong, report the finding again, say why, and set " +
       "`reopens` to its id (the text in its brackets)."
 
-  /** One bullet per entry: id, title, where it points, reason — each on one
-    * line.
-    */
   private[review] def openFindingLines(open: List[OpenFinding]): String =
     open
       .map: f =>
         s"- [${f.id.value}] ${entry(f.entryLine)}"
       .mkString("\n")
 
-  /** One bullet per rejected finding: id, title, where it points, reason. */
   private[review] def rejectedFindingLines(
       notAProblem: List[RejectedFinding]
   ): String =

@@ -4,12 +4,8 @@ import orca.json.{JsonData, given}
 import orca.plan.Title
 import orca.util.TextUtil
 
-/** Why a finding is still open when the run ends — one case per way the loops
-  * leave one behind, plus [[OpenReason.Custom]] for what a flow records itself.
-  * [[describe]] is the sentence a reader of the PR body or of the exit block
-  * sees; only [[OpenReason.Declined]], [[OpenReason.OutOfScope]] and
-  * [[OpenReason.NotAProblemButFailing]] take their words from a model, so a run
-  * summary can count the rest by case.
+/** Why a finding is still open when the run ends. [[describe]] is the sentence
+  * shown in the PR body and when a review ends.
   */
 enum OpenReason derives JsonData:
   /** The fixer judged the finding real but could not fix it here, in `text`,
@@ -17,8 +13,8 @@ enum OpenReason derives JsonData:
     */
   case Declined(text: String)
 
-  /** Real but out of scope: triaged as a follow-up by the scope arbiter, whose
-    * reason `text` is. A follow-up, listed apart from the other open findings.
+  /** A follow-up: the scope arbiter judged the finding real but out of scope,
+    * in `text`, its own words.
     */
   case OutOfScope(text: String)
 
@@ -29,16 +25,13 @@ enum OpenReason derives JsonData:
   case CapReached(max: Int)
 
   /** A gate reported it, and the fixer judged it not a problem, in `text`, its
-    * own words. Open until the gate runs again.
+    * own words.
     */
   case NotAProblemButFailing(text: String)
 
   /** A flow's own review policy left it open, in `text`, the flow's words. */
   case Custom(text: String)
 
-  /** An open finding recorded as a follow-up for the user, shown in its own
-    * section rather than with the other open findings.
-    */
   private[orca] def isFollowUp: Boolean = this match
     case OutOfScope(_) => true
     case _             => false
@@ -53,14 +46,8 @@ enum OpenReason derives JsonData:
       s"still failing; the fixer judged it not a problem: $text"
     case Custom(text) => text
 
-/** A finding the run ends without resolving, the reason recorded for it, and
-  * where it points.
-  *
-  * Entries merge across rounds by `id`, so a finding re-reported under another
-  * title is still one entry, and two findings sharing a title stay two.
-  * `location` is what the reviewer that reported it gave, carried here so an
-  * exit rounds later still points at the code; `None` where the reviewer named
-  * no place. `gate` is the gate that reported it, `None` for a finding of a
+/** A finding left unresolved. `location` is `None` when its reporter named no
+  * place. `gate` is the gate that reported it, `None` for a finding of a
   * reviewer or of the flow itself.
   */
 case class OpenFinding(
@@ -70,13 +57,11 @@ case class OpenFinding(
     location: Option[Location],
     gate: Option[GateSource]
 ) derives JsonData:
-  /** A reviewer writes the title, so it can arrive with its own line breaks;
-    * this is the form for a bullet that must not split.
-    */
+  /** The title on one line: a model can write it with line breaks. */
   def titleLine: String = oneLine(title.value)
 
-  /** [[titleLine]] for the reason's prose, which can come from a model, after
-    * the name of the gate that reported the finding, if one did.
+  /** The reason on one line, after the name of the gate, if one reported the
+    * finding.
     */
   def reasonLine: String =
     oneLine(gate.fold("")(g => s"${g.describe}: ") + reason.describe)

@@ -4,14 +4,9 @@ import orca.agents.Announce
 import orca.json.{JsonData, given}
 import orca.util.PromptResource
 
-/** What the fixing agent reports back per fix turn: the findings it fixed in
-  * the code, and the findings it refused, each refusal with a reason — declined
-  * (real, but not fixed here) or not a problem (the finding is wrong).
-  *
-  * The prompt requires every input finding to land in exactly one list, but a
-  * fallible agent forgets or miscopies an id, so the raw reply is never read
-  * directly: [[FixOutcome.decide]] maps it back onto the findings that were
-  * handed out.
+/** The fixer's reply for one fix turn. It should name every finding once, but
+  * an agent can forget or miscopy an id, so read it only through
+  * [[FixOutcome.decide]].
   */
 private[review] case class FixOutcome(
     fixed: List[FindingId],
@@ -20,11 +15,7 @@ private[review] case class FixOutcome(
 ) derives JsonData
 
 private[review] object FixOutcome:
-  /** Silent — the fix loop already announces its outcome ("Fixed N, declined N,
-    * ...") per fix turn; without this, the raw-payload fallback (ADR 0008)
-    * would print the JSON on top of that line, since `FixOutcome` has no other
-    * `Announce` instance to resolve to.
-    */
+  /** Silent: the loop announces each fix turn itself ([[announceFixTurn]]). */
   given Announce[FixOutcome] = Announce.from(_ => "")
 
   /** How the fixer must word its reply for [[decide]] to match it back. Sent

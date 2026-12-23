@@ -50,8 +50,8 @@ Both calls take these parameters:
   [What reviewers see](#what-reviewers-see)
 - `priorReviews`: earlier reviews' `ReviewOutcome`s, usually the per-task
   results. Their open findings and their not-a-problem findings are shown to
-  the reviewers from round one; an open one recorded as failing lint or a check
-  is dropped once a round runs every source it names and none reports it again
+  the reviewers from round one. An open one that lint or a check reported is
+  dropped if this review runs that gate, since the gate reports afresh
 - `fixInstructions`: the fixer's prompt, see
   [Customising prompts](extending.md#customising-prompts)
 - `scopeInstructions`: the scope arbiter's prompt

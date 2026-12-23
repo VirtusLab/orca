@@ -3326,12 +3326,10 @@ class ReviewAndFixTest extends munit.FunSuite:
       s"the lint gate started at ${lintEntry.get()}, not in the first batch"
     )
 
-  test("formatCommands run before every review round (impl + each fix)"):
+  test("formatCommands run before the first round and after each fix turn"):
     val run = freshRun
     import run.given
-    // The formatter appends one line per run. Two review rounds (finding → fix,
-    // then clean) mean it must run twice — once before reviewing the
-    // implementation, once before re-reviewing the fix.
+    // The formatter appends one line per run. One fix turn, so it runs twice.
     val counter = TempDirs.dir() / "fmt-count"
     val reviewer = new FakeAgent(
       name = "r",

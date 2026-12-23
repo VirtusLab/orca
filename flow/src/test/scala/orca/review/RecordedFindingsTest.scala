@@ -86,6 +86,17 @@ class RecordedFindingsTest extends munit.FunSuite:
       List(reviewers.open(OpenReason.Declined("no")), other)
     )
 
+  test("a second rejection replaces the first in place"):
+    val other = reviewers.copy(id = F2).rejected("a style choice")
+    val recorded =
+      RecordedFindings(Nil, List(reviewers.rejected("a false alarm"), other))
+    assertEquals(
+      recorded
+        .settle(List(Decision(reviewers, Verdict.NotAProblem("by design"))))
+        .notAProblem,
+      List(reviewers.rejected("by design"), other)
+    )
+
   test("a rejected finding left open leaves the rejected list"):
     val recorded =
       RecordedFindings(Nil, List(reviewers.rejected("a false alarm")))

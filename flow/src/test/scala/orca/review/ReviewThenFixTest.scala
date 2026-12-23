@@ -164,8 +164,8 @@ class ReviewThenFixTest extends munit.FunSuite:
     )
 
   test("the announcement promises no review of the fixes, because none comes"):
-    // The single pass returns straight after the fix turn, so a line saying
-    // another round follows would be false.
+    // Only the gates would run again, so a line saying the reviewers do would
+    // be false.
     val steps = new ReviewLoopFixture.StepCapture
     val reviewer =
       new FakeAgent("x", outputs = List(ReviewResult(List(finding("a")))))
@@ -229,8 +229,7 @@ class ReviewThenFixTest extends munit.FunSuite:
 
   test("the fixer's edits are formatted before the pass returns"):
     // The formatter appends one line per run: once before the review, once
-    // after the fix turn. No round follows to format those edits, and the
-    // enclosing stage commits them.
+    // after the fix turn.
     val counter = TempDirs.dir() / "fmt-count"
     val reviewer =
       new FakeAgent("x", outputs = List(ReviewResult(List(finding("a")))))
@@ -371,6 +370,10 @@ class ReviewThenFixTest extends munit.FunSuite:
       steps.messages.exists(
         _.startsWith("warning: still failing after the fix turn: lint —")
       ),
+      steps.messages.mkString("\n")
+    )
+    assert(
+      steps.messages.contains(SinglePassMessage),
       steps.messages.mkString("\n")
     )
 
@@ -743,19 +746,6 @@ class ReviewThenFixTest extends munit.FunSuite:
         ),
         Nil
       )
-    )
-
-  test("a failure rejected on both fix turns that still fails is only open"):
-    val at10 = List(titledAt("lint broke", 10))
-    val rejectsLint =
-      noVerdicts.copy(notAProblem = List("lint broke" -> "a false alarm"))
-    val result = lintPass(
-      lintReports = List(at10, at10),
-      fixTurns = List(rejectsLint.copy(fixed = List("a")), rejectsLint)
-    )
-    assertEquals(
-      (result.openFindings.map(_.reason), result.notAProblem),
-      (List(OpenReason.NotAProblemButFailing("a false alarm")), Nil)
     )
 
   test("a finding the second fix turn declines keeps its reason"):

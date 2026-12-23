@@ -8,12 +8,8 @@ import orca.plan.Task
 import orca.review.diff.{DiffCoverage, DiffText}
 import orca.util.PromptResource
 
-/** What the scope arbiter is handed: its instructions, the user's request, the
-  * task under review, the change set as of now and how far back it reaches —
-  * what tells a regression from a problem the code already had — the findings
-  * already recorded as open or follow-ups, which a new one may repeat, those
-  * rejected as not a problem, whose reasons a new one may dispute, and the
-  * reviewers' new findings to triage.
+/** What the scope arbiter is handed. `findings` are the reviewers' new ones, to
+  * triage; one may repeat an entry of `open`, or dispute one of `notAProblem`.
   */
 private[review] case class ScopeRequest(
     instructions: String,

@@ -3,7 +3,7 @@ package orca.review
 /** [[FixOutcome.decide]]'s rules, exercised directly: the loop only ever sees
   * the decisions.
   */
-class FixOutcomeReconcileTest extends munit.FunSuite:
+class FixOutcomeDecideTest extends munit.FunSuite:
 
   private val F1 = FindingId("F1")
   private val F2 = FindingId("F2")

@@ -67,14 +67,14 @@ use, the session is primed with the plan's brief, and if the harness loses the
 conversation, it is started again from that seed. [Talking to
 agents](talking-to-agents.md) describes sessions in detail.
 
-`reviewThenFix` runs one review round followed by one fix turn. It returns the
-findings that it left open and those rejected as not a problem, so
+`reviewThenFix` runs the reviewers once and has their findings fixed. It returns
+the findings that it left open and those rejected as not a problem, so
 that the final review below can be told about both. See [Review and fix
 loops](review.md) for how reviewers are picked, and how format and lint run.
 
 ## The final review
 
-Each task ran only one review round, so nobody has checked the fixes
+The reviewers ran only once per task, so nobody has checked the fixes
 themselves. The final review loops over the whole change until the reviewers
 are satisfied:
 
