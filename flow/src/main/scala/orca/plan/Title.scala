@@ -8,10 +8,9 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
 import sttp.tapir.Schema
 
 /** Short user-facing label for a `Plan.Task` or `ReviewFinding` — the one-line
-  * tag rendered in the event log, shown in the `## Task: …` markdown header,
-  * and echoed by the fixing agent to say which one it addressed. Opaque over
-  * `String` so the compiler rejects accidental mixing with `description`,
-  * `reason`, or raw user input.
+  * tag rendered in the event log and shown in the `## Task: …` markdown header.
+  * Opaque over `String` so the compiler rejects accidental mixing with
+  * `description`, `reason`, or raw user input.
   */
 opaque type Title = String
 

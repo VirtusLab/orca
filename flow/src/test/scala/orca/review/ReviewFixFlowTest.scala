@@ -1,7 +1,6 @@
 package orca.review
 
 import orca.testkit.Effects.given
-import orca.plan.Title
 import orca.events.{EventDispatcher, OrcaEvent, OrcaListener}
 
 import java.util.concurrent.atomic.AtomicReference
@@ -37,9 +36,9 @@ class ReviewFixFlowTest extends munit.FunSuite:
     val coder = new FakeAgent(
       name = "coder",
       outputs = List(
-        FixOutcome(
+        FixReply(
           fixed = Nil,
-          declined = List(RefusedFinding(Title("real problem"), "trade-off")),
+          declined = List("real problem" -> "trade-off"),
           notAProblem = Nil
         )
       )
@@ -80,8 +79,8 @@ class ReviewFixFlowTest extends munit.FunSuite:
     val coder = new FakeAgent(
       name = "fixer",
       outputs = List.fill(20)(
-        FixOutcome(
-          fixed = List(Title("never ends")),
+        FixReply(
+          fixed = List("never ends"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -107,7 +106,7 @@ class ReviewFixFlowTest extends munit.FunSuite:
     def review(title: String): List[FindingId] =
       reviewAndFixLoop(
         coderSession = ReviewLoopFixture.coderSession(
-          new FakeAgent("coder", outputs = List(FixOutcome(Nil, Nil, Nil)))
+          new FakeAgent("coder", outputs = List(FixReply(Nil, Nil, Nil)))
         ),
         reviewers = List(
           asReviewer(

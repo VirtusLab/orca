@@ -18,8 +18,8 @@ case class Location(file: String, line: Option[Int]) derives JsonData:
   * the fixing agent. The split mirrors `Plan.Task`'s title/description pair so
   * flow scripts handling findings and tasks share field names.
   *
-  * `reopens` names the still-open finding this one reports again, by the id the
-  * reviewer was shown for it; `None` for a new finding.
+  * `reopens` names the open or rejected finding this one reports again, by the
+  * id the reviewer was shown for it; `None` for a new finding.
   */
 case class ReviewFinding(
     title: Title,
@@ -30,9 +30,7 @@ case class ReviewFinding(
 ) derives JsonData:
   private[review] def defect: Defect = Defect.of(title, location)
 
-/** A title, or a fixer's echo of one, in the form compared case- and
-  * whitespace-insensitively.
-  */
+/** A title in the form compared case- and whitespace-insensitively. */
 private[review] def normalisedTitle(text: String): String =
   text.trim.toLowerCase(java.util.Locale.ROOT).replaceAll("\\s+", " ")
 

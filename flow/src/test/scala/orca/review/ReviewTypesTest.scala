@@ -114,7 +114,7 @@ class ReviewTypesTest extends munit.FunSuite:
         coverage = orca.review.diff.DiffCoverage.Since(
           orca.gitref.CommitHash.from("abc1234").get
         ),
-        recorded = Nil,
+        open = Nil,
         notAProblem = Nil,
         findings = findings
       )
@@ -140,7 +140,7 @@ class ReviewTypesTest extends munit.FunSuite:
         task = orca.plan.Task(Title("add a widget"), ""),
         changeSet = orca.review.diff.DiffText.Inline(""),
         coverage = orca.review.diff.DiffCoverage.Fixed,
-        recorded = Nil,
+        open = Nil,
         notAProblem = Nil,
         findings = Nil
       )
@@ -175,6 +175,7 @@ class ReviewTypesTest extends munit.FunSuite:
       skipped = Some(SkippedReview.NoStartingCommit),
       notAProblem = List(
         RejectedFinding(
+          FindingId("F1"),
           Title("Rename foo"),
           Some(Location("src/main/Foo.scala", Some(3))),
           "foo is the public name"

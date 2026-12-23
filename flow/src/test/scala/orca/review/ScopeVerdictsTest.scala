@@ -6,16 +6,16 @@ class ScopeVerdictsTest extends munit.FunSuite:
   private val asked: List[IdentifiedFinding] =
     reported(List(finding("cache"), finding("retry")))
 
-  private def ruling(title: String, reason: String): ScopeRuling =
-    ScopeRuling(Title(title), reason)
+  private def ruling(id: String, reason: String): ScopeRuling =
+    ScopeRuling(FindingId(id), reason)
 
   test("a finding ruled both ways is fixed now, not a follow-up"):
     val verdicts = ScopeVerdicts.resolve(
       asked.take(1),
       ScopeRulings(
         project = "a project",
-        followUp = List(ruling("F1 cache", "not asked for")),
-        fixNow = List(ruling("F1 cache", "the request needs it")),
+        followUp = List(ruling("F1", "not asked for")),
+        fixNow = List(ruling("F1", "the request needs it")),
         drop = Nil
       )
     )
@@ -29,7 +29,7 @@ class ScopeVerdictsTest extends munit.FunSuite:
       asked,
       ScopeRulings(
         project = "a project",
-        followUp = List(ruling("F1 cache", "not asked for")),
+        followUp = List(ruling("F1", "not asked for")),
         fixNow = Nil,
         drop = Nil
       )
@@ -44,8 +44,8 @@ class ScopeVerdictsTest extends munit.FunSuite:
       asked,
       ScopeRulings(
         project = "a project",
-        followUp = List(ruling("F1 cache", "not asked for")),
-        fixNow = List(ruling("F2 retry", "asked for")),
+        followUp = List(ruling("F1", "not asked for")),
+        fixNow = List(ruling("F2", "asked for")),
         drop = Nil
       )
     )
@@ -54,14 +54,14 @@ class ScopeVerdictsTest extends munit.FunSuite:
       List((FindingId("F1"), OpenReason.OutOfScope("not asked for")))
     )
 
-  test("the summary names a finding with no ruling and an unmatched ruling"):
+  test("the summary names a finding with no ruling and an unknown id"):
     val verdicts = ScopeVerdicts.resolve(
       asked,
       ScopeRulings(
         project = "a project",
         followUp = List(
-          ruling("F1 cache", "not asked for"),
-          ruling("F9 ghost", "no idea")
+          ruling("F1", "not asked for"),
+          ruling("F9", "no idea")
         ),
         fixNow = Nil,
         drop = Nil
@@ -70,8 +70,7 @@ class ScopeVerdictsTest extends munit.FunSuite:
     assertEquals(
       verdicts.summary,
       "Scope arbiter: 1 to fix now, 1 follow-ups, 0 not a problem; " +
-        "gave no ruling on retry; named F9 ghost, which matched no " +
-        "finding it was asked about"
+        "gave no ruling on retry; named F9, which it was not asked about"
     )
 
   test("a finding ruled dropped is rejected with the reason"):
@@ -80,8 +79,8 @@ class ScopeVerdictsTest extends munit.FunSuite:
       ScopeRulings(
         project = "a project",
         followUp = Nil,
-        fixNow = List(ruling("F2 retry", "asked for")),
-        drop = List(ruling("F1 cache", "duplicate of retry"))
+        fixNow = List(ruling("F2", "asked for")),
+        drop = List(ruling("F1", "duplicate of retry"))
       )
     )
     assertEquals(
@@ -89,6 +88,7 @@ class ScopeVerdictsTest extends munit.FunSuite:
       (
         List(
           RejectedFinding(
+            FindingId("F1"),
             Title("cache"),
             None,
             "duplicate of retry"
@@ -103,9 +103,9 @@ class ScopeVerdictsTest extends munit.FunSuite:
       asked.take(1),
       ScopeRulings(
         project = "a project",
-        followUp = List(ruling("F1 cache", "not asked for")),
+        followUp = List(ruling("F1", "not asked for")),
         fixNow = Nil,
-        drop = List(ruling("F1 cache", "not worth a follow-up"))
+        drop = List(ruling("F1", "not worth a follow-up"))
       )
     )
     assertEquals(

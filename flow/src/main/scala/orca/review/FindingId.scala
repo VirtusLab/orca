@@ -10,7 +10,7 @@ import orca.runlog.FindingCounter
 import sttp.tapir.Schema
 
 /** The run's name for one finding, `F<n>`, stable across rounds and reviews: a
-  * reviewer re-reporting an open finding names its id in
+  * reviewer re-reporting a finding it was shown names its id in
   * [[ReviewFinding.reopens]], so a reworded title is still the same finding,
   * and two findings sharing a title stay two. A flow's own open findings
   * ([[OpenFinding.custom]]) carry unnumbered ids, until a review they seed

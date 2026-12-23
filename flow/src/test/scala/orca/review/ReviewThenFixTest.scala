@@ -34,8 +34,8 @@ class ReviewThenFixTest extends munit.FunSuite:
       new FakeAgent(
         "coder",
         outputs = List(
-          FixOutcome(
-            fixed = List(Title("a")),
+          FixReply(
+            fixed = List("a"),
             declined = Nil,
             notAProblem = Nil
           )
@@ -86,9 +86,9 @@ class ReviewThenFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       name = "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("real")),
-          declined = List(RefusedFinding(Title("nit"), "deliberate")),
+        FixReply(
+          fixed = List("real"),
+          declined = List("nit" -> "deliberate"),
           notAProblem = Nil
         )
       )
@@ -129,7 +129,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       new FakeAgent(
         "coder",
         outputs = List(
-          FixOutcome(
+          FixReply(
             fixed = Nil,
             declined = Nil,
             notAProblem = Nil
@@ -165,8 +165,8 @@ class ReviewThenFixTest extends munit.FunSuite:
       new FakeAgent(
         "coder",
         outputs = List(
-          FixOutcome(
-            fixed = List(Title("a")),
+          FixReply(
+            fixed = List("a"),
             declined = Nil,
             notAProblem = Nil
           )
@@ -199,8 +199,8 @@ class ReviewThenFixTest extends munit.FunSuite:
       new FakeAgent(
         "coder",
         outputs = List(
-          FixOutcome(
-            fixed = List(Title("a")),
+          FixReply(
+            fixed = List("a"),
             declined = Nil,
             notAProblem = Nil
           )
@@ -230,8 +230,8 @@ class ReviewThenFixTest extends munit.FunSuite:
       new FakeAgent(
         "coder",
         outputs = List(
-          FixOutcome(
-            fixed = List(Title("a")),
+          FixReply(
+            fixed = List("a"),
             declined = Nil,
             notAProblem = Nil
           )
@@ -273,13 +273,13 @@ class ReviewThenFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("a")),
+        FixReply(
+          fixed = List("a"),
           declined = Nil,
           notAProblem = Nil
         ),
-        FixOutcome(
-          fixed = List(Title("lint broke")),
+        FixReply(
+          fixed = List("lint broke"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -327,13 +327,13 @@ class ReviewThenFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("a")),
+        FixReply(
+          fixed = List("a"),
           declined = Nil,
           notAProblem = Nil
         ),
-        FixOutcome(
-          fixed = List(Title("lint broke")),
+        FixReply(
+          fixed = List("lint broke"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -381,12 +381,12 @@ class ReviewThenFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("a")),
-          declined = List(RefusedFinding(Title("lint broke"), "not mine")),
+        FixReply(
+          fixed = List("a"),
+          declined = List("lint broke" -> "not mine"),
           notAProblem = Nil
         ),
-        FixOutcome(
+        FixReply(
           fixed = Nil,
           declined = Nil,
           notAProblem = Nil
@@ -420,11 +420,10 @@ class ReviewThenFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("a")),
+        FixReply(
+          fixed = List("a"),
           declined = Nil,
-          notAProblem =
-            List(RefusedFinding(Title("false alarm"), "handled in B"))
+          notAProblem = List("false alarm" -> "handled in B")
         )
       )
     )
@@ -441,6 +440,7 @@ class ReviewThenFixTest extends munit.FunSuite:
         Nil,
         List(
           RejectedFinding(
+            FindingId("F2"),
             Title("false alarm"),
             Some(Location("A.scala", Some(3))),
             "handled in B"
@@ -462,11 +462,10 @@ class ReviewThenFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
+        FixReply(
           fixed = Nil,
           declined = Nil,
-          notAProblem =
-            List(RefusedFinding(Title("lint broke"), "a false alarm"))
+          notAProblem = List("lint broke" -> "a false alarm")
         )
       )
     )
@@ -493,8 +492,8 @@ class ReviewThenFixTest extends munit.FunSuite:
       )
     )
 
-  private val noVerdicts: FixOutcome =
-    FixOutcome(fixed = Nil, declined = Nil, notAProblem = Nil)
+  private val noVerdicts: FixReply =
+    FixReply(fixed = Nil, declined = Nil, notAProblem = Nil)
 
   private def titledAt(title: String, line: Int): ReviewFinding =
     finding(title).copy(location = Some(Location("A.scala", Some(line))))
@@ -504,7 +503,7 @@ class ReviewThenFixTest extends munit.FunSuite:
     */
   private def lintPass(
       lintReports: List[List[ReviewFinding]],
-      fixTurns: List[FixOutcome],
+      fixTurns: List[FixReply],
       scopeArbiter: orca.agents.Agent[?] = fixNowArbiter
   ): OpenFindings =
     val run = runPicking(picking("x"))
@@ -529,16 +528,15 @@ class ReviewThenFixTest extends munit.FunSuite:
 
   test("a lint finding skips triage"):
     val scopeArbiter = arbiter(
-      ScopeRulings(
-        project = "a project",
+      TriageReply(
         followUp = Nil,
-        fixNow = List(ScopeRuling(Title("a"), "asked for")),
+        fixNow = List("a" -> "asked for"),
         drop = Nil
       )
     )
     val _ = lintPass(
       lintReports = List(List(titledAt("typo", 4)), Nil),
-      fixTurns = List(noVerdicts.copy(fixed = List(Title("a"), Title("typo")))),
+      fixTurns = List(noVerdicts.copy(fixed = List("a", "typo"))),
       scopeArbiter = scopeArbiter.agent
     )
     val sent = scopeArbiter.seenPrompts.headOption.getOrElse("")
@@ -599,10 +597,10 @@ class ReviewThenFixTest extends munit.FunSuite:
       lintReports = List(typo, typo, Nil),
       fixTurns = List(
         noVerdicts.copy(
-          fixed = List(Title("a")),
-          declined = List(RefusedFinding(Title("typo"), "no access"))
+          fixed = List("a"),
+          declined = List("typo" -> "no access")
         ),
-        noVerdicts.copy(fixed = List(Title("typo")))
+        noVerdicts.copy(fixed = List("typo"))
       )
     )
     assertEquals(result.findings, Nil)
@@ -615,9 +613,7 @@ class ReviewThenFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       List(
-        noVerdicts.copy(notAProblem =
-          List(RefusedFinding(Title("a"), "a false alarm"))
-        )
+        noVerdicts.copy(notAProblem = List("a" -> "a false alarm"))
       )
     )
     val result = reviewThenFix(
@@ -629,7 +625,12 @@ class ReviewThenFixTest extends munit.FunSuite:
     )
     assertEquals(
       (result.findings, result.notAProblem),
-      (Nil, List(RejectedFinding(Title("a"), None, "a false alarm")))
+      (
+        Nil,
+        List(
+          RejectedFinding(FindingId("F1"), Title("a"), None, "a false alarm")
+        )
+      )
     )
 
   test("a re-check overrides only the rejection it still reports"):
@@ -642,26 +643,20 @@ class ReviewThenFixTest extends munit.FunSuite:
       ),
       fixTurns = List(
         noVerdicts.copy(
-          fixed = List(Title("a")),
+          fixed = List("a"),
           notAProblem = List(
-            RefusedFinding(Title("lint broke"), "a false alarm"),
-            RefusedFinding(Title("lint broke badly"), "also a false alarm")
+            "lint broke" -> "a false alarm",
+            "lint broke badly" -> "also a false alarm"
           )
         ),
         noVerdicts
       )
     )
     assertEquals(
-      (result.findings.map(_.reason), result.notAProblem),
+      (result.findings.map(_.reason), result.notAProblem.map(_.title)),
       (
         List(OpenReason.StillFailing(List(GateSource.Lint))),
-        List(
-          RejectedFinding(
-            Title("lint broke badly"),
-            Some(Location("A.scala", Some(20))),
-            "also a false alarm"
-          )
-        )
+        List(Title("lint broke badly"))
       )
     )
 
@@ -671,11 +666,10 @@ class ReviewThenFixTest extends munit.FunSuite:
       lintReports = List(at10, at10, Nil),
       fixTurns = List(
         noVerdicts.copy(
-          fixed = List(Title("a")),
-          notAProblem =
-            List(RefusedFinding(Title("lint broke"), "a false alarm"))
+          fixed = List("a"),
+          notAProblem = List("lint broke" -> "a false alarm")
         ),
-        noVerdicts.copy(fixed = List(Title("lint broke")))
+        noVerdicts.copy(fixed = List("lint broke"))
       )
     )
     assertEquals(result.notAProblem, Nil)
@@ -683,16 +677,14 @@ class ReviewThenFixTest extends munit.FunSuite:
   test("a rejection the gate-scoped fix turn rejects again is listed once"):
     val at10 = List(titledAt("lint broke", 10))
     val result = lintPass(
-      lintReports = List(at10, at10, List(titledAt("lint broke", 11))),
+      lintReports = List(at10, at10, Nil),
       fixTurns = List(
         noVerdicts.copy(
-          fixed = List(Title("a")),
-          notAProblem =
-            List(RefusedFinding(Title("lint broke"), "a false alarm"))
+          fixed = List("a"),
+          notAProblem = List("lint broke" -> "a false alarm")
         ),
         noVerdicts.copy(
-          notAProblem =
-            List(RefusedFinding(Title("lint broke"), "still a false alarm"))
+          notAProblem = List("lint broke" -> "still a false alarm")
         )
       )
     )
@@ -701,15 +693,16 @@ class ReviewThenFixTest extends munit.FunSuite:
       List("still a false alarm")
     )
 
-  test("a re-check at another line keeps the rejection"):
+  test(
+    "a rejected failure still reported at another line is open, not rejected"
+  ):
     val atLine11 = List(titledAt("lint broke", 11))
     val result = lintPass(
       lintReports = List(List(titledAt("lint broke", 10)), atLine11, atLine11),
       fixTurns = List(
         noVerdicts.copy(
-          fixed = List(Title("a")),
-          notAProblem =
-            List(RefusedFinding(Title("lint broke"), "a false alarm"))
+          fixed = List("a"),
+          notAProblem = List("lint broke" -> "a false alarm")
         ),
         noVerdicts
       )
@@ -717,7 +710,7 @@ class ReviewThenFixTest extends munit.FunSuite:
     assertEquals(
       (
         result.findings.map(f => (f.location, f.reason)),
-        result.notAProblem.map(_.location)
+        result.notAProblem
       ),
       (
         List(
@@ -726,9 +719,33 @@ class ReviewThenFixTest extends munit.FunSuite:
             OpenReason.StillFailing(List(GateSource.Lint))
           )
         ),
-        List(Some(Location("A.scala", Some(10))))
+        Nil
       )
     )
+
+  test("a failure rejected on both fix turns that still fails is only open"):
+    val at10 = List(titledAt("lint broke", 10))
+    val rejectsLint =
+      noVerdicts.copy(notAProblem = List("lint broke" -> "a false alarm"))
+    val result = lintPass(
+      lintReports = List(at10, at10, at10),
+      fixTurns = List(rejectsLint.copy(fixed = List("a")), rejectsLint)
+    )
+    assertEquals(
+      (result.findings.map(_.reason), result.notAProblem),
+      (List(OpenReason.StillFailing(List(GateSource.Lint))), Nil)
+    )
+
+  test("a finding the gate-scoped fix turn declines keeps its id"):
+    val typo = List(titledAt("typo", 4))
+    val result = lintPass(
+      lintReports = List(Nil, typo, typo),
+      fixTurns = List(
+        noVerdicts.copy(fixed = List("a")),
+        noVerdicts.copy(declined = List("typo" -> "no access"))
+      )
+    )
+    assertEquals(result.findings.map(_.id), List(FindingId("F2")))
 
   test("the last re-check overrides a gate-scoped rejection"):
     val result = lintPass(
@@ -738,11 +755,11 @@ class ReviewThenFixTest extends munit.FunSuite:
         List(titledAt("typo", 4))
       ),
       fixTurns = List(
-        noVerdicts.copy(fixed = List(Title("a"))),
+        noVerdicts.copy(fixed = List("a")),
         noVerdicts.copy(
           notAProblem = List(
-            RefusedFinding(Title("typo"), "intended"),
-            RefusedFinding(Title("nit"), "a style choice")
+            "typo" -> "intended",
+            "nit" -> "a style choice"
           )
         )
       )
@@ -753,6 +770,7 @@ class ReviewThenFixTest extends munit.FunSuite:
         List(OpenReason.StillFailing(List(GateSource.Lint))),
         List(
           RejectedFinding(
+            FindingId("F3"),
             Title("nit"),
             Some(Location("A.scala", Some(8))),
             "a style choice"
@@ -787,13 +805,13 @@ class ReviewThenFixTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("a")),
+        FixReply(
+          fixed = List("a"),
           declined = Nil,
           notAProblem = Nil
         ),
-        FixOutcome(
-          fixed = List(Title("lint broke")),
+        FixReply(
+          fixed = List("lint broke"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -828,8 +846,8 @@ class ReviewThenFixTest extends munit.FunSuite:
       new FakeAgent(
         "coder",
         outputs = List(
-          FixOutcome(
-            fixed = List(Title("a")),
+          FixReply(
+            fixed = List("a"),
             declined = Nil,
             notAProblem = Nil
           )

@@ -334,7 +334,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         task = Task(Title("t"), ""),
         changeSet = DiffText.Inline(""),
         coverage = DiffCoverage.Fixed,
-        recorded = Nil,
+        open = Nil,
         notAProblem = Nil,
         findings = Nil
       )
@@ -343,17 +343,6 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     fields.foreach: field =>
       assert(schema.contains(s"\"$field\""), s"$field missing from $schema")
       assert(text.contains(s"`$field`"), s"$field missing from: $text")
-
-  test("a replaced fix brief still asks which alternative was taken"):
-    assert(
-      TextUtil
-        .collapseWhitespace(fixRequestText("custom brief"))
-        .contains(
-          "Where a finding's suggestion offers alternatives (\"do X, or " +
-            "document why Y is safe\"), say which one you took, after the " +
-            "title"
-        )
-    )
 
   test("a replaced selection brief still says how to name reviewers"):
     val text = summon[AgentInput[ReviewerSelectionRequest]].serialize(
@@ -409,10 +398,11 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
       prompt
     )
 
-  test("a not-a-problem entry shows its title, location and reason, no id"):
+  test("a not-a-problem entry shows its id, title, location and reason"):
     val prompt = reRendered(
       notAProblem = List(
         RejectedFinding(
+          FindingId("F1"),
           Title("null check missing"),
           Some(Location("Foo.scala", Some(7))),
           "the caller never passes null"
@@ -422,45 +412,30 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     assert(
       prompt.contains(
         "These findings were closed, each with its reason: " +
-          "- null check missing (at Foo.scala:7): the " +
+          "- [F1] null check missing (at Foo.scala:7): the " +
           "caller never passes null"
       ),
       prompt
     )
-    assert(!prompt.contains("- ["), prompt)
 
-  test("a rejection re-reported as an open entry's defect reopens it"):
+  test("a reviewer is told to dispute a rejection by its id"):
     val prompt = reRendered(
-      open = List(
-        OpenFinding(
-          FindingId("F2"),
+      notAProblem = List(
+        RejectedFinding(
+          FindingId("F1"),
           Title("null check"),
-          OpenReason.OutOfScope("later"),
-          None
+          None,
+          "never null"
         )
-      ),
-      notAProblem =
-        List(RejectedFinding(Title("null check"), None, "never null"))
+      )
     )
     assert(
-      prompt.contains("- [F2] null check: later") &&
-        prompt.contains("- null check: never null") &&
-        TextUtil
-          .collapseWhitespace(prompt)
-          .contains(
-            "under the id of an open entry above if it is the same defect, " +
-              "otherwise as a new finding."
-          ),
+      prompt.contains(
+        "If a reason is wrong, report the finding again, say why, and set " +
+          "`reopens` to its id"
+      ),
       prompt
     )
-
-  test("with no open entries, a rejection's text mentions none"):
-    val prompt = reRendered(
-      notAProblem =
-        List(RejectedFinding(Title("null check"), None, "never null"))
-    )
-    assert(prompt.contains("report the finding again and say why."), prompt)
-    assert(!prompt.contains("open entry"), prompt)
 
   test("the no-sections prompt tells the reviewer to read the files"):
     val prompt = ReviewLoopPrompts.reReview(
