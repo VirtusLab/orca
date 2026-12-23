@@ -160,10 +160,10 @@ class ReviewTypesTest extends munit.FunSuite:
         .contains("\n  |a| b|")
     )
 
-  test("OpenFindings round-trips through JSON"):
+  test("ReviewOutcome round-trips through JSON"):
     // A stage result a resume replays and the PR body then reads back, over
     // opaque `FindingId` and `Title`.
-    val original = OpenFindings(
+    val original = ReviewOutcome(
       List(
         OpenFinding(
           FindingId("F1"),
@@ -182,6 +182,6 @@ class ReviewTypesTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      readFromString[OpenFindings](writeToString(original)),
+      readFromString[ReviewOutcome](writeToString(original)),
       original
     )

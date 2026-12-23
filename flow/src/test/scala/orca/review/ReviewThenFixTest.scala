@@ -49,7 +49,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       task = titled("do the thing"),
       scopeArbiter = Some(fixNowArbiter)
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
     assertEquals(reviewer.seenSessions.size, 1)
     assertEquals(coder.seenSessions.size, 1)
 
@@ -64,7 +64,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       reviewers = List(asReviewer(reviewer)),
       task = titled("do the thing")
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
     assert(
       coder.seenSessions.isEmpty,
       "the fixer must not run on a clean review"
@@ -102,7 +102,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       scopeArbiter = Some(fixNowArbiter)
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F2"),
@@ -145,7 +145,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       scopeArbiter = Some(fixNowArbiter)
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(FindingId("F1"), Title("a"), OpenReason.NoFixes, None)
       )
@@ -294,7 +294,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       scopeArbiter = Some(fixNowArbiter),
       lint = Configured.Use(Lint(List(s"test -f '$flag'"), lintAgent.agent))
     )
-    assertEquals(result, OpenFindings.empty)
+    assertEquals(result, ReviewOutcome.empty)
     assertEquals(coder.seenSessions.size, 2)
     assert(
       !steps.messages.exists(_.startsWith("warning: still failing")),
@@ -347,7 +347,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       lint = Configured.Use(Lint(List("false"), lintAgent.agent))
     )
     assertEquals(
-      result.findings,
+      result.openFindings,
       List(
         OpenFinding(
           FindingId("F3"),
@@ -401,7 +401,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       lint = Configured.Use(Lint(List("false"), lintAgent.agent))
     )
     assertEquals(
-      result.findings.map(f => (f.title, f.reason)),
+      result.openFindings.map(f => (f.title, f.reason)),
       List(
         (Title("lint broke"), OpenReason.StillFailing(List(GateSource.Lint)))
       )
@@ -436,7 +436,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       lint = Configured.Off
     )
     assertEquals(
-      (result.findings, result.notAProblem),
+      (result.openFindings, result.notAProblem),
       (
         Nil,
         List(
@@ -478,7 +478,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       lint = Configured.Use(Lint(List("false"), lintAgent.agent))
     )
     assertEquals(
-      (result.findings, result.notAProblem),
+      (result.openFindings, result.notAProblem),
       (
         List(
           OpenFinding(
@@ -506,7 +506,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       lintReports: List[List[ReviewFinding]],
       fixTurns: List[FixOutcome],
       scopeArbiter: orca.agents.Agent[?] = fixNowArbiter
-  ): OpenFindings =
+  ): ReviewOutcome =
     val run = runPicking(picking("x"))
     import run.given
     val reviewer =
@@ -605,7 +605,7 @@ class ReviewThenFixTest extends munit.FunSuite:
         noVerdicts.copy(fixed = List(Title("typo")))
       )
     )
-    assertEquals(result.findings, Nil)
+    assertEquals(result.openFindings, Nil)
 
   test("a single pass whose fixer only rejects returns the rejection"):
     val run = runPicking(picking("x"))
@@ -628,7 +628,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       lint = Configured.Off
     )
     assertEquals(
-      (result.findings, result.notAProblem),
+      (result.openFindings, result.notAProblem),
       (Nil, List(RejectedFinding(Title("a"), None, "a false alarm")))
     )
 
@@ -652,7 +652,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      (result.findings.map(_.reason), result.notAProblem),
+      (result.openFindings.map(_.reason), result.notAProblem),
       (
         List(OpenReason.StillFailing(List(GateSource.Lint))),
         List(
@@ -716,7 +716,7 @@ class ReviewThenFixTest extends munit.FunSuite:
     )
     assertEquals(
       (
-        result.findings.map(f => (f.location, f.reason)),
+        result.openFindings.map(f => (f.location, f.reason)),
         result.notAProblem.map(_.location)
       ),
       (
@@ -748,7 +748,7 @@ class ReviewThenFixTest extends munit.FunSuite:
       )
     )
     assertEquals(
-      (result.findings.map(_.reason), result.notAProblem),
+      (result.openFindings.map(_.reason), result.notAProblem),
       (
         List(OpenReason.StillFailing(List(GateSource.Lint))),
         List(

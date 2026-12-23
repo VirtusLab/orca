@@ -551,7 +551,7 @@ screen output and the PR body:
   An open finding, final: never handed to the fixer, and listed in its own
   "Follow-ups" PR section.
 - **not a problem** (`FixOutcome.notAProblem`, `ScopeRulings.drop`,
-  `RejectedFinding`, `OpenFindings.notAProblem`) — the fixer judged a finding
+  `RejectedFinding`, `ReviewOutcome.notAProblem`) — the fixer judged a finding
   wrong, or the scope arbiter closed it before the fixer saw it: a duplicate,
   wrong, or not worth a follow-up. Resolved, so not an open finding and never in
   the PR; later rounds' reviewers are shown it and may report it again. It has
@@ -559,17 +559,21 @@ screen output and the PR body:
   separate open entry for the same defect. A lint or check finding rejected on
   the fix turn that ends the review stays open
   (`OpenReason.NotAProblemButFailing`): no gate run since has cleared it.
-- **open finding** (`OpenFinding`, `OpenFindings`) — a finding the run ends
-  without resolving, paired with an `OpenReason`: declined, out of scope, never
-  reported on by the fixer, past the round cap, still failing lint or a check
-  after its fix turn, failing lint or a check the fixer judged not a problem,
-  or recorded by a flow itself (`OpenFinding.custom`).
+- **open finding** (`OpenFinding`, `ReviewOutcome.openFindings`) — a finding
+  the run ends without resolving, paired with an `OpenReason`: declined, out of
+  scope, never reported on by the fixer, past the round cap, still failing lint
+  or a check after its fix turn, failing lint or a check the fixer judged not a
+  problem, or recorded by a flow itself (`OpenFinding.custom`).
   Identified by its `FindingId` (`F<n>`, counted across the whole run by
-  `FindingCounter`), never by its title. This is what
-  `reviewThenFix` and `reviewAndFixLoop` return, what later rounds' reviewers
-  are shown, and what the PR body and the run output list under "Open review
-  findings" and "Follow-ups". A review that could not run at all is
-  `OpenFindings.skipped`, not an open finding.
+  `FindingCounter`), never by its title. This is what `reviewThenFix` and
+  `reviewAndFixLoop` leave open, what later rounds' reviewers are shown, and
+  what the PR body and the run output list under "Open review findings" and
+  "Follow-ups". A review that could not run at all is
+  `ReviewOutcome.skipped`, not an open finding.
+- **review outcome** (`ReviewOutcome`) — what `reviewThenFix` and
+  `reviewAndFixLoop` return: the open findings, the not-a-problem ones, and
+  whether the review was skipped. A value of this type is named after the
+  review (`review`, `taskReviews`, `priorReviews`), not after its open findings.
 
 Don't name the open set after one of its reasons: any such name misreports the
 others. `OpenReason` is where the distinction lives — its `describe` is the only

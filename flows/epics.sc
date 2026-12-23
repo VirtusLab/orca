@@ -61,7 +61,7 @@ flow(OrcaArgs(args)):
     )
 
   // Nothing reviews after this loop, so it gets more fix turns.
-  val openFindings = stage("Final review"):
+  val review = stage("Final review"):
     val finalFixer = codingAgent.session("final-fixer", seed = roadmap.brief)
     reviewAndFixLoop(
       coderSession = finalFixer,
@@ -74,5 +74,5 @@ flow(OrcaArgs(args)):
 
   openPrIfGitHub(
     summarisingAgent = codingAgent,
-    openFindings = openFindings
+    review = review
   )

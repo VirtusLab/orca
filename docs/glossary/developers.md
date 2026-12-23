@@ -21,12 +21,12 @@ map to the code.
   backlog (`ScopeRulings.followUp`); it stays open as `OpenReason.OutOfScope`.
 - **not a problem** — A not-a-problem finding is in `FixOutcome.notAProblem`
   (the fixer's) or `ScopeRulings.drop` (the scope arbiter's) and is returned as
-  a `RejectedFinding` in `OpenFindings.notAProblem`, not as an `OpenFinding`,
+  a `RejectedFinding` in `ReviewOutcome.notAProblem`, not as an `OpenFinding`,
   except where `OpenReason.NotAProblemButFailing` applies.
 - **open finding** — An open finding is an `OpenFinding`, found in
-  `OpenFindings` and paired with an `OpenReason`. It is identified by its
-  `FindingId`, never by its title. A review that could not run at all is
-  `OpenFindings.skipped`, not an open finding.
+  `ReviewOutcome.openFindings` and paired with an `OpenReason`. It is
+  identified by its `FindingId`, never by its title. A review that could not
+  run at all is `ReviewOutcome.skipped`, not an open finding.
 
 Never name the open findings after one of the reasons. `OpenReason.describe` is
 the only place where each reason's prose is written.

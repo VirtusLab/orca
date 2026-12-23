@@ -1,6 +1,5 @@
 package orca.review
 
-import orca.agents.Announce
 import orca.json.{JsonData, given}
 import orca.plan.Title
 
@@ -114,37 +113,3 @@ object OpenFinding:
       OpenReason.Custom(reason),
       location
     )
-
-/** Why a review never ran, so nothing it would have found is in the record. */
-enum SkippedReview derives JsonData:
-  /** The run recorded no starting commit to diff the whole-run review against.
-    */
-  case NoStartingCommit
-
-  def describe: String = this match
-    case NoStartingCommit =>
-      "the run has no usable starting commit to diff against"
-
-/** A review's result: in `findings`, what it left open, one entry per finding
-  * however many rounds reported it; whether the review was skipped — in which
-  * case `findings` holds only what the loop was seeded with; and in
-  * `notAProblem`, the findings rejected as not a problem, for a later loop's
-  * reviewers.
-  */
-case class OpenFindings(
-    findings: List[OpenFinding],
-    skipped: Option[SkippedReview],
-    notAProblem: List[RejectedFinding]
-) derives JsonData:
-  /** No open findings, follow-ups included, and the review ran. `notAProblem`
-    * doesn't count: those findings are resolved, though they still reach the
-    * run output and later reviewers.
-    */
-  def isEmpty: Boolean = findings.isEmpty && skipped.isEmpty
-
-object OpenFindings:
-  val empty: OpenFindings =
-    OpenFindings(Nil, skipped = None, notAProblem = Nil)
-
-  /** Silent — the fix loop prints these itself when it exits. */
-  given Announce[OpenFindings] = Announce.from(_ => "")

@@ -6,7 +6,7 @@ import orca.review.{
   FindingId,
   Location,
   OpenFinding,
-  OpenFindings,
+  ReviewOutcome,
   OpenReason,
   RejectedFinding,
   SkippedReview
@@ -18,7 +18,7 @@ import orca.review.{
 class BodyWithOpenFindingsTest extends FunSuite:
 
   test("each open finding is one bullet with its title and reason"):
-    val open = OpenFindings(
+    val review = ReviewOutcome(
       List(
         OpenFinding(
           FindingId("F1"),
@@ -36,7 +36,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
       skipped = None,
       notAProblem = Nil
     )
-    val rendered = bodyWithOpenFindings("Body", open)
+    val rendered = bodyWithOpenFindings("Body", review)
     assert(rendered.startsWith("Body\n\n## Open review findings\n"), rendered)
     // The lead has to own up to the fixer's declines: the loop returns them in
     // the same list as what stayed open at the cap.
@@ -53,7 +53,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
     // The reviewer that first reported it named the place, and an entry seeded
     // from an earlier loop still carries it — so the PR body can point a reader
     // at the code.
-    val open = OpenFindings(
+    val review = ReviewOutcome(
       List(
         OpenFinding(
           FindingId("F1"),
@@ -65,7 +65,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
       skipped = None,
       notAProblem = Nil
     )
-    val rendered = bodyWithOpenFindings("Body", open)
+    val rendered = bodyWithOpenFindings("Body", review)
     assert(
       rendered.endsWith(
         s"- Null check missing (`src/main/Foo.scala:42`) — " +
@@ -75,7 +75,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
     )
 
   test("a multi-line title and reason are collapsed onto one bullet"):
-    val open = OpenFindings(
+    val review = ReviewOutcome(
       List(
         OpenFinding(
           FindingId("F1"),
@@ -87,17 +87,17 @@ class BodyWithOpenFindingsTest extends FunSuite:
       skipped = None,
       notAProblem = Nil
     )
-    val rendered = bodyWithOpenFindings("Body", open)
+    val rendered = bodyWithOpenFindings("Body", review)
     assert(rendered.endsWith("- Rename foo — out of scope: see plan"), rendered)
 
   test("a skipped review is said, so the PR does not read as reviewed clean"):
-    val open = OpenFindings(
+    val review = ReviewOutcome(
       Nil,
       skipped = Some(SkippedReview.NoStartingCommit),
       notAProblem = Nil
     )
     assertEquals(
-      bodyWithOpenFindings("Body", open),
+      bodyWithOpenFindings("Body", review),
       "Body\n\n## Open review findings\n\n" +
         s"The review did not run: ${SkippedReview.NoStartingCommit.describe}."
     )
@@ -116,12 +116,12 @@ class BodyWithOpenFindingsTest extends FunSuite:
       OpenReason.NoFixes,
       None
     )
-    val open = OpenFindings(
+    val review = ReviewOutcome(
       List(followUp, inScope),
       skipped = None,
       notAProblem = Nil
     )
-    val rendered = bodyWithOpenFindings("Body", open)
+    val rendered = bodyWithOpenFindings("Body", review)
     val (openPart, followUpPart) =
       rendered.splitAt(rendered.indexOf("## Follow-ups"))
     assert(!openPart.contains("Cache the parser"), rendered)
@@ -135,30 +135,31 @@ class BodyWithOpenFindingsTest extends FunSuite:
     )
 
   test("only follow-ups leaves out the Open review findings section"):
-    val open = OpenFindings(List(followUp), skipped = None, notAProblem = Nil)
-    val rendered = bodyWithOpenFindings("Body", open)
+    val review =
+      ReviewOutcome(List(followUp), skipped = None, notAProblem = Nil)
+    val rendered = bodyWithOpenFindings("Body", review)
     assert(rendered.startsWith("Body\n\n## Follow-ups\n"), rendered)
     assert(!rendered.contains("## Open review findings"), rendered)
 
   test("a not-a-problem finding leaves the body unchanged"):
-    val open = OpenFindings(
+    val review = ReviewOutcome(
       Nil,
       skipped = None,
       notAProblem = List(
         RejectedFinding(Title("Rename foo"), None, "foo is the public name")
       )
     )
-    assertEquals(bodyWithOpenFindings("Body", open), "Body")
+    assertEquals(bodyWithOpenFindings("Body", review), "Body")
 
   test("a not-a-problem finding stays out of a rendered section"):
-    val open = OpenFindings(
+    val review = ReviewOutcome(
       List(followUp),
       skipped = None,
       notAProblem = List(
         RejectedFinding(Title("Rename foo"), None, "foo is the public name")
       )
     )
-    val rendered = bodyWithOpenFindings("Body", open)
+    val rendered = bodyWithOpenFindings("Body", review)
     assert(rendered.contains("Cache the parser"), rendered)
     assert(!rendered.contains("Rename foo"), rendered)
     assert(!rendered.contains("foo is the public name"), rendered)

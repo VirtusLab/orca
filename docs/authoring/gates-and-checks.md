@@ -106,5 +106,5 @@ only, pass `lint = Configured.Off`.
 
 `OpenFinding.custom(title, reason, location)` is an open finding that a flow
 records itself, for example when a gate it runs outside the loop still fails.
-Add it to the `OpenFindings` handed to the PR step, or to one passed in
-`priorReviews` so that a loop's reviewers see it.
+Add it to the `openFindings` of the `ReviewOutcome` handed to the PR step, or
+of one passed in `priorReviews` so that a loop's reviewers see it.

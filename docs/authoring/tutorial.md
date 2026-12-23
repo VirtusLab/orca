@@ -79,7 +79,7 @@ themselves. The final review loops over the whole change until the reviewers
 are satisfied:
 
 ```scala
-  val openFindings = stage("Final review"):
+  val review = stage("Final review"):
     val finalFixer = codingAgent.session("final-fixer", seed = plan.brief)
     reviewAndFixLoop(
       coderSession = finalFixer,
@@ -105,7 +105,7 @@ The last step opens a pull request:
 ```scala
   openPrIfGitHub(
     summarisingAgent = codingAgent,
-    openFindings = openFindings
+    review = review
   )
 ```
 

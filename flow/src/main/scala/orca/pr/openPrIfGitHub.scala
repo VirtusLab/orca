@@ -15,7 +15,7 @@ import orca.{
 import orca.agents.Agent
 import orca.events.OrcaEvent
 import orca.progress.ThrowawayBranch
-import orca.review.OpenFindings
+import orca.review.ReviewOutcome
 import orca.tools.{GitHubAvailability, NoDefaultBase, PrHandle, PrReadiness}
 import orca.util.TextUtil
 
@@ -31,18 +31,17 @@ import orca.prelude.NonFatal
   * and a run that still succeeds. A flow that must have its PR calls
   * [[openPrFromBranch]], which throws instead.
   *
-  * Whatever happens to the PR, `openFindings` is also printed to the run output
-  * ([[reportOpenFindings]]) in the sections the PR body gets.
+  * Whatever happens to the PR, what `review` left open is also printed to the
+  * run output ([[reportOpenFindings]]) in the sections the PR body gets.
   *
-  * Parameters are [[openPrFromBranch]]'s, passed straight through —
-  * `openFindings` included, so a PR opened here lists what the run's review
-  * left open the same way. Like [[openPrFromBranch]], this is refused inside a
-  * stage: opening the PR is a top-level step of a flow, and this runs its own
-  * stages.
+  * Parameters are [[openPrFromBranch]]'s, passed straight through — `review`
+  * included, so a PR opened here lists what the run's review left open the same
+  * way. Like [[openPrFromBranch]], this is refused inside a stage: opening the
+  * PR is a top-level step of a flow, and this runs its own stages.
   */
 def openPrIfGitHub(
     summarisingAgent: Agent[?],
-    openFindings: OpenFindings,
+    review: ReviewOutcome,
     title: PrSummary => String = _.title,
     body: PrSummary => String = _.body,
     context: Option[String] = None,
@@ -55,7 +54,7 @@ def openPrIfGitHub(
     host: Host
 ): Option[PrHandle] =
   control.assertAtFlowBody("openPrIfGitHub(...)")
-  reportOpenFindings(openFindings)
+  reportOpenFindings(review)
   lazy val base = git.defaultBase()
   pushThenCreate(
     base = base,
@@ -63,7 +62,7 @@ def openPrIfGitHub(
     title = title,
     // Composed once here, so the open findings reach the body without being
     // threaded through the legs below.
-    body = summary => bodyWithOpenFindings(body(summary), openFindings),
+    body = summary => bodyWithOpenFindings(body(summary), review),
     context = context,
     instructions = instructions,
     readiness = readiness

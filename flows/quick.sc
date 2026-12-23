@@ -13,7 +13,7 @@
 import orca.{*, given}
 
 flow(OrcaArgs(args)):
-  val openFindings = stage("Implement"):
+  val review = stage("Implement"):
     // Seeded, so fix turns after a resume still see the task.
     val session = codingAgent.session("implementer", seed = userPrompt)
     session.run("Implement the task from the seed prompt above.")
@@ -26,5 +26,5 @@ flow(OrcaArgs(args)):
 
   openPrIfGitHub(
     summarisingAgent = codingAgent,
-    openFindings = openFindings
+    review = review
   )

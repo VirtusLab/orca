@@ -13,7 +13,7 @@ import orca.{
 import orca.agents.Agent
 import orca.plan.Title
 import orca.progress.PublishedWork
-import orca.review.{FindingId, OpenFinding, OpenFindings, OpenReason}
+import orca.review.{FindingId, OpenFinding, ReviewOutcome, OpenReason}
 import orca.tools.{
   BranchNotPushed,
   GitHubAvailability,
@@ -52,7 +52,7 @@ class OpenPrFromBranchTest extends FunSuite:
 
   private def run(
       branchDiff: String,
-      openFindings: OpenFindings = OpenFindings.empty,
+      review: ReviewOutcome = ReviewOutcome.empty,
       context: Option[String] = None
   ): Run =
     val (dir, store) = seededPrRepo()
@@ -70,7 +70,7 @@ class OpenPrFromBranchTest extends FunSuite:
       prRun(dir, store, listener, calls, branchDiff, prBodies = bodies)
     val handle = openPrFromBranch(
       summarisingAgent = summariser.agent,
-      openFindings = openFindings,
+      review = review,
       body = summary => s"${summary.body}\n\nCloses #1.",
       context = context
     )(using run.context, run.control, summon[OutsideStage])
@@ -104,7 +104,7 @@ class OpenPrFromBranchTest extends FunSuite:
     val _ = open(new StubSummariser().agent)
     readinesses.asScala.toList
 
-  private val oneOpen = OpenFindings(
+  private val reviewWithOneOpen = ReviewOutcome(
     List(
       OpenFinding(
         FindingId("F1"),
@@ -137,7 +137,7 @@ class OpenPrFromBranchTest extends FunSuite:
       createPrReadinesses(agent =>
         openPrFromBranch(
           summarisingAgent = agent,
-          openFindings = OpenFindings.empty
+          review = ReviewOutcome.empty
         )
       ),
       List(None)
@@ -146,7 +146,7 @@ class OpenPrFromBranchTest extends FunSuite:
       createPrReadinesses(agent =>
         openPrIfGitHub(
           summarisingAgent = agent,
-          openFindings = OpenFindings.empty
+          review = ReviewOutcome.empty
         )
       ),
       List(None)
@@ -157,7 +157,7 @@ class OpenPrFromBranchTest extends FunSuite:
       createPrReadinesses(agent =>
         openPrFromBranch(
           summarisingAgent = agent,
-          openFindings = OpenFindings.empty,
+          review = ReviewOutcome.empty,
           readiness = Some(PrReadiness.Draft)
         )
       ),
@@ -167,7 +167,7 @@ class OpenPrFromBranchTest extends FunSuite:
       createPrReadinesses(agent =>
         openPrIfGitHub(
           summarisingAgent = agent,
-          openFindings = OpenFindings.empty,
+          review = ReviewOutcome.empty,
           readiness = Some(PrReadiness.Draft)
         )
       ),
@@ -184,7 +184,7 @@ class OpenPrFromBranchTest extends FunSuite:
       run.control.withStage("outer", _ => None): _ =>
         openPrFromBranch(
           summarisingAgent = new StubSummariser().agent,
-          openFindings = OpenFindings.empty
+          review = ReviewOutcome.empty
         )(using run.context, run.control, summon[OutsideStage])
     )
     assert(e.getMessage.contains("inside stage 'outer#0'"), e.getMessage)
@@ -204,7 +204,7 @@ class OpenPrFromBranchTest extends FunSuite:
     val _ = interceptReported[PrCreateFailed](
       openPrFromBranch(
         summarisingAgent = new StubSummariser().agent,
-        openFindings = OpenFindings.empty
+        review = ReviewOutcome.empty
       )(using
         run.context,
         run.control,
@@ -228,10 +228,10 @@ class OpenPrFromBranchTest extends FunSuite:
     val _ = interceptReported[PrCreateFailed](
       openPrFromBranch(
         summarisingAgent = new StubSummariser().agent,
-        openFindings = oneOpen
+        review = reviewWithOneOpen
       )(using run.context, run.control, summon[OutsideStage])
     )
-    assert(steps.contains(openFindingsSection(oneOpen).get), steps)
+    assert(steps.contains(openFindingsSection(reviewWithOneOpen).get), steps)
 
   test("a resumed run hands back the replayed handle without re-running"):
     val (dir, store) = seededPrRepo()
@@ -240,7 +240,7 @@ class OpenPrFromBranchTest extends FunSuite:
       val run = prRun(dir, store, _ => (), calls)
       openPrFromBranch(
         summarisingAgent = summariser.agent,
-        openFindings = OpenFindings.empty
+        review = ReviewOutcome.empty
       )(using run.context, run.control, summon[OutsideStage])
 
     val _ = attempt(new ConcurrentLinkedQueue[String]())
@@ -267,21 +267,21 @@ class OpenPrFromBranchTest extends FunSuite:
     )
     val _ = openPrIfGitHub(
       summarisingAgent = new StubSummariser().agent,
-      openFindings = OpenFindings.empty
+      review = ReviewOutcome.empty
     )(using first.context, first.control, summon[OutsideStage])
     val calls = new ConcurrentLinkedQueue[String]()
     val resumed = prRun(dir, store, _ => (), calls)
     val e = interceptReported[OrcaFlowException](
       openPrFromBranch(
         summarisingAgent = new StubSummariser().agent,
-        openFindings = OpenFindings.empty
+        review = ReviewOutcome.empty
       )(using resumed.context, resumed.control, summon[OutsideStage])
     )
     assert(e.getMessage.contains("orca will not retry"), e.getMessage)
     assertEquals(calls.asScala.toList, Nil, "the push was re-run")
 
   test("open findings follow the flow's body as their own section"):
-    val open = OpenFindings(
+    val review = ReviewOutcome(
       List(
         OpenFinding(
           FindingId("F1"),
@@ -293,7 +293,7 @@ class OpenPrFromBranchTest extends FunSuite:
       skipped = None,
       notAProblem = Nil
     )
-    val body = run("stub-diff", open).prBody
+    val body = run("stub-diff", review).prBody
     assert(
       body.startsWith(
         "Generated body\n\nCloses #1.\n\n## Open review findings"
@@ -302,8 +302,8 @@ class OpenPrFromBranchTest extends FunSuite:
     )
 
   test("open findings are printed when the PR is opened"):
-    val steps = run("stub-diff", oneOpen).steps
-    assert(steps.contains(openFindingsSection(oneOpen).get), steps)
+    val steps = run("stub-diff", reviewWithOneOpen).steps
+    assert(steps.contains(openFindingsSection(reviewWithOneOpen).get), steps)
 
   test(
     "without a context the summariser gets the user prompt and closes its issues"

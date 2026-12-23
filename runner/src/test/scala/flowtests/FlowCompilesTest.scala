@@ -200,7 +200,7 @@ object FlowCanary:
           )
     flow(OrcaArgs()):
       val session = claude.session("impl", seed = userPrompt)
-      val open = stage("speed up"):
+      val review = stage("speed up"):
         reviewAndFixLoop(
           coderSession = session,
           reviewers = Nil,
@@ -210,9 +210,9 @@ object FlowCanary:
         )
       val _ = bodyWithOpenFindings(
         "body",
-        open.copy(findings =
+        review.copy(openFindings =
           OpenFinding.custom(Title("Load test skipped"), "no staging", None) ::
-            open.findings
+            review.openFindings
         )
       )
 
@@ -295,7 +295,7 @@ object FlowCanary:
         val _ = summary.body
 
   /** These `exports.scala` types (`Usage`, `Cost`, `CostTracker`,
-    * `OpenFinding`/`OpenFindings`, `PushFailure`) must resolve from `import
+    * `OpenFinding`/`ReviewOutcome`, `PushFailure`) must resolve from `import
     * orca.*` alone, with no side import.
     */
   def exportsSurface(): Unit =
@@ -308,7 +308,7 @@ object FlowCanary:
             val _: Usage = t.spend.usage
           case _ => ()
         val _ = listener
-        val _: List[OpenFinding] = OpenFindings.empty.findings
+        val _: List[OpenFinding] = ReviewOutcome.empty.openFindings
         git.push() match
           case Left(_: PushFailure.NonFastForward) => ()
           case Left(_: PushFailure.RemoteDeclined) => ()
@@ -366,12 +366,12 @@ object FlowCanary:
     flow(OrcaArgs()):
       val _: Option[PrHandle] = openPrIfGitHub(
         summarisingAgent = claude.haiku,
-        openFindings = OpenFindings.empty,
+        review = ReviewOutcome.empty,
         readiness = Some(PrReadiness.Draft)
       )
       val _: PrHandle = openPrFromBranch(
         summarisingAgent = claude.haiku,
-        openFindings = OpenFindings.empty,
+        review = ReviewOutcome.empty,
         readiness = Some(PrReadiness.Draft)
       )
 
@@ -432,7 +432,7 @@ object FlowCanary:
       InStage,
       WorkspaceWrite,
       Host
-  ): OpenFindings =
+  ): ReviewOutcome =
     val _ = Plan.interactive
       .from("prompt", planningAgent)
       .reviewed(variant = _.withName("plan-review"))
@@ -500,7 +500,7 @@ object FlowCanary:
     flow(OrcaArgs()):
       val roadmap: Roadmap = stage("Plan epics"):
         Plan.autonomous.roadmap(userPrompt, claude).reviewed().value
-      val perEpic: List[OpenFindings] =
+      val perEpic: List[ReviewOutcome] =
         for epic <- roadmap.epics yield stage(s"Epic: ${epic.title}"):
           val plan: Plan = stage("Plan"):
             Plan.autonomous.from(roadmap.epicPrompt(epic), claude).value
@@ -518,8 +518,8 @@ object FlowCanary:
           )
       val _ = openPrIfGitHub(
         summarisingAgent = claude.haiku,
-        openFindings = OpenFindings(
-          perEpic.flatMap(_.findings),
+        review = ReviewOutcome(
+          perEpic.flatMap(_.openFindings),
           skipped = None,
           notAProblem = perEpic.flatMap(_.notAProblem)
         )
@@ -547,7 +547,7 @@ object FlowCanary:
           stage("Reproduce"):
             reproduceBug(request = userPrompt, testPath = "T.scala", claude)
           val _ = kind
-          val openFindings = stage("Final review"):
+          val review = stage("Final review"):
             reviewAndFixLoop(
               coderSession = claude.session("final-fixer", seed = brief),
               reviewers = allReviewers(claude),
@@ -557,7 +557,7 @@ object FlowCanary:
             )
           val _ = openPrIfGitHub(
             summarisingAgent = claude,
-            openFindings = openFindings,
+            review = review,
             body = s => s.body,
             context = handle.map(_.shortRef)
           )
