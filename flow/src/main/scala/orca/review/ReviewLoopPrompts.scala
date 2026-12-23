@@ -40,10 +40,9 @@ object ReviewLoopPrompts:
   /** How a reply names a finding it answers, worded once for the fixer and the
     * scope arbiter.
     */
-  private[review] val EchoById: String =
-    "Identify each finding by the id that starts its line (`F1`, `F2`, …), " +
-      "followed\nby its title: `F2 The widget leaks a file handle`. The id is " +
-      "how the finding is\nmatched back, so copy it exactly."
+  private[review] val NameById: String =
+    "Copy each id exactly as it starts\nthe finding's line (`F1`, `F2`, …), " +
+      "without the title."
 
   /** Used by [[reviewAndFixLoop]]'s fix step: fix every finding, and which of
     * the two refusals — declined, not a problem — fits one it won't fix.
@@ -183,9 +182,8 @@ object ReviewLoopPrompts:
     * finding and challenge one that still matters — except a follow-up, which
     * is final.
     *
-    * Open entries lead with their [[FindingId]]: a reviewer names it in
-    * `reopens` so a re-report is matched to the entry however it is worded.
-    * Not-a-problem entries have no id.
+    * Every entry leads with its [[FindingId]]: a reviewer names it in `reopens`
+    * so a re-report is matched to the entry however it is worded.
     */
   private def openFindingsBlock(
       open: List[OpenFinding],
@@ -197,9 +195,7 @@ object ReviewLoopPrompts:
         otherOpenFindingsPart(otherOpenFindings)
       ),
       Option.when(followUps.nonEmpty)(followUpsPart(followUps)),
-      Option.when(notAProblem.nonEmpty)(
-        notAProblemPart(notAProblem, open)
-      )
+      Option.when(notAProblem.nonEmpty)(notAProblemPart(notAProblem))
     ).flatten.map("\n\n" + _).mkString
 
   private def otherOpenFindingsPart(open: List[OpenFinding]): String =
@@ -213,18 +209,11 @@ object ReviewLoopPrompts:
       s"with the reason:\n\n${openFindingLines(followUps)}" +
       "\n\nThat decision is final: don't report them again."
 
-  private def notAProblemPart(
-      notAProblem: List[RejectedFinding],
-      open: List[OpenFinding]
-  ): String =
-    val howToReport =
-      if open.isEmpty then "."
-      else
-        ": under the id of an open entry above if it is the same defect, " +
-          "otherwise as a new finding."
+  private def notAProblemPart(notAProblem: List[RejectedFinding]): String =
     "These findings were closed, each with its reason:\n\n" +
       rejectedFindingLines(notAProblem) +
-      s"\n\nIf a reason is wrong, report the finding again and say why$howToReport"
+      "\n\nIf a reason is wrong, report the finding again, say why, and set " +
+      "`reopens` to its id (the text in its brackets)."
 
   /** One bullet per entry: id, title, where it points, reason — each on one
     * line.
@@ -235,11 +224,13 @@ object ReviewLoopPrompts:
         s"- [${f.id.value}] ${entry(f.entryLine)}"
       .mkString("\n")
 
-  /** One bullet per rejected finding: title, where it points, reason. */
+  /** One bullet per rejected finding: id, title, where it points, reason. */
   private[review] def rejectedFindingLines(
       notAProblem: List[RejectedFinding]
   ): String =
-    notAProblem.map(r => s"- ${entry(r.entryLine)}").mkString("\n")
+    notAProblem
+      .map(r => s"- [${r.id.value}] ${entry(r.entryLine)}")
+      .mkString("\n")
 
   private def entry(line: EntryLine): String =
     val where = line.location.fold("")(l => s" (at ${l.text})")

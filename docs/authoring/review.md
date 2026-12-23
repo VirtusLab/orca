@@ -106,12 +106,11 @@ requests](pull-requests.md). A flow can also add entries of its own with
 
 The result's `notAProblem` lists the findings rejected as not a problem, by
 the fixer or the arbiter, with their reasons: those in `priorReviews` plus the
-loop's own, minus any reported again at the same title and location, which the
-verdict on the re-report replaces. They are resolved, so they never
+loop's own, minus any reported again, which the verdict on the re-report
+replaces. They are resolved, so they never
 reach the PR body. In `reviewThenFix`, a
-rejected finding that the lint gate or a check still reports after the re-run,
-at the same title and location, is recorded as still failing instead; see its
-scaladoc for the full rule.
+rejected finding that the lint gate or a check still reports after the re-run
+is recorded as still failing instead; see its scaladoc for the full rule.
 
 ## What reviewers see
 
@@ -161,8 +160,8 @@ the current diff.
 A reviewer keeps its conversation across rounds, so it still has every diff it
 was sent before. Each later round it gets the findings still open, the
 follow-ups (decided, so not to be reported again), those rejected as not a
-problem (with the reason, so a reviewer that disagrees can report one again:
-as a new finding, or under the id of an open entry for the same defect), and
+problem (with the reason, so a reviewer that disagrees can report one again by
+its id), and
 one of:
 
 - **nothing new**, when the diff is the same as the last one it got. It is told

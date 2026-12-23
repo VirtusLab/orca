@@ -1,9 +1,9 @@
 package orca.review
 
+import orca.plan.Title
 import orca.testkit.Effects.given
 import orca.{Configured, FlowContext, InStage}
 import orca.effect.Host
-import orca.plan.Title
 import orca.events.EventDispatcher
 import orca.testkit.TempDirs
 
@@ -44,8 +44,8 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("too slow")),
+        FixReply(
+          fixed = List("too slow"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -93,7 +93,7 @@ class ReviewCheckTest extends munit.FunSuite:
 
   test("a reviewer, the lint gate and a check reporting together get own ids"):
     // Each finding is named by its id in the fix turn; a shared id would make
-    // the fixer's echo resolve to the wrong finding.
+    // the fixer's reply resolve to the wrong finding.
     val run = ReviewLoopFixture.run(new EventDispatcher(Nil))
     import run.given
     val reviewer = new FakeAgent(
@@ -111,8 +111,8 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("F1"), Title("F2"), Title("F3")),
+        FixReply(
+          fixed = List("F1", "F2", "F3"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -135,6 +135,37 @@ class ReviewCheckTest extends munit.FunSuite:
     assertEquals(ids.toList.sorted, List("F1", "F2", "F3"), fixPrompt)
     assertEquals(result, ReviewOutcome.empty)
 
+  test("a check failure two reviews rejected leaves the record once fixed"):
+    val run = ReviewLoopFixture.run(new EventDispatcher(Nil))
+    import run.given
+    def rejected(id: String): ReviewOutcome =
+      ReviewOutcome.empty.copy(notAProblem =
+        List(
+          RejectedFinding(FindingId(id), Title("too slow"), None, "a fluke")
+        )
+      )
+    val result = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent(
+          "coder",
+          outputs = List(FixReply(List("too slow"), Nil, Nil))
+        )
+      ),
+      reviewers = Nil,
+      task = titled("speed it up"),
+      formatCommands = Configured.Off,
+      lint = Configured.Off,
+      checks = List(
+        new ScriptedCheck(
+          "bench",
+          List(ReviewResult(List(finding("too slow"))), ReviewResult.empty)
+        )
+      ),
+      diff = ReviewDiff.InFile("change.diff", Nil),
+      priorReviews = List(rejected("F1"), rejected("F2"))
+    )
+    assertEquals(result, ReviewOutcome.empty)
+
   test("reviewThenFix re-runs a check after its fix turn"):
     val run = ReviewLoopFixture.run(
       new EventDispatcher(Nil),
@@ -148,8 +179,8 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("too slow")),
+        FixReply(
+          fixed = List("too slow"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -182,13 +213,13 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("too slow")),
+        FixReply(
+          fixed = List("too slow"),
           declined = Nil,
           notAProblem = Nil
         ),
-        FixOutcome(
-          fixed = List(Title("too slow"), Title("lint broke")),
+        FixReply(
+          fixed = List("too slow", "lint broke"),
           declined = Nil,
           notAProblem = Nil
         )

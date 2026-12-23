@@ -87,8 +87,8 @@ Two handles represent a conversation with an agent.
 
 - **`orca.review.ReviewFinding`** is one problem a reviewer reported. It has a
   `title`, which is shown, a long `description`, which is sent to the fixer, an
-  optional `location`, and `reopens`: the `FindingId` of the still-open finding
-  it reports again, if any.
+  optional `location`, and `reopens`: the `FindingId` of the open or
+  rejected finding it reports again, if any.
 - **`orca.review.ReviewResult(findings)`** is what one reviewer, the lint gate
   or a check returns: a list of findings. `ReviewResult.empty` is a clean
   result.
@@ -118,7 +118,7 @@ Two handles represent a conversation with an agent.
   review never ran. `notAProblem` lists the findings rejected as not a
   problem; they are resolved, not open, and `isEmpty` ignores them. Pass a review's
   `ReviewOutcome` to a later `reviewAndFixLoop` in `priorReviews`.
-- **`orca.review.RejectedFinding(title, location, reason)`** is a finding
+- **`orca.review.RejectedFinding(id, title, location, reason)`** is a finding
   rejected as not a problem, by the fixer or at triage, with its reason.
 - **`orca.review.ReviewReport(task, changedFiles, byReviewer)`** is what
   `reviewOnce` returns: each reviewer's findings as a

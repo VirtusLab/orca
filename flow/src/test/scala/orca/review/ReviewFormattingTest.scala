@@ -68,6 +68,7 @@ class ReviewFormattingTest extends munit.FunSuite:
       ),
       notAProblem = List(
         RejectedFinding(
+          FindingId("F1"),
           Title("Rename foo"),
           Some(Location("src/main/Bar.scala", Some(7))),
           "foo is the public name"

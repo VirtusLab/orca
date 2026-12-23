@@ -76,10 +76,6 @@ private[review] def formatReviewerOutcome(
   * not a problem" lists `notAProblem`. Each entry is a `- title` line, where it
   * points ([[locationLine]]) and its reason; a section with no entries is left
   * out, and `None` when all are.
-  *
-  * No [[FixRequest]] keys here: a key numbers one round's fix list, and this
-  * block spans rounds — an entry from round one carries no key the last round
-  * minted.
   */
 private[review] def formatOpenFindings(
     open: List[OpenFinding],

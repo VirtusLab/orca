@@ -34,14 +34,22 @@ class IdentifiedFindingTest extends munit.FunSuite:
   ): List[IdentifiedFinding] =
     val counter = new TestFindingCounter
     counter.skipTo(10)
-    IdentifiedFinding.reported(counter, origin, open, findings.toList)
+    IdentifiedFinding.reported(
+      counter,
+      origin,
+      RecordedFindings(open, Nil),
+      findings.toList
+    )
 
   private def idsOf(
       open: List[OpenFinding],
       findings: ReviewFinding*
   ): List[FindingId] =
     IdentifiedFinding
-      .identify(open, reportedBy(FindingOrigin.Reviewer, open, findings*))
+      .identify(
+        RecordedFindings(open, Nil),
+        reportedBy(FindingOrigin.Reviewer, open, findings*)
+      )
       .map(_.id)
 
   private def gatedIdsOf(
@@ -50,7 +58,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
   ): List[FindingId] =
     val lint = FindingOrigin.Gate(GateSource.Lint)
     IdentifiedFinding
-      .identify(open, reportedBy(lint, open, findings*))
+      .identify(RecordedFindings(open, Nil), reportedBy(lint, open, findings*))
       .map(_.id)
 
   test("a finding naming an open id takes it, whatever its title"):
@@ -80,7 +88,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
       List(FindingId("F11"))
     )
 
-  test("a finding naming an id that isn't open is new"):
+  test("a finding naming an id that isn't recorded is new"):
     assertEquals(
       idsOf(
         List(open("F2", "leaks a handle", at("A.scala", 80))),
@@ -100,7 +108,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
       reopens = Some(FindingId("F1"))
     )
     val merged = IdentifiedFinding.identify(
-      entries,
+      RecordedFindings(entries, Nil),
       reportedBy(
         FindingOrigin.Reviewer,
         entries,
@@ -128,7 +136,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
     val entries = List(open("F1", "unused import", at("A.scala", 3)))
     val lint = FindingOrigin.Gate(GateSource.Lint)
     val merged = IdentifiedFinding.identify(
-      entries,
+      RecordedFindings(entries, Nil),
       reportedBy(
         FindingOrigin.Reviewer,
         entries,
@@ -213,7 +221,12 @@ class IdentifiedFindingTest extends munit.FunSuite:
     )
 
   private def seeded(prior: OpenFinding*): List[OpenFinding] =
-    IdentifiedFinding.seeds(new TestFindingCounter, prior.toList)
+    IdentifiedFinding
+      .seeds(
+        new TestFindingCounter,
+        List(ReviewOutcome.empty.copy(openFindings = prior.toList))
+      )
+      .open
 
   test("seeds of one defect keep a follow-up's reason against a later decline"):
     val followUp = OpenFinding(
@@ -237,7 +250,12 @@ class IdentifiedFindingTest extends munit.FunSuite:
   test("a new finding never takes a seed's id when the count was lost"):
     val counter = new TestFindingCounter
     val seeds =
-      IdentifiedFinding.seeds(counter, List(open("F4", "nit", None)))
+      IdentifiedFinding.seeds(
+        counter,
+        List(
+          ReviewOutcome.empty.copy(openFindings = List(open("F4", "nit", None)))
+        )
+      )
     assertEquals(
       IdentifiedFinding
         .reported(
@@ -248,4 +266,109 @@ class IdentifiedFindingTest extends munit.FunSuite:
         )
         .map(_.id),
       List(FindingId("F5"))
+    )
+
+  private def rejected(
+      id: String,
+      title: String,
+      location: Option[Location]
+  ): RejectedFinding =
+    RejectedFinding(FindingId(id), Title(title), location, "a false alarm")
+
+  test("a finding naming a rejected id takes it"):
+    val recorded =
+      RecordedFindings(Nil, List(rejected("F1", "leaks a handle", None)))
+    assertEquals(
+      IdentifiedFinding
+        .reported(
+          new TestFindingCounter,
+          FindingOrigin.Reviewer,
+          recorded,
+          List(reported("stream left open", None, Some("F1")))
+        )
+        .map(_.id),
+      List(FindingId("F1"))
+    )
+
+  private def lintIdAgainst(recorded: RecordedFindings): List[FindingId] =
+    IdentifiedFinding
+      .identify(
+        recorded,
+        reportedBy(
+          FindingOrigin.Gate(GateSource.Lint),
+          Nil,
+          reported("unused import", at("A.scala", 7))
+        )
+      )
+      .map(_.id)
+
+  test("a gate's finding takes the id of the rejected one it repeats"):
+    assertEquals(
+      lintIdAgainst(
+        RecordedFindings(
+          Nil,
+          List(rejected("F1", "unused import", at("A.scala", 3)))
+        )
+      ),
+      List(FindingId("F1"))
+    )
+
+  test("a gate's finding repeats an open entry rather than a rejected one"):
+    assertEquals(
+      lintIdAgainst(
+        RecordedFindings(
+          List(open("F1", "unused import", at("A.scala", 7))),
+          List(rejected("F2", "unused import", at("A.scala", 7)))
+        )
+      ),
+      List(FindingId("F1"))
+    )
+
+  test("a gate's finding repeats a rejected one at its place, not an open one"):
+    assertEquals(
+      lintIdAgainst(
+        RecordedFindings(
+          List(open("F1", "unused import", at("A.scala", 3))),
+          List(rejected("F2", "unused import", at("A.scala", 7)))
+        )
+      ),
+      List(FindingId("F2"))
+    )
+
+  test("a gate's moved finding repeats an open entry before a rejected one"):
+    assertEquals(
+      lintIdAgainst(
+        RecordedFindings(
+          List(open("F1", "unused import", at("A.scala", 3))),
+          List(rejected("F2", "unused import", at("A.scala", 5)))
+        )
+      ),
+      List(FindingId("F1"))
+    )
+
+  test("a rejection two prior reviews carry is seeded once"):
+    val prior =
+      ReviewOutcome.empty.copy(notAProblem = List(rejected("F1", "typo", None)))
+    assertEquals(
+      IdentifiedFinding
+        .seeds(new TestFindingCounter, List(prior, prior))
+        .notAProblem
+        .map(_.id),
+      List(FindingId("F1"))
+    )
+
+  test("a seeded rejection whose id an open seed has gets a new one"):
+    val seeds = IdentifiedFinding.seeds(
+      new TestFindingCounter,
+      List(
+        ReviewOutcome(
+          openFindings = List(open("F1", "nit", None)),
+          skipped = None,
+          notAProblem = List(rejected("F1", "typo", None))
+        )
+      )
+    )
+    assertEquals(
+      (seeds.open.map(_.id), seeds.notAProblem.map(_.id)),
+      (List(FindingId("F1")), List(FindingId("F2")))
     )

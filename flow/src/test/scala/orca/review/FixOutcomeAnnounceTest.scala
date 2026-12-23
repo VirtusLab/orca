@@ -11,7 +11,6 @@ import orca.agents.{
 }
 import orca.backend.{AgentResult, Interaction, ObservedTurn, TurnRequest}
 import orca.events.{Announcement, OrcaEvent, OrcaListener}
-import orca.plan.Title
 import ox.supervised
 
 import java.util.concurrent.atomic.AtomicReference
@@ -45,7 +44,7 @@ class FixOutcomeAnnounceTest extends munit.FunSuite:
     "the fix turn's StructuredResult is Silent, not the raw-JSON fallback"
   ):
     val backend = new CannedBackend(
-      """{"fixed":["Fix the thing"],"declined":[],"notAProblem":[]}"""
+      """{"fixed":["F1"],"declined":[],"notAProblem":[]}"""
     )
     val seen = AtomicReference[List[OrcaEvent]](Nil)
     val call = new AgentCall[BackendTag.Pi.type, FixOutcome](
@@ -66,7 +65,7 @@ class FixOutcomeAnnounceTest extends munit.FunSuite:
       assertEquals(
         outcome,
         FixOutcome(
-          fixed = List(Title("Fix the thing")),
+          fixed = List(FindingId("F1")),
           declined = Nil,
           notAProblem = Nil
         )
@@ -79,7 +78,7 @@ class FixOutcomeAnnounceTest extends munit.FunSuite:
   test("the scope arbiter's rulings are Silent"):
     val rulings = ScopeRulings(
       project = "a project",
-      followUp = List(ScopeRuling(Title("nit"), "not asked for")),
+      followUp = List(ScopeRuling(FindingId("F1"), "not asked for")),
       fixNow = Nil,
       drop = Nil
     )

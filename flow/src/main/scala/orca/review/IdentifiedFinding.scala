@@ -21,46 +21,69 @@ private[review] case class IdentifiedFinding(
   def open(reason: OpenReason): OpenFinding =
     OpenFinding(id, finding.title, reason, finding.location)
 
+  /** This finding rejected as not a problem, for `reason`. */
+  def rejected(reason: String): RejectedFinding =
+    RejectedFinding(id, finding.title, finding.location, reason)
+
 /** Who reported a finding: a reviewer, or a gate. */
 private[review] enum FindingOrigin derives JsonData:
   case Reviewer
   case Gate(source: GateSource)
 
+/** What a review has recorded so far, which a new report may repeat. */
+private[review] case class RecordedFindings(
+    open: List[OpenFinding],
+    notAProblem: List[RejectedFinding]
+):
+  def contains(id: FindingId): Boolean =
+    open.exists(_.id == id) || notAProblem.exists(_.id == id)
+
+private[review] object RecordedFindings:
+  val empty: RecordedFindings = RecordedFindings(Nil, Nil)
+
 private[review] object IdentifiedFinding:
   /** What one agent or check reported, each finding under the id of the entry
-    * of `open` its `reopens` names, or else under a new one. Doesn't wait for
-    * the rest of the round, so an agent's findings can be shown as soon as it
-    * finishes.
+    * of `recorded` its `reopens` names, or else under a new one. Doesn't wait
+    * for the rest of the round, so an agent's findings can be shown as soon as
+    * it finishes.
     */
   def reported(
       counter: FindingCounter,
       origin: FindingOrigin,
-      open: List[OpenFinding],
+      recorded: RecordedFindings,
       findings: List[ReviewFinding]
   ): List[IdentifiedFinding] =
     findings.map: f =>
       IdentifiedFinding(
-        reopenedByName(open, f).getOrElse(FindingId.next(counter)),
+        reopenedByName(recorded, f).getOrElse(FindingId.next(counter)),
         List(origin),
         f
       )
 
-  /** What earlier reviews left open, as the entries a review starts from. A
-    * check failing in two of them left the same title and location twice: that
-    * is one entry, under its first id, its records folded in order
+  /** What earlier reviews recorded, as what a review starts from.
+    *
+    * A check failing in two of them left the same title and location open
+    * twice: that is one entry, under its first id, its records folded in order
     * ([[refreshedEntry]]). An unnumbered id ([[OpenFinding.custom]]) is too
-    * long for a reviewer to copy, so that entry gets a number, as does one
+    * long for a reviewer to copy, so that entry gets a number, as does any
     * whose id an entry before it has.
     */
   def seeds(
       counter: FindingCounter,
-      prior: List[OpenFinding]
-  ): List[OpenFinding] =
-    // A lost event log restarts the count, and a new finding under an open
+      prior: List[ReviewOutcome]
+  ): RecordedFindings =
+    val open = prior.flatMap(_.openFindings)
+    val rejected = prior.flatMap(_.notAProblem).distinct
+    // A lost event log restarts the count, and a new finding under a recorded
     // entry's id would replace that entry.
-    counter.skipTo(prior.flatMap(_.id.number).maxOption.getOrElse(0))
-    val byDefect = prior.groupBy(_.defect)
-    prior
+    counter.skipTo(
+      (open.map(_.id) ++ rejected.map(_.id))
+        .flatMap(_.number)
+        .maxOption
+        .getOrElse(0)
+    )
+    val byDefect = open.groupBy(_.defect)
+    val merged = open
       .map(_.defect)
       .distinct
       .map: d =>
@@ -70,31 +93,45 @@ private[review] object IdentifiedFinding:
             refreshedEntry(earlier = earlier, latest = latest)
           )
           .copy(id = records.head.id)
-      .foldLeft(List.empty[OpenFinding]): (seeded, f) =>
-        val keepsId = f.id.number.isDefined && !seeded.exists(_.id == f.id)
-        seeded :+
-          (if keepsId then f else f.copy(id = FindingId.next(counter)))
+    val ids = distinctIds(counter, merged.map(_.id) ++ rejected.map(_.id))
+    val (openIds, rejectedIds) = ids.splitAt(merged.size)
+    RecordedFindings(
+      open = merged.zip(openIds).map((f, id) => f.copy(id = id)),
+      notAProblem = rejected.zip(rejectedIds).map((f, id) => f.copy(id = id))
+    )
+
+  /** `ids` in order, with a new one for each that is unnumbered or repeats one
+    * before it.
+    */
+  private def distinctIds(
+      counter: FindingCounter,
+      ids: List[FindingId]
+  ): List[FindingId] =
+    ids.foldLeft(List.empty[FindingId]): (kept, id) =>
+      val keeps = id.number.isDefined && !kept.contains(id)
+      kept :+ (if keeps then id else FindingId.next(counter))
 
   /** One round's findings, each as [[reported]], as one entry per id: a finding
-    * that repeats an open entry takes that entry's id, and those sharing an id
-    * are merged ([[merged]]).
+    * that repeats an entry of `recorded` takes that entry's id, and those
+    * sharing an id are merged ([[merged]]).
     *
     * A reviewer's finding repeats only the entry its `reopens` names; one that
     * names none is new, for the scope arbiter to compare with the rest. Lint
-    * and checks aren't shown the open entries, so theirs also repeat the sole
-    * open entry with their title at their location, or else the sole one with
-    * it in their file, as a fix can move the line — unless another gate finding
-    * has that title in that file too.
+    * and checks aren't shown the entries, so theirs also repeat the sole entry
+    * with their title at their location, or else the sole one with it in their
+    * file, as a fix can move the line — unless another gate finding has that
+    * title in that file too. Each step tries the open entries before the
+    * rejected ones.
     */
   def identify(
-      open: List[OpenFinding],
+      recorded: RecordedFindings,
       findings: List[IdentifiedFinding]
   ): List[IdentifiedFinding] =
     val gated = findings.filter(_.gates.nonEmpty).map(_.finding)
     val settled = findings.map: k =>
-      val repeated = reopenedByName(open, k.finding).orElse:
+      val repeated = reopenedByName(recorded, k.finding).orElse:
         if k.gates.isEmpty then None
-        else repeatedByGate(open, k.finding, gated)
+        else repeatedByGate(recorded, k.finding, gated)
       repeated.fold(k)(id => k.copy(id = id))
     val byId = settled.groupBy(_.id)
     settled.map(_.id).distinct.map(id => merged(byId(id)))
@@ -127,25 +164,36 @@ private[review] object IdentifiedFinding:
     ).flatten.mkString("\n")
 
   private def repeatedByGate(
-      open: List[OpenFinding],
+      recorded: RecordedFindings,
       finding: ReviewFinding,
       gated: List[ReviewFinding]
   ): Option[FindingId] =
+    val open = recorded.open.map(o => (o.id, o.defect))
+    val rejected = recorded.notAProblem.map(r => (r.id, r.defect))
+
+    def sole(
+        entries: List[(FindingId, Defect)],
+        matches: Defect => Boolean
+    ): Option[FindingId] =
+      entries.filter((_, d) => matches(d)) match
+        case List((only, _)) => Some(only)
+        case _               => None
+
+    def exact(d: Defect): Boolean = d == finding.defect
     def inFile(d: Defect): Boolean =
       d.normalisedTitle == finding.defect.normalisedTitle &&
         d.location.map(_.file) == finding.location.map(_.file)
-    val entries = open.filter(o => inFile(o.defect))
-    entries.filter(_.defect == finding.defect) match
-      case List(exact) => Some(exact.id)
-      case _           =>
-        val contested =
-          gated.exists(o => o.defect != finding.defect && inFile(o.defect))
-        entries match
-          case List(only) if !contested => Some(only.id)
-          case _                        => None
+    def contested: Boolean =
+      gated.exists(o => !exact(o.defect) && inFile(o.defect))
+
+    sole(open, exact)
+      .orElse(sole(rejected, exact))
+      .orElse:
+        if contested then None
+        else sole(open, inFile).orElse(sole(rejected, inFile))
 
   private def reopenedByName(
-      open: List[OpenFinding],
+      recorded: RecordedFindings,
       finding: ReviewFinding
   ): Option[FindingId] =
-    finding.reopens.filter(id => open.exists(_.id == id))
+    finding.reopens.filter(recorded.contains)

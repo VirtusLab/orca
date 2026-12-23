@@ -160,6 +160,16 @@ runs show the token waste.
 > Rejected: a random prefix per review, which agents can drop or miscopy; a
 > counter per reviewer with a one-letter prefix, since several reviewers share a
 > first letter.
+>
+> **Amendment (2026-12-23).** The fixer and the arbiter reply with ids only.
+> Matching a reply by title guessed when titles were reworded or shared; an id
+> that was not handed out is now reported and its finding counts as not
+> reported on. The fixer no longer says which alternative of a suggestion it
+> took: nothing read it. A rejected finding keeps its id, so a reviewer disputes
+> it through `reopens`, and the verdict on the re-report replaces the rejection
+> by id. A lint or check failure is matched by title and location against the
+> rejected findings as well as the open ones, so a rejected failure that moved to
+> another line is the same finding.
 
 No existing ADR specified the gate, so part 1 amends nothing.
 
@@ -225,6 +235,9 @@ Reviewer prompts gain:
 > **must always be reported**, and **fix cost is never a reason to withhold or
 > soften a finding**. The intent is unchanged — only the vocabulary, since
 > there is no longer a label to lower.
+>
+> **Amendment (2026-12-23).** The fixer no longer states which alternative it
+> took (part 1's amendment of the same date); re-review reads it from the code.
 
 > **Amendment (2026-12-17).** With three refusals (see part 1's amendment of
 > the same date), the plan-choice rule covers every refusal of a
