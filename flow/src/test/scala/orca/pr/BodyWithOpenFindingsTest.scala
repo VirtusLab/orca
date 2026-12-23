@@ -30,7 +30,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
         OpenFinding(
           FindingId("F2"),
           Title("Rename foo"),
-          OpenReason.NoFixes,
+          OpenReason.Unaccounted,
           None,
           gate = None
         )
@@ -47,7 +47,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
       rendered.linesIterator.filter(_.startsWith("- ")).toList,
       List(
         s"- Null check missing — ${OpenReason.CapReached(5).describe}",
-        s"- Rename foo — ${OpenReason.NoFixes.describe}"
+        s"- Rename foo — ${OpenReason.Unaccounted.describe}"
       )
     )
 
@@ -60,7 +60,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
         OpenFinding(
           FindingId("F1"),
           Title("Null check missing"),
-          OpenReason.NoFixes,
+          OpenReason.Unaccounted,
           Some(Location("src/main/Foo.scala", Some(42))),
           gate = None
         )
@@ -72,7 +72,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
     assert(
       rendered.endsWith(
         s"- Null check missing (`src/main/Foo.scala:42`) — " +
-          OpenReason.NoFixes.describe
+          OpenReason.Unaccounted.describe
       ),
       rendered
     )
@@ -118,7 +118,7 @@ class BodyWithOpenFindingsTest extends FunSuite:
     val inScope = OpenFinding(
       FindingId("F2"),
       Title("Null check missing"),
-      OpenReason.NoFixes,
+      OpenReason.Unaccounted,
       None,
       gate = None
     )

@@ -16,7 +16,7 @@ class IdentifiedFindingTest extends munit.FunSuite:
     OpenFinding(
       FindingId(id),
       Title(title),
-      OpenReason.NoFixes,
+      OpenReason.Unaccounted,
       location,
       gate = None
     )

@@ -81,17 +81,14 @@ findings: fix before merge, a [follow-up](../glossary/users.md#review) for
 the backlog, or not a problem — a duplicate of another finding, wrong, or not
 worth a follow-up. The fixer gets only the first, and answers each with one of
 three verdicts: fixed, declined (real, but it can't fix it here) or not a problem
-(wrong). A
-finding stays open when the fixer declined it, when it is a follow-up, when
-the fixer did not mention it on the fix turn that ended the review, when it was
-reported in the final review-only round after `maxFixTurns` fix turns, or when
-lint or a check still fails on it — also when the fixer rejected a lint or
-check finding as not a problem on the fix turn that ended the review, since no
-gate ran after it. Each time lint or a check runs, its findings replace the ones
-it reported before, so only its last run counts. `reviewThenFix` runs them again
-after a fix; its scaladoc has the exact contract. A finding the fixer did not
-mention is not kept when the loop reviews again: a reviewer reports it again if
-it is still real.
+(wrong). A finding stays open when the fixer declined it, when it is a
+follow-up, when the fixer did not mention it, when it was reported in the final
+review-only round after `maxFixTurns` fix turns, or when lint or a check still
+fails on it — also when the fixer rejected a lint or check finding as not a
+problem on the fix turn that ended the review, since no gate ran after it. Each
+time lint or a check runs, its findings replace the ones it reported before, so
+only its last run counts. `reviewThenFix` runs them again after a fix; its
+scaladoc has the exact contract.
 
 The arbiter gets the user's request, the task, the run's change set, the
 follow-ups and open findings already recorded, the findings rejected as not a

@@ -182,6 +182,10 @@ runs show the token waste.
 > matching for gates (the amendments of 2026-12-18 and 2026-12-23).
 > `RecordedFindings.withoutGates` owns the rule.
 
+> **Amendment (2026-12-23).** A finding the fixer doesn't mention stays open,
+> whether or not the loop goes on. Dropping it relied on a reviewer reporting it
+> again.
+
 No existing ADR specified the gate, so part 1 amends nothing.
 
 ### 2. Review shape: one pass per task, one verification pass per run

@@ -672,7 +672,7 @@ class ReviewAndFixTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F1"),
           Title("real bug"),
-          OpenReason.NoFixes,
+          OpenReason.Unaccounted,
           None,
           gate = None
         )
@@ -740,7 +740,7 @@ class ReviewAndFixTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F3"),
           Title("real bug"),
-          OpenReason.NoFixes,
+          OpenReason.Unaccounted,
           None,
           gate = None
         )
@@ -793,7 +793,7 @@ class ReviewAndFixTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F1"),
           Title("nit"),
-          OpenReason.NoFixes,
+          OpenReason.Unaccounted,
           None,
           gate = None
         )
@@ -2199,7 +2199,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       s"rejection missing from re-review prompt: $resumed"
     )
 
-  test("a rejection stays when the fixer ignores its re-report"):
+  test("a disputed rejection the fixer ignores is open"):
     val run = freshRun
     import run.given
     val reviewer = new FakeAgent(
@@ -2235,10 +2235,8 @@ class ReviewAndFixTest extends munit.FunSuite:
       diff = ReviewDiff.InFile("change.diff", Nil)
     )
     assertEquals(
-      result.notAProblem,
-      List(
-        RejectedFinding(FindingId("F1"), Title("nit"), None, "a false alarm")
-      )
+      (result.openFindings.map(f => (f.id, f.reason)), result.notAProblem),
+      (List((FindingId("F1"), OpenReason.Unaccounted)), Nil)
     )
 
   test("a rejection gives way when the fixer fixes its re-report"):
@@ -2564,7 +2562,7 @@ class ReviewAndFixTest extends munit.FunSuite:
       steps.messages.mkString("\n")
     )
 
-  test("a finding the fixer skipped on a rejection-only turn is not carried"):
+  test("a finding the fixer skipped stays open when the loop goes on"):
     val run = freshRun
     import run.given
     val reviewer = new FakeAgent(
@@ -2577,6 +2575,43 @@ class ReviewAndFixTest extends munit.FunSuite:
     val result = reviewAndFixLoop(
       coderSession = ReviewLoopFixture.coderSession(
         new FakeAgent("coder", outputs = List(onlyNitRejected))
+      ),
+      reviewers = List(asReviewer(reviewer)),
+      task = titled("build the widget"),
+      reviewerSelection = ReviewerSelector.allEveryRound,
+      diff = ReviewDiff.InFile("change.diff", Nil)
+    )
+    assertEquals(
+      result.openFindings.map(f => (f.title, f.reason)),
+      List((Title("real bug"), OpenReason.Unaccounted))
+    )
+
+  test("a skipped finding reported again and fixed leaves the record"):
+    val run = freshRun
+    import run.given
+    val reviewer = new FakeAgent(
+      name = "loud",
+      outputs = List(
+        ReviewResult(List(finding("nit"), finding("real bug"))),
+        ReviewResult(
+          List(finding("real bug").copy(reopens = Some(FindingId("F2"))))
+        ),
+        ReviewResult.empty
+      )
+    )
+    val result = reviewAndFixLoop(
+      coderSession = ReviewLoopFixture.coderSession(
+        new FakeAgent(
+          "coder",
+          outputs = List(
+            onlyNitRejected,
+            FixReply(
+              fixed = List("real bug"),
+              declined = Nil,
+              notAProblem = Nil
+            )
+          )
+        )
       ),
       reviewers = List(asReviewer(reviewer)),
       task = titled("build the widget"),

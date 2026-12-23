@@ -204,7 +204,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F1"),
           Title("rename the field"),
-          OpenReason.NoFixes,
+          OpenReason.Unaccounted,
           None,
           gate = None
         )
@@ -237,8 +237,8 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
     )
     assert(
       prompt.contains(
-        "If you still think one is real, report it again, say why the " +
-          "reason is wrong"
+        "If you still think one is real, report it again and set `reopens` " +
+          "to its id"
       ),
       prompt
     )
@@ -285,7 +285,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F3"),
           Title("leaks a handle"),
-          OpenReason.NoFixes,
+          OpenReason.Unaccounted,
           None,
           gate = None
         )
@@ -299,7 +299,7 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F3"),
           Title("leaks a handle"),
-          OpenReason.NoFixes,
+          OpenReason.Unaccounted,
           Some(Location("Foo.scala", Some(7))),
           gate = None
         )

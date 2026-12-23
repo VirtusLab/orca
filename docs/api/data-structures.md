@@ -100,10 +100,7 @@ Two handles represent a conversation with an agent.
     its own words
   - `OutOfScope(text)`: a [follow-up](../glossary/users.md#review), put in the
     backlog by the scope arbiter, whose reason `text` is
-  - `NoFixes`: the fixer left it unmentioned on a turn that fixed nothing and
-    ended the review
-  - `Unaccounted`: the fixer left it unmentioned on a `reviewThenFix` fix turn
-    that fixed something
+  - `Unaccounted`: the fixer left it unmentioned
   - `CapReached(max)`: the finding was reported in the final review-only round,
     after `maxFixTurns` fix turns
   - `StillFailing`: lint or a check still fails after the fix turn

@@ -165,9 +165,7 @@ private[review] def refreshedEntry(
   * reviewers are shown — shows it to them too.
   *
   * The trade-off: a fixer that falsely claims a fix drops the entry from the
-  * record unless a reviewer reports the finding again. That re-report is the
-  * same recovery the continue path already relies on for `unaccounted` findings
-  * ([[ReconciledFixOutcome]]).
+  * record unless a reviewer reports the finding again.
   */
 private[review] def updateOpenFindings(
     accumulated: List[OpenFinding],
@@ -988,15 +986,13 @@ private[review] class ReviewFixLoop(
     * sessions) from round to round.
     *
     * A round that finds nothing ends the loop, as does a fix turn that gives no
-    * reason to review again ([[AfterFixTurn.Halt]], recording what the fixer
-    * did not mention as [[OpenReason.NoFixes]] and keeping the reasons of its
-    * declines and follow-ups); [[LoopShape.afterFix]] decides which fix turns
-    * those are. A converging loop also stops at its cap
+    * reason to review again ([[AfterFixTurn.Halt]]); [[LoopShape.afterFix]]
+    * decides which fix turns those are. A converging loop also stops at its cap
     * ([[OpenReason.CapReached]]). A single pass whose fix turn reports a fix
     * stops after it ([[exitUnreviewed]]), re-checking only the lint gate and
-    * the checks and recording what the fixer did not report on as
-    * [[OpenReason.Unaccounted]]; one that reports no fix halts. What a fix turn
-    * rejects as not a problem leaves the open set and is returned in
+    * the checks; one that reports no fix halts. What the fixer did not report
+    * on stays open ([[OpenReason.Unaccounted]]). What a fix turn rejects as not
+    * a problem leaves the open set and is returned in
     * [[ReviewOutcome.notAProblem]], except a gate's finding, which stays open
     * ([[OpenReason.NotAProblemButFailing]]) until the gate runs again.
     *
@@ -1076,27 +1072,15 @@ private[review] class ReviewFixLoop(
             next match
               case AfterFixTurn.Halt =>
                 exitHalted(known.open, outcome, standing)
-              // Both continue paths leave out what the fixer did not report
-              // on: the next round's reviewers re-report it if it is still
-              // real ([[ReconciledFixOutcome]]).
               case AfterFixTurn.ReviewFixes | AfterFixTurn.ReviewRejections =>
-                // A rejection gives way only to a verdict on its re-report:
-                // one the fixer left unaccounted leaves the open set, and the
-                // rejection would vanish with it.
-                val unaccounted = outcome.unaccounted.map(_.id).toSet
-                val nowRejected =
-                  standingRejections(
-                    known.notAProblem,
-                    findings.filterNot(f => unaccounted(f.id))
-                  ) ++ outcome.rejections
                 loop(
                   RecordedFindings(
                     open = updateOpenFindings(
                       known.open,
                       outcome.resolved,
-                      outcome.refusedOpen
+                      outcome.stillOpen
                     ),
-                    notAProblem = nowRejected
+                    notAProblem = standing ++ outcome.rejections
                   ),
                   round + 1,
                   evaluated.state
@@ -1121,7 +1105,7 @@ private[review] class ReviewFixLoop(
       updateOpenFindings(
         current,
         outcome.resolved,
-        outcome.stillOpen(OpenReason.NoFixes)
+        outcome.stillOpen
       ),
       standing ++ outcome.rejections
     )
@@ -1153,7 +1137,7 @@ private[review] class ReviewFixLoop(
   )(using fc: FlowControl, ws: WorkspaceWrite, host: Host): ReviewOutcome =
     // The gates run again, so what they reported before is dropped.
     val afterFixTurn = RecordedFindings(
-      open = outcome.stillOpen(OpenReason.Unaccounted),
+      open = outcome.stillOpen,
       notAProblem = outcome.rejections
     ).withoutGates(gates)
     val stillFailing =

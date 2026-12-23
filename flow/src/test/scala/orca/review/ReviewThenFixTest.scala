@@ -152,7 +152,7 @@ class ReviewThenFixTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F1"),
           Title("a"),
-          OpenReason.NoFixes,
+          OpenReason.Unaccounted,
           None,
           gate = None
         )

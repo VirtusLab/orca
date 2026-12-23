@@ -63,7 +63,7 @@ class ReviewFormattingTest extends munit.FunSuite:
         OpenFinding(
           FindingId("F2"),
           Title("Null check missing"),
-          OpenReason.NoFixes,
+          OpenReason.Unaccounted,
           Some(Location("src/main/Foo.scala", Some(42))),
           gate = None
         )
@@ -83,7 +83,7 @@ class ReviewFormattingTest extends munit.FunSuite:
         s"""Findings still open (1):
            |  - Null check missing
            |    at src/main/Foo.scala:42
-           |    ${OpenReason.NoFixes.describe}
+           |    ${OpenReason.Unaccounted.describe}
            |Follow-ups (1):
            |  - Cache the parser
            |    not part of the request

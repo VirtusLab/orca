@@ -201,8 +201,9 @@ object ReviewLoopPrompts:
   private def otherOpenFindingsPart(open: List[OpenFinding]): String =
     "These findings from earlier rounds are still open, each with the reason " +
       s"recorded for it:\n\n${openFindingLines(open)}" +
-      "\n\nIf you still think one is real, report it again, say why the " +
-      "reason is wrong, and set `reopens` to its id (the text in its brackets)."
+      "\n\nIf you still think one is real, report it again and set " +
+      "`reopens` to its id (the text in its brackets). If the reason argues " +
+      "against the finding, say why it is wrong."
 
   private def followUpsPart(followUps: List[OpenFinding]): String =
     "The maintainer put these findings in the backlog as follow-ups, each " +

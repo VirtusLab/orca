@@ -21,15 +21,7 @@ enum OpenReason derives JsonData:
     */
   case OutOfScope(text: String)
 
-  /** The fixer neither fixed nor refused it, on a turn that fixed nothing and
-    * so ended the review ([[LoopShape.afterFix]] says when).
-    */
-  case NoFixes
-
-  /** The fixer neither fixed nor refused it, on a turn that did fix something.
-    * Only a single pass records this: a loop re-evaluates instead, and the
-    * finding either comes back or is gone.
-    */
+  /** The fixer neither fixed nor refused it. */
   case Unaccounted
 
   /** The loop used up its `max` fix turns with the finding still reported.
@@ -57,7 +49,6 @@ enum OpenReason derives JsonData:
   def describe: String = this match
     case Declined(text)              => text
     case OutOfScope(text)            => text
-    case NoFixes                     => "fixer reported no fixes"
     case Unaccounted                 => "fixer did not report on it"
     case CapReached(max)             => s"max fix turns ($max) reached"
     case StillFailing                => "still failing after the fix turn"

@@ -43,14 +43,8 @@ private[review] case class NotAProblem(
   * the turn before the fixer saw them — as follow-ups, or closed as not a
   * problem; [[FixOutcome.reconcile]] leaves both empty. `notAProblem` is
   * resolved like `fixed`, except for a gate's finding, which stays open: only
-  * the gate can clear it. `unaccounted` is what came back in no list; it
-  * carries no reason, which belongs to the exit that records them, not to the
-  * reconciliation. The fix prompt asks for every finding to be accounted for;
-  * when one isn't, it is still open, so a loop halting here records it rather
-  * than dropping it. A loop that goes on to another round leaves it out
-  * instead: the reviewer's persistent session re-reports a forgotten finding
-  * that is still real, and recording it here would report findings the next
-  * round went on to fix.
+  * the gate can clear it. `unaccounted` is what came back in no list, against
+  * the fix prompt; it stays open.
   *
   * `unknownIds` is what the fixer named that it was not handed — left off the
   * books, and worth announcing, since it means the reply is degraded.
@@ -67,17 +61,12 @@ private[review] case class ReconciledFixOutcome(
   private val (rejectedOfGates, rejectedOfReviewers) =
     notAProblem.partition(_.finding.gate.isDefined)
 
-  /** The findings the turn refused but that stay open: declined, a gate's
-    * rejected as not a problem, and the follow-ups.
+  /** What the turn leaves open: declined, a gate's rejected as not a problem,
+    * the follow-ups, and every finding it did not report on.
     */
-  def refusedOpen: List[OpenFinding] =
-    declined ++ rejectedOfGates.map(_.stillFailing) ++ followUps
-
-  /** What the turn leaves open: [[refusedOpen]], plus every finding it did not
-    * report on, recorded with `unaccountedReason`.
-    */
-  def stillOpen(unaccountedReason: OpenReason): List[OpenFinding] =
-    refusedOpen ++ unaccounted.map(_.open(unaccountedReason))
+  def stillOpen: List[OpenFinding] =
+    declined ++ rejectedOfGates.map(_.stillFailing) ++ followUps ++
+      unaccounted.map(_.open(OpenReason.Unaccounted))
 
   /** The ids the turn took out of the open set: fixed, or a reviewer's rejected
     * as not a problem.
