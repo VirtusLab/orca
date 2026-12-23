@@ -355,15 +355,13 @@ private case class RoundOutcome(
   * out for itself. A refusal the fixer later reverses drops out of the open set
   * the round the fix is observed.
   *
-  * Nothing still open is lost at any exit: whatever the fixer declined or the
-  * arbiter made a follow-up comes back in the returned [[ReviewOutcome]] with a
-  * reason, and is printed at the exit. What it left unmentioned comes back when
-  * that fix turn ends the review; when the loop goes on, a reviewer reports it
-  * again if it is still real ([[ReconciledFixOutcome]]). Its `notAProblem`
-  * holds the `priorReviews`' plus this loop's own rejections, also when the
-  * review is skipped. A rejection reported again leaves it: the verdict on the
-  * re-report replaces it. A gate's finding the fixer rejects stays open instead
-  * ([[OpenReason.NotAProblemButFailing]]).
+  * Nothing still open is lost at any exit: what the fixer declined or did not
+  * mention, and what the arbiter made a follow-up, comes back in the returned
+  * [[ReviewOutcome]] with a reason, and is printed at the exit. Its
+  * `notAProblem` holds the `priorReviews`' plus this loop's own rejections,
+  * also when the review is skipped. A rejection reported again leaves it: the
+  * verdict on the re-report replaces it. A gate's finding the fixer rejects
+  * stays open instead ([[OpenReason.NotAProblemButFailing]]).
   */
 def reviewAndFixLoop(
     coderSession: FlowSession,
@@ -1027,14 +1025,12 @@ private[review] class ReviewFixLoop(
       // The gates run every round and report afresh, so what they reported
       // before is dropped.
       val known = recorded.withoutGates(gates)
-      // `known.open` doubles as the open set sent to this round's reviewers:
-      // the seeds plus the fixer's declines and the follow-ups, minus
-      // any since resolved. The whole set rather than the last round's, so a
-      // reviewer first activated in round three still learns what was settled
-      // in round one. Not split per reviewer — a [[FixOutcome]] doesn't say
-      // which reviewer reported what. `known.notAProblem` is what was rejected
-      // as not a problem, by the fixer or at triage, shown to the reviewers as
-      // well.
+      // `known.open` doubles as the open set sent to this round's reviewers.
+      // The whole set rather than the last round's, so a reviewer first
+      // activated in round three still learns what was settled in round one.
+      // Not split per reviewer — a [[FixOutcome]] doesn't say which reviewer
+      // reported what. `known.notAProblem` is what was rejected as not a
+      // problem, by the fixer or at triage, shown to the reviewers as well.
       val evaluated = evaluate(state, selectRound, known)
       val findings = withoutFollowUps(
         IdentifiedFinding.mergeById(
