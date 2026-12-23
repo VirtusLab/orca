@@ -454,6 +454,14 @@ class ReviewLoopPromptsTest extends munit.FunSuite:
       prompt
     )
 
+  test("with no open entries, a rejection's text mentions none"):
+    val prompt = reRendered(
+      notAProblem =
+        List(RejectedFinding(Title("null check"), None, "never null"))
+    )
+    assert(prompt.contains("report the finding again and say why."), prompt)
+    assert(!prompt.contains("open entry"), prompt)
+
   test("the no-sections prompt tells the reviewer to read the files"):
     val prompt = ReviewLoopPrompts.reReview(
       ReReviewChanges.Paths(List("a.scala")),
