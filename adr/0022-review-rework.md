@@ -160,6 +160,14 @@ runs show the token waste.
 > Rejected: a random prefix per review, which agents can drop or miscopy; a
 > counter per reviewer with a one-letter prefix, since several reviewers share a
 > first letter.
+>
+> **Amendment (2026-12-23).** The fixer and the arbiter reply with ids only.
+> Matching a reply by title guessed when titles were reworded or shared; an id
+> that was not handed out is now reported and its finding counts as not
+> reported on. The fixer no longer says which alternative of a suggestion it
+> took: nothing read it. A rejected finding keeps its id, so a reviewer disputes
+> it through `reopens`, and the verdict on the re-report replaces the rejection
+> by id rather than by title.
 
 No existing ADR specified the gate, so part 1 amends nothing.
 

@@ -72,7 +72,7 @@ def reviewOnce(
               IdentifiedFinding.reported(
                 fc.findingCounter,
                 FindingOrigin.Reviewer,
-                open = Nil,
+                RecordedFindings.empty,
                 r.findings
               )
             )

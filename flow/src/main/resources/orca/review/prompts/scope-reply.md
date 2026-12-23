@@ -8,4 +8,4 @@ Reasons are read by people who can't see the findings' ids: when a reason
 mentions another finding, such as the one a duplicate repeats, name it by its
 title.
 
-{{echoById}}
+{{nameById}}

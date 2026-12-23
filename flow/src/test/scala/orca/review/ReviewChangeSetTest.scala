@@ -67,8 +67,8 @@ class ReviewChangeSetTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("real bug")),
+        FixReply(
+          fixed = List("real bug"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -102,8 +102,8 @@ class ReviewChangeSetTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("real bug")),
+        FixReply(
+          fixed = List("real bug"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -137,8 +137,8 @@ class ReviewChangeSetTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("real bug")),
+        FixReply(
+          fixed = List("real bug"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -177,8 +177,8 @@ class ReviewChangeSetTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("real bug")),
+        FixReply(
+          fixed = List("real bug"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -224,8 +224,8 @@ class ReviewChangeSetTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("real bug")),
+        FixReply(
+          fixed = List("real bug"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -263,8 +263,8 @@ class ReviewChangeSetTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("real bug")),
+        FixReply(
+          fixed = List("real bug"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -311,8 +311,8 @@ class ReviewChangeSetTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List.fill(2)(
-        FixOutcome(
-          fixed = List(Title("real bug")),
+        FixReply(
+          fixed = List("real bug"),
           declined = Nil,
           notAProblem = Nil
         )

@@ -50,9 +50,9 @@ Checks run one at a time, after the format commands and before the reviewers
 and the lint gate, so a check that builds or times the code has the machine to
 itself. A check must not modify sources. Keep a finding's title and location
 the same across rounds and put the measurements in its description: the loop
-matches a check's finding to the one it already holds by its title and full
-location, or else by its title and file, when it is the only open finding with
-that title in the file. A finding whose title changes is a new one.
+matches a check's finding to an open or rejected one it already holds by its
+title and full location, or else by its title and file, when only one has that
+title in the file. A finding whose title changes is a new one.
 
 With no reviewers at all, the loop just evaluates the check and fixes. For
 example:

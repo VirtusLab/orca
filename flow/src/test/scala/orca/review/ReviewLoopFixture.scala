@@ -111,14 +111,71 @@ object ReviewLoopFixture:
   */
 private[review] def titled(title: String): Task = Task(Title(title), "")
 
-/** One structured reply a [[FakeAgent]] answers with — any `JsonData` value
-  * converts to one, so a script can mix result types.
+/** One structured reply a [[FakeAgent]] answers with, as JSON given the prompt
+  * — any `JsonData` value converts to one, so a script can mix result types.
   */
-private[review] final class Reply(val json: String)
+private[review] final class Reply(val json: String => String)
 
 private[review] object Reply:
   given [T: JsonData]: Conversion[T, Reply] = t =>
-    Reply(ScriptedBackend.json(t))
+    Reply(_ => ScriptedBackend.json(t))
+
+  given Conversion[FixReply, Reply] = r =>
+    Reply: prompt =>
+      def refused(entries: List[(String, String)]): List[RefusedFinding] =
+        entries.map((name, reason) =>
+          RefusedFinding(idIn(prompt, name), reason)
+        )
+      ScriptedBackend.json(
+        FixOutcome(
+          fixed = r.fixed.map(idIn(prompt, _)),
+          declined = refused(r.declined),
+          notAProblem = refused(r.notAProblem)
+        )
+      )
+
+  given Conversion[TriageReply, Reply] = r =>
+    Reply: prompt =>
+      def ruled(entries: List[(String, String)]): List[ScopeRuling] =
+        entries.map((name, reason) => ScopeRuling(idIn(prompt, name), reason))
+      ScriptedBackend.json(
+        ScopeRulings(
+          project = "a project",
+          followUp = ruled(r.followUp),
+          fixNow = ruled(r.fixNow),
+          drop = ruled(r.drop)
+        )
+      )
+
+  /** The id `prompt` hands out the finding titled `name` under; `name` itself
+    * when it is an id.
+    */
+  private def idIn(prompt: String, name: String): FindingId =
+    val listed = raw"(F\d+) (.*)".r
+    if name.matches(raw"F\d+") then FindingId(name)
+    else
+      prompt.linesIterator
+        .collectFirst { case listed(id, `name`) => FindingId(id) }
+        .getOrElse(throw new AssertionError(s"'$name' is not in: $prompt"))
+
+/** A fixer's [[FixOutcome]] naming each finding by its title, which becomes the
+  * id the fixer's prompt gives it — as numbers can depend on which reviewer
+  * finishes first — or by its id. A refusal is `name -> reason`.
+  */
+private[review] case class FixReply(
+    fixed: List[String],
+    declined: List[(String, String)],
+    notAProblem: List[(String, String)]
+)
+
+/** A scope arbiter's [[ScopeRulings]], each `name -> reason`, the name as in
+  * [[FixReply]].
+  */
+private[review] case class TriageReply(
+    followUp: List[(String, String)],
+    fixNow: List[(String, String)],
+    drop: List[(String, String)]
+)
 
 /** An agent replying with `outputs` in order, recording each turn; a turn past
   * the end fails without a retry, which is how a test pins that an agent must
@@ -146,7 +203,7 @@ private[review] class FakeAgent(
         turns.add(turn): Unit
         onRun()
         Option(remaining.poll()) match
-          case Some(r) => ScriptedBackend.result(r.json)
+          case Some(r) => ScriptedBackend.result(r.json(turn.prompt))
           case None    =>
             throw new AgentTurnFailed(
               s"$name: no reply scripted",
@@ -198,7 +255,7 @@ private[review] def reported(
   IdentifiedFinding.reported(
     new TestFindingCounter,
     origin,
-    open = Nil,
+    RecordedFindings.empty,
     findings
   )
 
@@ -237,13 +294,13 @@ private[review] def selector(
     history => narrow(all, history)
 
 /** A scope arbiter replying `rulings` in turn, one per triage. */
-private[review] def arbiter(rulings: ScopeRulings*): FakeAgent =
+private[review] def arbiter(rulings: TriageReply*): FakeAgent =
   new FakeAgent("arbiter", outputs = rulings.toList.map(r => r: Reply))
 
 /** A ruling triaging each `(title, reason)` as a follow-up. */
 private[review] def triagedAsFollowUps(
     rulings: (String, String)*
-): ScopeRulings =
+): TriageReply =
   triagedAs(followUps = rulings.toList, dropped = Nil)
 
 /** A ruling triaging `followUps` and closing `dropped`, each a
@@ -252,13 +309,8 @@ private[review] def triagedAsFollowUps(
 private[review] def triagedAs(
     followUps: List[(String, String)],
     dropped: List[(String, String)]
-): ScopeRulings =
-  ScopeRulings(
-    project = "a project",
-    followUp = followUps.map((t, r) => ScopeRuling(Title(t), r)),
-    fixNow = Nil,
-    drop = dropped.map((t, r) => ScopeRuling(Title(t), r))
-  )
+): TriageReply =
+  TriageReply(followUp = followUps, fixNow = Nil, drop = dropped)
 
 /** A scope arbiter that rules every finding it is asked about fix now, however
   * often it is asked — the arbiter a test that isn't about triage runs with.
@@ -272,7 +324,7 @@ private[review] val fixNowArbiter: Agent[BackendTag.ClaudeCode.type] =
         .lift(1)
         .toList
         .flatMap(_.linesIterator)
-        .collect { case key(k) => ScopeRuling(Title(k), "asked for") }
+        .collect { case key(k) => ScopeRuling(FindingId(k), "asked for") }
       ScriptedBackend.json(
         ScopeRulings(
           project = "a project",

@@ -145,7 +145,12 @@ class BodyWithOpenFindingsTest extends FunSuite:
       Nil,
       skipped = None,
       notAProblem = List(
-        RejectedFinding(Title("Rename foo"), None, "foo is the public name")
+        RejectedFinding(
+          FindingId("F1"),
+          Title("Rename foo"),
+          None,
+          "foo is the public name"
+        )
       )
     )
     assertEquals(bodyWithOpenFindings("Body", open), "Body")
@@ -155,7 +160,12 @@ class BodyWithOpenFindingsTest extends FunSuite:
       List(followUp),
       skipped = None,
       notAProblem = List(
-        RejectedFinding(Title("Rename foo"), None, "foo is the public name")
+        RejectedFinding(
+          FindingId("F1"),
+          Title("Rename foo"),
+          None,
+          "foo is the public name"
+        )
       )
     )
     val rendered = bodyWithOpenFindings("Body", open)

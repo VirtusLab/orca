@@ -1,241 +1,65 @@
 package orca.review
 
-import orca.plan.Title
-
-/** [[FixOutcome.reconcile]]'s resolution rules, exercised directly: the loops
-  * only ever see the reconciled result, so a rule that stops holding here is
-  * invisible until an agent's reply happens to trip it.
+/** [[FixOutcome.reconcile]]'s rules, exercised directly: the loops only ever
+  * see the reconciled result.
   */
 class FixOutcomeReconcileTest extends munit.FunSuite:
 
-  private def handed(titles: String*): List[IdentifiedFinding] =
-    reported(titles.toList.map(t => finding(t)))
+  private val F1 = FindingId("F1")
+  private val F2 = FindingId("F2")
 
-  /** The id [[handed]] gives the `n`-th (1-based) finding. */
-  private def idOf(n: Int): FindingId = FindingId(s"F$n")
+  private val handed: List[IdentifiedFinding] =
+    reported(List(finding("leaks a handle"), finding("null check missing")))
 
-  test("an id claims only its own finding, never one whose id it prefixes"):
-    // `F1` prefixes `F10`; the echo names the tenth finding, so the first
-    // must stay unaccounted.
-    val findings = handed((1 to 10).map(n => s"finding $n")*)
-    val reconciled = FixOutcome.reconcile(
-      findings,
-      FixOutcome(
-        fixed = List(Title("F10 finding 10")),
-        declined = Nil,
-        notAProblem = Nil
-      )
-    )
-    assertEquals(reconciled.fixed, List(idOf(10)))
+  private def reconciled(
+      fixed: List[FindingId] = Nil,
+      declined: List[RefusedFinding] = Nil,
+      notAProblem: List[RefusedFinding] = Nil
+  ): ReconciledFixOutcome =
+    FixOutcome.reconcile(handed, FixOutcome(fixed, declined, notAProblem))
 
-  test("an id followed by a letter does not claim that finding"):
-    // The boundary check covers a following letter, not just a digit.
-    val reconciled = FixOutcome.reconcile(
-      handed("first", "second"),
-      FixOutcome(
-        fixed = Nil,
-        declined = List(RefusedFinding(Title("F2C bus timing"), "no")),
-        notAProblem = Nil
-      )
-    )
-    assertEquals(reconciled.declined, Nil)
-    assertEquals(reconciled.unresolvedEchoes, List("F2C bus timing"))
-
-  test("a title that starts like another finding's id resolves by title"):
-    val reconciled = FixOutcome.reconcile(
-      handed("null check missing", "F1 shortcut opens the wrong dialog"),
-      FixOutcome(
-        fixed = List(Title("F1 shortcut opens the wrong dialog")),
-        declined = Nil,
-        notAProblem = Nil
-      )
-    )
-    assertEquals(reconciled.fixed, List(idOf(2)))
-
-  test("a title differing only in case and spacing still resolves"):
-    val reconciled = FixOutcome.reconcile(
-      handed("Leaks a handle"),
-      FixOutcome(
-        fixed = Nil,
-        declined =
-          List(RefusedFinding(Title("  leaks   a handle "), "by design")),
-        notAProblem = Nil
-      )
+  test("each verdict lands on the finding it names, with its reason"):
+    val outcome = reconciled(
+      fixed = List(F2),
+      declined = List(RefusedFinding(F1, "by design"))
     )
     assertEquals(
-      reconciled.declined,
-      List(
-        OpenFinding(
-          idOf(1),
-          Title("Leaks a handle"),
-          OpenReason.Declined("by design"),
-          None
-        )
-      )
+      (outcome.fixed, outcome.declined.map(f => (f.id, f.reason))),
+      (List(F2), List((F1, OpenReason.Declined("by design"))))
     )
 
-  test("an echo by id with the which-alternative suffix resolves by id"):
-    val reconciled = FixOutcome.reconcile(
-      handed("leaks a handle"),
-      FixOutcome(
-        fixed = List(Title("F1 leaks a handle — closed it in a finally block")),
-        declined = Nil,
-        notAProblem = Nil
-      )
-    )
-    assertEquals(reconciled.fixed, List(idOf(1)))
-
-  test("an id-less echo with the which-alternative suffix resolves by title"):
-    val reconciled = FixOutcome.reconcile(
-      handed("leaks a handle"),
-      FixOutcome(
-        fixed = List(Title("leaks a handle — closed it in a finally block")),
-        declined = Nil,
-        notAProblem = Nil
-      )
-    )
-    assertEquals(reconciled.fixed, List(idOf(1)))
-
-  test("an id-less suffixed echo extending two titles stays unresolved"):
-    // Both handed titles are proper prefixes of the echo, so picking either
-    // would be a guess; the echo is dropped instead.
-    val reconciled = FixOutcome.reconcile(
-      handed("leaks a handle", "leaks a handle badly"),
-      FixOutcome(
-        fixed = List(Title("leaks a handle badly — fixed")),
-        declined = Nil,
-        notAProblem = Nil
-      )
-    )
-    assertEquals(reconciled.fixed, Nil)
+  test("a finding the reply leaves out is unaccounted"):
     assertEquals(
-      reconciled.unresolvedEchoes,
-      List("leaks a handle badly — fixed")
+      reconciled(fixed = List(F1)).unaccounted.map(_.id),
+      List(F2)
     )
 
-  test("a finding the fixer claimed twice is one fixed entry"):
-    val reconciled = FixOutcome.reconcile(
-      handed("real bug"),
-      FixOutcome(
-        fixed = List(Title("F1 real bug"), Title("real bug")),
-        declined = Nil,
-        notAProblem = Nil
-      )
-    )
-    assertEquals(reconciled.fixed, List(idOf(1)))
-
-  test("a finding both fixed and declined counts as fixed only"):
-    val reconciled = FixOutcome.reconcile(
-      handed("real bug"),
-      FixOutcome(
-        fixed = List(Title("real bug")),
-        declined =
-          List(RefusedFinding(Title("real bug"), "on second thoughts")),
-        notAProblem = Nil
-      )
-    )
-    assertEquals(reconciled.fixed, List(idOf(1)))
-    assertEquals(reconciled.declined, Nil)
-    assertEquals(reconciled.unaccounted, Nil)
-
-  test("an echo matching nothing is dropped and its finding left unaccounted"):
-    val reconciled = FixOutcome.reconcile(
-      handed("real bug"),
-      FixOutcome(
-        fixed = Nil,
-        declined = List(RefusedFinding(Title("something else"), "no")),
-        notAProblem = Nil
-      )
-    )
+  test("an id that was not handed out is reported as unknown"):
+    val ghost = FindingId("F9")
     assertEquals(
-      reconciled.unaccounted.map(_.finding),
-      List(finding("real bug"))
+      reconciled(
+        fixed = List(F1),
+        notAProblem = List(RefusedFinding(ghost, "no"))
+      ).unknownIds,
+      List(ghost)
     )
-    assertEquals(reconciled.unresolvedEchoes, List("something else"))
 
-  test("a title echo names every handed finding with that title"):
-    // Two findings share a title but not a place, so they have two ids; an
-    // echo naming only the title cannot tell them apart.
-    val twoPlaces = reported(
-      List("A.scala", "B.scala").map(file =>
-        finding("unused import").copy(location = Some(Location(file, None)))
-      )
-    )
-    val reconciled = FixOutcome.reconcile(
-      twoPlaces,
-      FixOutcome(
-        fixed = Nil,
-        declined = List(RefusedFinding(Title("unused import"), "kept")),
-        notAProblem = Nil
-      )
-    )
-    assertEquals(reconciled.declined.map(_.id), List(idOf(1), idOf(2)))
+  test("a finding named fixed twice is one fixed entry"):
+    assertEquals(reconciled(fixed = List(F1, F1)).fixed, List(F1))
 
-  private val bug: List[RefusedFinding] =
-    List(RefusedFinding(Title("real bug"), "a reason"))
-
-  test("a finding both fixed and not a problem counts as fixed only"):
-    val reconciled = FixOutcome.reconcile(
-      handed("real bug"),
-      FixOutcome(
-        fixed = List(Title("real bug")),
-        declined = Nil,
-        notAProblem = bug
-      )
-    )
+  test("a finding under every verdict counts as fixed only"):
+    val refusal = List(RefusedFinding(F1, "a reason"))
+    val outcome =
+      reconciled(fixed = List(F1), declined = refusal, notAProblem = refusal)
     assertEquals(
-      (reconciled.fixed, reconciled.notAProblem),
-      (List(idOf(1)), Nil)
+      (outcome.fixed, outcome.declined, outcome.notAProblem),
+      (List(F1), Nil, Nil)
     )
-
-  test("a not-a-problem echo matching nothing is an unresolved echo"):
-    val reconciled = FixOutcome.reconcile(
-      handed("other"),
-      FixOutcome(
-        fixed = Nil,
-        declined = Nil,
-        notAProblem = bug
-      )
-    )
-    assertEquals(reconciled.unresolvedEchoes, List("real bug"))
 
   test("a finding both declined and not a problem counts as declined only"):
-    val reconciled = FixOutcome.reconcile(
-      handed("real bug"),
-      FixOutcome(
-        fixed = Nil,
-        declined = bug,
-        notAProblem = bug
-      )
-    )
+    val refusal = List(RefusedFinding(F1, "a reason"))
+    val outcome = reconciled(declined = refusal, notAProblem = refusal)
     assertEquals(
-      (reconciled.declined.map(_.id), reconciled.notAProblem),
-      (List(idOf(1)), Nil)
-    )
-
-  test("a rejection whose title names two defects resolves neither"):
-    // Two findings share a title but not a place; an id-less rejection can't
-    // say which one is wrong.
-    val twoPlaces = reported(
-      List("A.scala", "B.scala").map(file =>
-        finding("missing validation")
-          .copy(location = Some(Location(file, None)))
-      )
-    )
-    val reconciled = FixOutcome.reconcile(
-      twoPlaces,
-      FixOutcome(
-        fixed = Nil,
-        declined = Nil,
-        notAProblem =
-          List(RefusedFinding(Title("missing validation"), "handled"))
-      )
-    )
-    assertEquals(
-      (
-        reconciled.notAProblem,
-        reconciled.unaccounted.size,
-        reconciled.unresolvedEchoes
-      ),
-      (Nil, 2, List("missing validation"))
+      (outcome.declined.map(_.id), outcome.notAProblem),
+      (List(F1), Nil)
     )

@@ -118,7 +118,7 @@ Two handles represent a conversation with an agent.
   review never ran. `notAProblem` lists the findings rejected as not a
   problem; they are resolved, not open, and `isEmpty` ignores them. Pass a review's
   `OpenFindings` to a later `reviewAndFixLoop` in `priorReviews`.
-- **`orca.review.RejectedFinding(title, location, reason)`** is a finding
+- **`orca.review.RejectedFinding(id, title, location, reason)`** is a finding
   rejected as not a problem, by the fixer or at triage, with its reason.
 - **`orca.review.ReviewReport(task, changedFiles, byReviewer)`** is what
   `reviewOnce` returns: each reviewer's findings as a

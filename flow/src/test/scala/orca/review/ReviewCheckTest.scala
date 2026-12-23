@@ -3,7 +3,6 @@ package orca.review
 import orca.testkit.Effects.given
 import orca.{Configured, FlowContext, InStage}
 import orca.effect.Host
-import orca.plan.Title
 import orca.events.EventDispatcher
 import orca.testkit.TempDirs
 
@@ -44,8 +43,8 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("too slow")),
+        FixReply(
+          fixed = List("too slow"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -93,7 +92,7 @@ class ReviewCheckTest extends munit.FunSuite:
 
   test("a reviewer, the lint gate and a check reporting together get own ids"):
     // Each finding is named by its id in the fix turn; a shared id would make
-    // the fixer's echo resolve to the wrong finding.
+    // the fixer's reply resolve to the wrong finding.
     val run = ReviewLoopFixture.run(new EventDispatcher(Nil))
     import run.given
     val reviewer = new FakeAgent(
@@ -111,8 +110,8 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("F1"), Title("F2"), Title("F3")),
+        FixReply(
+          fixed = List("F1", "F2", "F3"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -148,8 +147,8 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("too slow")),
+        FixReply(
+          fixed = List("too slow"),
           declined = Nil,
           notAProblem = Nil
         )
@@ -182,13 +181,13 @@ class ReviewCheckTest extends munit.FunSuite:
     val coder = new FakeAgent(
       "coder",
       outputs = List(
-        FixOutcome(
-          fixed = List(Title("too slow")),
+        FixReply(
+          fixed = List("too slow"),
           declined = Nil,
           notAProblem = Nil
         ),
-        FixOutcome(
-          fixed = List(Title("too slow"), Title("lint broke")),
+        FixReply(
+          fixed = List("too slow", "lint broke"),
           declined = Nil,
           notAProblem = Nil
         )

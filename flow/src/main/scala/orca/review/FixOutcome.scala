@@ -2,21 +2,19 @@ package orca.review
 
 import orca.agents.Announce
 import orca.json.{JsonData, given}
-import orca.plan.Title
 import orca.util.PromptResource
 
 /** What the fixing agent reports back per fix turn: the findings it fixed in
   * the code, and the findings it refused, each refusal with a reason — declined
-  * (real, but not fixed here) or not a problem (the finding is wrong). Each is
-  * named by its id, followed by its title.
+  * (real, but not fixed here) or not a problem (the finding is wrong).
   *
   * The prompt requires every input finding to land in exactly one list, but a
-  * fallible agent forgets or paraphrases, so the raw reply is never read
+  * fallible agent forgets or miscopies an id, so the raw reply is never read
   * directly: [[FixOutcome.reconcile]] maps it back onto the findings that were
   * handed out.
   */
 private[review] case class FixOutcome(
-    fixed: List[Title],
+    fixed: List[FindingId],
     declined: List[RefusedFinding],
     notAProblem: List[RefusedFinding]
 ) derives JsonData
@@ -30,15 +28,14 @@ private[review] case class NotAProblem(
     reason: String
 ):
   def rejected: RejectedFinding =
-    RejectedFinding(finding.finding.title, finding.finding.location, reason)
+    finding.rejected(reason)
 
   /** This rejection recorded as still open, as `sources` still fail on it. */
   def stillFailing(sources: List[GateSource]): OpenFinding =
     finding.open(OpenReason.NotAProblemButFailing(sources, reason))
 
 /** A [[FixOutcome]] resolved against the findings the fixer was handed, so
-  * every handed finding is in exactly one bucket, one entry per id, and no echo
-  * is counted twice.
+  * every handed finding is in exactly one bucket, once.
   *
   * `declined` and `unaccounted` are whole findings once resolved, so a caller
   * recording one as an [[OpenFinding]] still knows its id and where it points.
@@ -54,9 +51,8 @@ private[review] case class NotAProblem(
   * re-reports a forgotten finding that is still real, and recording it here
   * would report findings the next round went on to fix.
   *
-  * `unresolvedEchoes` is what the fixer named that matched no handed finding,
-  * or a rejection naming several defects ([[FixOutcome.reconcile]]) — left off
-  * the books, and worth announcing, since it means the reply is degraded.
+  * `unknownIds` is what the fixer named that it was not handed — left off the
+  * books, and worth announcing, since it means the reply is degraded.
   */
 private[review] case class ReconciledFixOutcome(
     fixed: List[FindingId],
@@ -65,7 +61,7 @@ private[review] case class ReconciledFixOutcome(
     dropped: List[RejectedFinding],
     notAProblem: List[NotAProblem],
     unaccounted: List[IdentifiedFinding],
-    unresolvedEchoes: List[String]
+    unknownIds: List[FindingId]
 ):
   /** The findings the turn refused but that stay open: declined and the
     * follow-ups.
@@ -105,7 +101,7 @@ private[review] object ReconciledFixOutcome:
       dropped = Nil,
       notAProblem = Nil,
       unaccounted = Nil,
-      unresolvedEchoes = Nil
+      unknownIds = Nil
     )
 
 private[review] object FixOutcome:
@@ -122,41 +118,29 @@ private[review] object FixOutcome:
   val ReplyFormat: String =
     PromptResource
       .load("/orca/review/prompts/fix-reply.md")
-      .replace("{{echoById}}", ReviewLoopPrompts.EchoById)
+      .replace("{{nameById}}", ReviewLoopPrompts.NameById)
 
-  /** Resolve `outcome`'s echoed entries back to the findings in `handed`.
-    *
-    * An echo resolves as [[matchEcho]] says; its last rule fits a keyless echo
-    * carrying the fix prompt's "which alternative was taken" suffix. A title
-    * names every handed finding with it, as the echo cannot tell them apart —
-    * except a not-a-problem echo, which must name one defect, since it takes
-    * the finding out of the open set; one naming several stays unresolved. Each
-    * handed finding takes at most one verdict, so a paraphrase cannot record
-    * one real finding twice. A reported fix wins over any refusal, since the
-    * code changed for the finding; declined wins over not a problem, as it
-    * keeps the finding visible.
+  /** Resolve the ids `outcome` names to the findings in `handed`. Each handed
+    * finding takes at most one verdict. A reported fix wins over any refusal,
+    * since the code changed for the finding; declined wins over not a problem,
+    * as it keeps the finding visible.
     */
   private[review] def reconcile(
       handed: List[IdentifiedFinding],
       outcome: FixOutcome
   ): ReconciledFixOutcome =
-    // One claim per verdict, in precedence order.
-    def refusals(entries: List[RefusedFinding]): List[(String, String)] =
-      entries.map(e => (e.title.value, e.reason))
+    def refusals(entries: List[RefusedFinding]): List[(FindingId, String)] =
+      entries.map(e => (e.id, e.reason))
 
-    val fixed =
-      claim(handed, outcome.fixed.map(t => (t.value, ())), Set.empty, identity)
-    val claimedThroughFixed = fixed.ids
-    val declined =
-      claim(handed, refusals(outcome.declined), claimedThroughFixed, identity)
-    val claimedThroughDeclined = claimedThroughFixed ++ declined.ids
+    // One claim per verdict, in precedence order.
+    val fixed = claim(handed, outcome.fixed.map((_, ())), Set.empty)
+    val declined = claim(handed, refusals(outcome.declined), fixed.ids)
     val notAProblem = claim(
       handed,
       refusals(outcome.notAProblem),
-      claimedThroughDeclined,
-      oneDefect
+      fixed.ids ++ declined.ids
     )
-    val claimed = claimedThroughDeclined ++ notAProblem.ids
+    val claimed = fixed.ids ++ declined.ids ++ notAProblem.ids
 
     ReconciledFixOutcome(
       fixed = fixed.entries.map((h, _) => h.id),
@@ -167,92 +151,35 @@ private[review] object FixOutcome:
       dropped = Nil,
       notAProblem = notAProblem.entries.map(NotAProblem(_, _)),
       unaccounted = handed.filterNot(h => claimed(h.id)),
-      unresolvedEchoes =
-        fixed.unresolved ++ declined.unresolved ++ notAProblem.unresolved
+      unknownIds = fixed.unknown ++ declined.unknown ++ notAProblem.unknown
     )
 
-  /** The findings of `handed` that `echo` names: by exact title, then by the id
-    * it starts with, then by a title matched case- and
-    * whitespace-insensitively, and last by the sole title the echo extends past
-    * a non-alphanumeric separator. An id names one finding; a title names every
-    * handed finding with it.
-    */
-  private[review] def matchEcho(
-      handed: List[IdentifiedFinding],
-      echo: String
-  ): List[IdentifiedFinding] =
-    def titled(normalised: String): List[IdentifiedFinding] =
-      handed.filter(h => normalisedTitle(h.finding.title.value) == normalised)
-
-    // Titles can themselves contain " — ", so the echo is prefix-matched
-    // against each full title rather than split at a separator; an echo
-    // extending more than one distinct title stays unresolved rather than
-    // guessed at.
-    def bySuffixedTitle(text: String): List[IdentifiedFinding] =
-      val echoNorm = normalisedTitle(text)
-      handed
-        .map(h => normalisedTitle(h.finding.title.value))
-        .filter: t =>
-          echoNorm.length > t.length && echoNorm.startsWith(t) &&
-            !echoNorm.charAt(t.length).isLetterOrDigit
-        .distinct match
-        case List(only) => titled(only)
-        case _          => Nil
-
-    // The first rule that matches anything decides. The exact title goes first
-    // because a title can itself start like an id ("F1 shortcut is dead").
-    val text = echo.trim
-    (handed.filter(_.finding.title.value == text)
-      #:: handed.filter(h => startsWithId(text, h.id))
-      #:: titled(normalisedTitle(text))
-      #:: bySuffixedTitle(text)
-      #:: LazyList.empty).find(_.nonEmpty).getOrElse(Nil)
-
-  /** `echoes` resolved against `handed` as one verdict: each echo matched as
-    * [[matchEcho]] says, then narrowed by `accept`; the findings it names that
-    * no higher verdict claimed (`claimedAbove`), one entry per id, each with
-    * its echo's payload.
+  /** `verdicts`, one verdict's ids each with its payload, resolved against
+    * `handed`, without the findings a higher verdict claimed (`claimedAbove`).
+    * A finding named twice keeps its first payload.
     */
   private[review] def claim[P](
       handed: List[IdentifiedFinding],
-      echoes: List[(String, P)],
-      claimedAbove: Set[FindingId],
-      accept: List[IdentifiedFinding] => List[IdentifiedFinding]
+      verdicts: List[(FindingId, P)],
+      claimedAbove: Set[FindingId]
   ): Claim[P] =
-    val resolved =
-      echoes.map((echo, payload) =>
-        (echo, accept(matchEcho(handed, echo)), payload)
-      )
+    val byId = handed.map(h => h.id -> h).toMap
+    val (unknown, known) = verdicts.partitionMap((id, payload) =>
+      byId.get(id).map(_ -> payload).toRight(id)
+    )
     Claim(
-      entries = resolved
-        .flatMap((_, matched, payload) => matched.map(_ -> payload))
+      entries = known
         .filterNot((h, _) => claimedAbove(h.id))
         .distinctBy((h, _) => h.id),
-      unresolved = resolved.collect { case (echo, Nil, _) => echo }
+      unknown = unknown
     )
 
-  /** An `accept` for [[claim]] that keeps a match only if it names one defect:
-    * a verdict that closes a finding must not close several on one title.
-    */
-  private[review] def oneDefect(
-      matched: List[IdentifiedFinding]
-  ): List[IdentifiedFinding] =
-    if matched.map(_.id).distinct.size == 1 then matched else Nil
-
-  /** What one verdict's echoes resolved to: the findings it claimed, each with
-    * its echo's payload — the reason given with a refusal or ruling, nothing
-    * for a fix — and the echoes that resolved to none.
+  /** The findings one verdict claimed, each with its payload — the reason given
+    * with a refusal or ruling, nothing for a fix — and the ids it named that
+    * were not handed out.
     */
   private[review] case class Claim[P](
       entries: List[(IdentifiedFinding, P)],
-      unresolved: List[String]
+      unknown: List[FindingId]
   ):
     def ids: Set[FindingId] = entries.map((h, _) => h.id).toSet
-
-  // An id only matches when the echo doesn't continue it with another digit —
-  // otherwise `F1` would claim a reply naming `F10` — or with a letter.
-  private[review] def startsWithId(echo: String, id: FindingId): Boolean =
-    val prefix = id.value
-    echo.startsWith(prefix) &&
-    (echo.length == prefix.length ||
-      !echo.charAt(prefix.length).isLetterOrDigit)

@@ -5,9 +5,12 @@ import orca.plan.Title
 
 /** A finding rejected as not a problem — by the fixer, or by the scope arbiter
   * at triage — with its reason. Resolved, so not an [[OpenFinding]]: it reaches
-  * later reviewers, the scope arbiter and the run output, never the PR body.
+  * later reviewers, the scope arbiter and the run output, never the PR body. A
+  * reviewer that disagrees reports it again by its `id`
+  * ([[ReviewFinding.reopens]]).
   */
 case class RejectedFinding(
+    id: FindingId,
     title: Title,
     location: Option[Location],
     reason: String

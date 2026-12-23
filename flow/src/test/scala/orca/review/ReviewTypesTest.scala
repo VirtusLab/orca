@@ -175,6 +175,7 @@ class ReviewTypesTest extends munit.FunSuite:
       skipped = Some(SkippedReview.NoStartingCommit),
       notAProblem = List(
         RejectedFinding(
+          FindingId("F1"),
           Title("Rename foo"),
           Some(Location("src/main/Foo.scala", Some(3))),
           "foo is the public name"
